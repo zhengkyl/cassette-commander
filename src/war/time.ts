@@ -1,5 +1,6 @@
 import { len, sub } from '../maths.ts';
 import { withdraw } from './actions.ts';
+import { call } from './calls.ts';
 import { alive, centre, FLEETS, G, GOAL, send, type Ship } from './fleets.ts';
 import { BODY, isStar, type Planet, PLANETS, type Side, where } from './galaxy.ts';
 
@@ -53,6 +54,7 @@ export const step = (dt: number) => {
         if (h.h >= 12) {
           G.own[id] = side;
           delete G.hold[id];
+          if (side === 'us') report(id);
         }
       }
     }
@@ -75,6 +77,14 @@ export const step = (dt: number) => {
   if (t > G.ai) {
     G.ai = t + 50 + Math.random() * 50;
     enemy(here);
+  }
+};
+
+// one of your fleets that took a world with every ship it has left asks what is next
+const report = (id: string) => {
+  for (const f of FLEETS.filter((f) => f.side === 'us')) {
+    const l = G.ships.filter((s) => s.fleet === f.id && alive(s));
+    if (l.length && l.every((s) => !s.mv && s.loc.b === id)) call(f.id);
   }
 };
 

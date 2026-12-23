@@ -11,7 +11,7 @@ import { cam, type Camera, coast, detach, fly, frame, gone, lookAt, settle, spot
 import { flying } from './view/flight.ts';
 import { draw } from './view/scene.ts';
 import { cv, dirty, drawn, redraw, size } from './view/stage.ts';
-import { G, newWar, setWar, type War } from './war/fleets.ts';
+import { fresh, G, newWar, setWar, type War } from './war/fleets.ts';
 import { step } from './war/time.ts';
 
 let prev = 0,
@@ -64,7 +64,7 @@ declare global {
 
 const start = (saved?: Partial<Saved>) => {
   if (saved?.G?.v === 3) {
-    setWar(saved.G);
+    setWar({ ...fresh(), ...saved.G });
     if (saved.cam?.V) Object.assign(cam, saved.cam);
     ended();
   } else newWar();

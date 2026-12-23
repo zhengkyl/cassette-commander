@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { len, sub } from '../src/maths.ts';
 import { ACTIONS, actionsFor, fireOn, type Name } from '../src/war/actions.ts';
+import { answer, choices } from '../src/war/calls.ts';
 import { fresh, G, GOAL, newWar, posOf, send, setWar } from '../src/war/fleets.ts';
 import { type Side, PLANETS, STARS, where } from '../src/war/galaxy.ts';
 import { title } from '../src/war/names.ts';
@@ -206,4 +207,37 @@ test('ships fire on the enemy they are told to, and withdraw when badly hit', ()
   run(2000, () => l.some((s) => s.hull > 0 && s.mv));
   const gone = l.filter((s) => s.mv);
   assert.ok(gone.length && gone.every((s) => s.hull < 40 && G.own[s.loc.b!] === 'us'));
+});
+
+test('a fleet that takes a world calls in, and an order or an answer ends the call', () => {
+  war();
+  calm();
+  send(fleet(2), { b: 'p4-1' });
+  run(2000, () => G.calls.length);
+  assert.equal(G.own['p4-1'], 'us');
+  assert.deepEqual(G.calls, [2]);
+  const [claim, attack, stay] = choices(2);
+  assert.deepEqual([claim.kind, attack.kind, stay.kind], ['claim', 'attack', 'stay']);
+  assert.equal(G.own[claim.b!], '');
+  assert.equal(G.own[attack.b!], 'them');
+  send(fleet(0), { b: claim.b! });
+  assert.deepEqual(G.calls, [2], 'another fleet was given the order');
+  answer(2, stay);
+  assert.deepEqual(G.calls, []);
+  G.calls = [2];
+  answer(2, attack);
+  assert.deepEqual(G.calls, []);
+  assert.ok(fleet(2).every((s) => s.mv && s.loc.b === attack.b));
+});
+
+test('a calling fleet offers to defend a world of yours the enemy is making for', () => {
+  war();
+  calm();
+  send(fleet(3), { b: 'p1-0' });
+  assert.deepEqual(
+    choices(0)
+      .filter((o) => o.kind === 'defend')
+      .map((o) => [o.b, o.foes]),
+    [['p1-0', 12]],
+  );
 });

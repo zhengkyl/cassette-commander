@@ -4,7 +4,7 @@ import { redraw } from '../view/stage.ts';
 
 // colors
 const paint = () => {
-  for (const k of ['ui', 'names', 'bg', 'them'] as const) document.documentElement.style.setProperty('--' + k, C[k]);
+  for (const k of ['ui', 'names', 'bg', 'us', 'them'] as const) document.documentElement.style.setProperty('--' + k, C[k]);
   redraw();
 };
 

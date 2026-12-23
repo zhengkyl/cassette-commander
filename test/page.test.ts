@@ -13,6 +13,7 @@ type Game = typeof import('../src/view/camera.ts') &
   typeof import('../src/war/galaxy.ts') &
   typeof import('../src/settings.ts') &
   typeof import('../src/ui/clock.ts') &
+  typeof import('../src/ui/drag.ts') &
   typeof import('../src/ui/selection.ts') &
   typeof import('../src/war/time.ts');
 declare const game: Game;
@@ -25,6 +26,7 @@ const MODULES = [
   'war/galaxy',
   'settings',
   'ui/clock',
+  'ui/drag',
   'ui/selection',
   'war/time',
 ].map((m) => `/src/${m}.ts`);
@@ -399,6 +401,29 @@ test('a target is chosen by pressing T and clicking an enemy, and Escape only ca
   await frames();
   for (const a of await aims()) assert.deepEqual(a, foe.ids);
   assert.deepEqual(await page.evaluate(() => game.G.sel), plan);
+});
+
+test('a fleet calling in slows time, shows where each choice leads, and goes where it is told', async () => {
+  const { page, errors, frames } = await open();
+  await page.evaluate(() => {
+    game.speed(4);
+    game.G.calls = [0];
+  });
+  await page.waitForSelector('#call:not([hidden])');
+  assert.equal(await page.evaluate(() => game.pace()), 2);
+  await page.hover('#choices button');
+  await frames();
+  const to = await page.evaluate(() => game.ordering()!.to.b);
+  await page.click('#choices button');
+  assert.ok(await page.isHidden('#call'));
+  assert.ok(await page.evaluate((b) => game.G.ships.filter((s) => s.fleet === 0).every((s) => s.mv && s.loc.b === b), to));
+  assert.deepEqual(await page.evaluate(() => [game.pace(), game.ordering()]), [4, null]);
+  // a speed picked during a call holds until the next one
+  await page.evaluate(() => (game.G.calls = [1]));
+  await page.waitForSelector('#call:not([hidden])');
+  await page.evaluate(() => game.speed(4));
+  assert.equal(await page.evaluate(() => game.pace()), 4);
+  assert.deepEqual(errors, []);
 });
 
 test('layers and colors are remembered', async () => {

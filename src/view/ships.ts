@@ -141,8 +141,20 @@ const dotFor = (m: Live[], side: Side): Group => {
   };
 };
 
+// waves over a fleet that is calling in
+const calling = (q: Group) => {
+  ink(C[q.side], 1, 1.6);
+  g.beginPath();
+  for (const r of [q.r + 6, q.r + 11, q.r + 16]) {
+    g.moveTo(q.x + r * Math.cos(-2.1), q.y + r * Math.sin(-2.1));
+    g.arc(q.x, q.y, r, -2.1, -1.04);
+  }
+  g.stroke();
+};
+
 export const drawShips = (picked: Set<number>) => {
   const aims = new Set([...picked].flatMap((i) => G.ships[i].aim || []));
+  const called = new Set<number>();
   for (const q of groups) {
     q.on = q.ids.some((i) => picked.has(i));
     if (balls.some((b) => q.z > b[3] && Math.hypot(b[0] - q.x, b[1] - q.y) < b[2])) {
@@ -154,6 +166,11 @@ export const drawShips = (picked: Set<number>) => {
     else spot(q.x, q.y, q.r, C[q.side], q.side === 'them');
     if (q.on) brackets(q.x, q.y, q.r + 7);
     else if (q.ids.some((i) => aims.has(i))) brackets(q.x, q.y, q.r + 7, C.orders); // what the selection was told to fire on
+    const caller = G.calls.find((f) => q.ids.some((i) => G.ships[i].fleet === f));
+    if (caller !== undefined && !called.has(caller)) {
+      called.add(caller);
+      calling(q);
+    }
     tag(q.x, q.y, q.r + (q.on ? 8 : 2), title(q.ids.map((i) => G.ships[i])), q.on ? 9 : q.ids.length > 1 ? 7 : 6, {
       col: C[q.side],
       z: q.z,

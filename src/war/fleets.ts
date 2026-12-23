@@ -47,11 +47,12 @@ export interface War {
   sp: number; // the speed chosen, and the one to go back to after a pause
   keep: number;
   turtle: boolean;
-  skip: Record<string, number>; // battles where turtle mode was overridden
+  skip: Record<string, number>; // battles and calls where turtle mode was overridden
   look: string | null; // the body selected
   sel: number[]; // the ships selected
   fights: Record<string, { t0: number }>;
   hold: Record<string, { side: Side; h: number }>;
+  calls: number[]; // the fleets waiting to be told what to do next, in turn
   ai: number; // when the enemy next moves
   oid: number;
   own: Record<string, Side | ''>;
@@ -184,6 +185,7 @@ export const fresh = (): War => ({
   sel: [],
   fights: {},
   hold: {},
+  calls: [],
   ai: 24 * 13,
   oid: 1,
   own: Object.fromEntries(PLANETS.map((p) => [p.id, STARS[p.star].side || ''])),
@@ -240,6 +242,7 @@ export const send = (list: Ship[], to: Destination) => {
     s.tg = -1;
     s.aim = undefined;
   });
+  G.calls = G.calls.filter((f) => !list.some((s) => s.fleet === f)); // an order is an answer
   return T;
 };
 

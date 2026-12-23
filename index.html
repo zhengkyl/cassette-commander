@@ -28,6 +28,15 @@
       <div id="hulls"></div>
       <div id="acts" hidden></div>
     </section>
+    <section id="call" aria-labelledby="cname" hidden>
+      <button id="feed" type="button" aria-labelledby="cname"><canvas id="cam"></canvas></button>
+      <div>
+        <p id="cname"></p>
+        <p id="cwho"></p>
+        <p id="csays"></p>
+        <div id="choices"></div>
+      </div>
+    </section>
     <section id="end" role="alertdialog" aria-labelledby="eh" hidden>
       <h2 id="eh"></h2>
       <p id="ep"></p>
@@ -35,7 +44,8 @@
     </section>
     <button id="ball" type="button"><span id="level"></span></button>
     <div id="opts">
-      <button id="layers-b" type="button" aria-expanded="false" aria-controls="layers">Layers</button
+      <button id="mock" type="button">[MOCK: fleet calls]</button
+      ><button id="layers-b" type="button" aria-expanded="false" aria-controls="layers">Layers</button
       ><button id="colors-b" type="button" aria-expanded="false" aria-controls="colors">Colors</button>
     </div>
     <section id="layers" aria-label="Layers" hidden></section>

@@ -17,8 +17,10 @@ $('spd').innerHTML =
   SPEED.map(([n], i) => `<button type="button" data-i="${i}">${n}</button>`).join('') +
   `<button type="button" id="turtle" aria-label="Slow down for battles" title="Slow down for battles">${TURTLE}</button>`;
 
-// turtle mode caps the speed while a battle is on, then lets it go again. Picking a speed mid-battle overrides it for that battle
-export const pace = () => (G.turtle && G.sp > SLOW && Object.keys(G.fights).some((id) => !G.skip[id]) ? SLOW : G.sp);
+// turtle mode caps the speed while a battle is on or a fleet waits for an answer, then lets it go again. Picking a speed
+// meanwhile overrides it for that battle or call
+const pressing = () => [...Object.keys(G.fights), ...G.calls.map((f) => 'f' + f)];
+export const pace = () => (G.turtle && G.sp > SLOW && pressing().some((id) => !G.skip[id]) ? SLOW : G.sp);
 export const lights = () => {
   const p = pace();
   $('spd')
@@ -30,7 +32,7 @@ export const lights = () => {
 export const speed = (i: number) => {
   if (i) G.keep = i;
   G.sp = i;
-  if (i > SLOW) for (const id in G.fights) G.skip[id] = 1;
+  if (i > SLOW) for (const id of pressing()) G.skip[id] = 1;
   lights();
 };
 $('spd').onclick = (e) => {

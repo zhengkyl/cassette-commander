@@ -53,6 +53,16 @@ Ships and fleets are always dots with labels.
 
 Ships, squadrons and fleets can do more than go somewhere: stop, withdraw when badly hit, gather, fire on one target and, for squadrons and ships, burn. The rules are in `src/war/actions.ts`. They are listed under the hulls of what is selected, each with a key. An action that cannot be used now stays in its place, dimmed.
 
+## Being tried: fleets call in
+
+A fleet that takes a world with all its ships calls in and waits to be told what is next. The rules are in `src/war/calls.ts`.
+
+- Time slows to the turtle's speed, unless turtle mode is off. Picking a speed overrides it for that call, as in a battle.
+- The commander appears on camera at the top right, drawn in lines like everything else, at a low frame rate. A click on the picture goes to the fleet. The fleet's dot has waves over it, and the view never moves by itself.
+- The choices are the nearest world to claim, to attack and to defend, and staying. Each shows how long it takes and the enemy ships there or on their way. Pointing at one shows its course on the map. An order given on the map is an answer too.
+- Several fleets wait their turn.
+- The `[MOCK: fleet calls]` button makes a fleet call at once. Remove it when this is settled.
+
 ## Tried and dropped
 
 3D influence surfaces, contour, band and gas fills, arcs for orders, a mesh per zoom level, zoom-dependent well depths, the camera that picked its own pivot, attaching as a state separate from the selection, and actions shown on a line beside the dot or a ring around it.

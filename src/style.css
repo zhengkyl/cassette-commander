@@ -3,6 +3,7 @@
   --ui: #ff5a00;
   --names: #fff;
   --bg: #000;
+  --us: #00f5a0;
   --them: #ff1230;
   --dim: color-mix(in srgb, var(--names) 60%, var(--bg));
 }
@@ -181,6 +182,75 @@ canvas:focus-visible {
 #acts {
   margin-top: 8px;
   font-size: 14px;
+}
+#call {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  width: 232px;
+  background: var(--bg);
+}
+#call p {
+  margin: 0;
+}
+#feed {
+  display: block;
+  padding: 0;
+  border: 1.5px solid var(--us);
+}
+#cam {
+  display: block;
+  width: 180px;
+  height: 180px;
+}
+#cname {
+  color: var(--us);
+  font-size: 18px;
+  font-weight: 700;
+}
+#call #cname {
+  margin-top: 6px;
+}
+#cwho {
+  color: var(--dim);
+  font-size: 14px;
+}
+#call #csays {
+  margin: 6px 0;
+}
+#choices button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 10px;
+  width: 100%;
+  padding: 5px 0;
+  text-align: left;
+  border-top: 1.5px solid var(--ui);
+}
+#choices i,
+#choices b {
+  font-style: normal;
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--dim);
+}
+#choices i {
+  grid-row: 2;
+}
+/* enemy ships there, marked as they are on the map */
+#choices b {
+  grid-row: 1;
+  grid-column: 2;
+  color: var(--them);
+}
+#choices b:not(:empty)::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border: 2px solid var(--them);
+  border-radius: 50%;
 }
 #end {
   position: absolute;
@@ -405,5 +475,26 @@ canvas:focus-visible {
 @media (max-width: 760px) {
   #sel {
     bottom: 48px;
+  }
+}
+@media (max-width: 760px) {
+  #call {
+    top: 104px;
+    left: 10px;
+    right: 10px;
+    width: auto;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+  }
+  #feed {
+    align-self: start;
+  }
+  #call #cname {
+    margin-top: 0;
+  }
+  #cam {
+    width: 112px;
+    height: 112px;
   }
 }

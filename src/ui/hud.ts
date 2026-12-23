@@ -1,6 +1,7 @@
 import { $, put } from '../page.ts';
 import { C, LAY } from '../settings.ts';
 import { ball, showLevel } from './ball.ts';
+import { showCall } from './call.ts';
 import { lights, speed } from './clock.ts';
 import { home } from '../view/camera.ts';
 import { flyOut, visit } from '../view/flight.ts';
@@ -65,6 +66,7 @@ export const hud = () => {
   put($('time'), stamp(G.t));
   lights();
   showLevel();
+  showCall();
   panel();
   $('c1').hidden = !s;
   $('c2').hidden = !p;

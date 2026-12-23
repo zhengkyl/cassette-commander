@@ -60,10 +60,16 @@ export const setGunners = (ids: number[] | null) => {
 
 export const turning = () => (drag?.kind === 'turn' ? drag.about : undefined);
 
-// the order being aimed, if there is one
+// the order being aimed or thought about, if there is one
 export interface Order {
   to: Target;
   ids: number[];
 }
 
-export const ordering = (): Order | null => (drag?.kind === 'order' && drag.moved && drag.to ? { to: drag.to, ids: drag.ids } : null);
+// an order being thought about, shown as if it were aimed
+let plan: Order | null = null;
+export const setPlan = (o: Order | null) => {
+  plan = o;
+};
+
+export const ordering = (): Order | null => (drag?.kind === 'order' && drag.moved && drag.to ? { to: drag.to, ids: drag.ids } : plan);
