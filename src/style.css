@@ -137,6 +137,21 @@ canvas:focus-visible {
 #crumbs button.on {
   color: var(--names);
 }
+/* TEMPORARY: the switch between networks */
+#shapes {
+  position: absolute;
+  top: 40px;
+  left: 15px;
+  color: var(--dim);
+  font-size: 14px;
+}
+#shapes button {
+  display: block;
+}
+#shapes [aria-pressed='true'] {
+  color: var(--ui);
+  font-weight: 700;
+}
 #sel {
   position: absolute;
   left: 16px;

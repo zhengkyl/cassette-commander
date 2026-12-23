@@ -3,7 +3,8 @@
 // having the wrong strategy, and two more do
 import { clamp, mix, ramp, type Vec } from '../maths.ts';
 import type { Side } from './galaxy.ts';
-import { LINKS, NEXT, reach, route, SECTORS } from './milkyway.ts';
+import { LINKS, NEXT, reach, route, SECTORS, setShape } from './milkyway.ts';
+import type { Shape } from './shapes.ts';
 
 export type Fleets = Record<Side, number>;
 export interface Post extends Fleets {
@@ -29,6 +30,7 @@ export interface Gate {
 }
 
 export interface Front {
+  shape: Shape;
   gates: Gate[]; // in the order of LINKS
   posts: Post[];
   trips: Trip[];
@@ -43,8 +45,12 @@ const DAY = 24,
   WAR = 45, // days for one fleet's advantage to take a whole sector
   EDGE = 1.5; // fleets a better strategy is worth
 
-export const freshFront = (): Front => {
-  const f: Front = { gates: LINKS.map(() => ({ hp: 1, down: false })), posts: [], trips: [], day: 0, dice: 90, past: [] }; // dice that leave the sides even, and a way open to the first sector
+// dice that leave the sides even, and a way open to the first sector
+const DICE: Record<Shape, number> = { networks: 90, spokes: 68, rings: 79, hubs: 106, arms: 122, web: 80 };
+
+export const freshFront = (shape: Shape = 'networks', dice = DICE[shape]): Front => {
+  setShape(shape);
+  const f: Front = { shape, gates: LINKS.map(() => ({ hp: 1, down: false })), posts: [], trips: [], day: 0, dice, past: [] };
   f.posts = SECTORS.map(({ i, side }) => {
     const front = !!side && NEXT[i].some(({ to }) => SECTORS[to].side && SECTORS[to].side !== side),
       fight = front && i % 3 === 0,

@@ -38,7 +38,7 @@ const drawLinks = (a: number) => {
       // where the colors meet: nearer to whoever is being pushed back
       meet = mix(A, B, 0.5 + (tint(p) === tint(q) ? 0 : (lean(p) + lean(q)) * (lean(p) >= lean(q) ? 0.18 : -0.18))),
       wide = (front ? 2.2 : 1) * (l.long ? 1.7 : 1),
-      light = front ? 1 : l.long ? 0.6 : 0.42;
+      light = front ? 1 : l.long ? 0.8 : 0.6;
     for (const [end, post] of [
       [A, p],
       [B, q],
@@ -52,7 +52,7 @@ const drawLinks = (a: number) => {
     else if (down) crossing(A, B, a, C.names);
     if (front && !down && past[0]) {
       const moved = lean(p) + lean(q) - past[0][l.a] - past[0][l.b];
-      if (Math.abs(moved) > 0.25) {
+      if (Math.abs(moved) > 0.5) {
         const toB = lean(p) > lean(q) === moved > 0;
         arrows.push({ at: meet, way: toB ? sub(B, A) : sub(A, B), col: C[moved > 0 ? 'us' : 'them'] });
       }

@@ -524,6 +524,19 @@ test('inside a system, fleets at other stars show only while you aim an order', 
   assert.deepEqual(errors, []);
 });
 
+test('the shape of the network can be switched out in the galaxy, and only there', async () => {
+  const { page, errors, frames } = await open();
+  assert.ok(await page.isHidden('#shapes'));
+  await page.click('#cg');
+  for (const shape of ['spokes', 'rings', 'hubs', 'arms', 'web', 'networks']) {
+    await page.click(`[data-s=${shape}]`);
+    await frames();
+    assert.equal(await page.getAttribute(`[data-s=${shape}]`, 'aria-pressed'), 'true');
+    assert.equal(await page.evaluate(() => game.G.front.gates.length === game.LINKS.length), true);
+  }
+  assert.deepEqual(errors, []);
+});
+
 test('nothing opens by itself, one fleet window is open at a time, and only fleets that call are listed', async () => {
   const { page, errors } = await open();
   const now = () =>

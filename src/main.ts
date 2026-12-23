@@ -7,6 +7,7 @@ import './ui/keys.ts';
 import './ui/layers.ts';
 import './ui/menus.ts';
 import './ui/pointer.ts';
+import { showShapes } from './ui/shapes.ts';
 import { cam, type Camera, EDGE, coast, detach, fly, frame, gone, lookAt, settle, spotOf } from './view/camera.ts';
 import { flying } from './view/flight.ts';
 import { draw } from './view/scene.ts';
@@ -50,6 +51,7 @@ const tick = (now: number) => {
   if (now - beat > 160) {
     beat = now;
     hud();
+    showShapes();
   }
 };
 
@@ -71,7 +73,7 @@ declare global {
 }
 
 const start = (saved?: Partial<Saved>) => {
-  if (saved?.G?.v === 6) {
+  if (saved?.G?.v === 7) {
     setWar({ ...fresh(), ...saved.G });
     if (saved.cam?.V) Object.assign(cam, saved.cam);
     ended();

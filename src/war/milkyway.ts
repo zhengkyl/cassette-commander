@@ -3,6 +3,7 @@
 import { add, len, mul, sub, TAU, type Vec } from '../maths.ts';
 import { TEXT } from '../text.ts';
 import type { Side } from './galaxy.ts';
+import { type Link, linksFor, PLACES, type Shape } from './shapes.ts';
 
 export const KPC = 1000, // units of length to a kiloparsec
   RIM = 15 * KPC,
@@ -38,6 +39,11 @@ const WINDS = [
     const [b, r0, pitch] = WINDS[arm];
     return b * DEG - Math.log(r / r0) / Math.tan(pitch * DEG);
   };
+// how far a place is from an arm, in kiloparsecs
+const aside = (arm: number, r: number, b: number) => {
+  const off = b - along(arm, r);
+  return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) * r * Math.sin(WINDS[arm][2] * DEG);
+};
 export const ARMS = [12.6, 11.4, 9.6, 12.4].map((r, i) => ({ name: TEXT.galaxy.arms[i], at: disc(along(i, r), r) }));
 
 // how thick with stars the disc is at a point, 0 to 1
@@ -49,11 +55,7 @@ export const thickness = (x: number, y: number) => {
   const b = Math.atan2(-dx, -dy),
     wide = 0.26 + 0.022 * r;
   let sum = 0.07;
-  for (let arm = 0; arm < WINDS.length; arm++) {
-    const off = b - along(arm, r),
-      d = Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) * r * Math.sin(WINDS[arm][2] * DEG);
-    sum += Math.exp(-((d / wide) ** 2));
-  }
+  for (let arm = 0; arm < WINDS.length; arm++) sum += Math.exp(-((aside(arm, r, b) / wide) ** 2));
   const clumps = 0.72 + 0.28 * Math.sin(x / 610 + Math.sin(y / 940) * 2) * Math.sin(y / 730 + Math.sin(x / 1130) * 2);
   return Math.min(1, sum * clumps) * Math.min(1, (16 - r) / 5);
 };
@@ -78,7 +80,7 @@ const holder = ([x, y]: Vec): Side | '' => {
   const lean = x + 1100 * Math.sin(y / 2600);
   return Math.abs(x) > 11500 ? '' : lean < 700 ? 'us' : 'them';
 };
-export const SECTORS: Sector[] = spots.map((at, i) => ({
+export let SECTORS: Sector[] = spots.map((at, i) => ({
   id: 'g' + i,
   i,
   name: i ? TEXT.galaxy.sector.replace('{n}', String(i + 1)) : TEXT.galaxy.home,
@@ -89,38 +91,39 @@ export const SECTORS: Sector[] = spots.map((at, i) => ({
 export const sectorOf = (id: string | null | undefined) => (id?.[0] === 'g' ? SECTORS[Number(id.slice(1))] : undefined);
 export const nearestSector = (p: Vec) => SECTORS.reduce((a, b) => (len(sub(p, b.at)) < len(sub(p, a.at)) ? b : a));
 
-// ---------- jump gates. Sectors form networks, each around a hub. Gates join neighbours inside a network, long ones join the
-// hubs, and only a few others cross from one network to the next. So there are few ways through, and they are worth holding
-export interface Link {
-  a: number;
-  b: number;
-  long: boolean;
-}
-const gap = (a: number, b: number) => len(sub(SECTORS[a].at, SECTORS[b].at));
-// joins two unless a third is nearer to both than they are to each other. Everything given ends up joined
-const join = (list: number[]) =>
-  list.flatMap((a, k) =>
-    list.slice(k + 1).flatMap((b) => {
-      const d = gap(a, b);
-      return list.some((c) => c !== a && c !== b && Math.max(gap(a, c), gap(b, c)) < d) ? [] : [[a, b]];
-    }),
-  );
-const hubs: number[] = [];
-for (const { i } of SECTORS) if (i && hubs.every((h) => gap(h, i) > 4.6 * KPC)) hubs.push(i);
-const network = SECTORS.map(({ i }) => hubs.reduce((a, b) => (gap(i, b) < gap(i, a) ? b : a))),
-  every = SECTORS.map((s) => s.i);
-const short = join(every)
-    .filter(([a, b], k) => network[a] !== network[b] && (!a || k % 5 === 0))
-    .concat(hubs.flatMap((h) => join(every.filter((i) => network[i] === h)))),
-  far = join(hubs);
-export const LINKS: Link[] = [
-  ...short.filter(([a, b]) => !far.some(([c, d]) => a === c && b === d)).map(([a, b]) => ({ a, b, long: false })),
-  ...far.map(([a, b]) => ({ a, b, long: true })),
-];
+// ---------- jump gates
+const every = spots.map((_, i) => i),
+  polar = ([x, y]: Vec) => ({ r: Math.hypot(x - MIDDLE[0], y - MIDDLE[1]) / KPC, b: Math.atan2(MIDDLE[0] - x, MIDDLE[1] - y) }),
+  nearestArm = (r: number, b: number) => WINDS.map((_, arm) => ({ arm, off: aside(arm, r, b) })).reduce((x, y) => (y.off < x.off ? y : x));
+// some shapes of the network keep sectors to certain places, and those are laid out anew. They crowd closer if they have to
+const layOut = (shape: Shape): Vec[] => {
+  const fits = PLACES[shape];
+  if (!fits) return spots;
+  seed = 9;
+  const list = [spots[0]];
+  for (let apart = APART; list.length < COUNT; apart *= 0.9995) {
+    const [r, b] = [Math.sqrt(rnd()) * 14.2, rnd() * TAU],
+      p = disc(b, r, bell() * 0.13);
+    if (r > 2.2 && fits(r, b, nearestArm(r, b).off) && list.every((q) => len(sub(p, q)) > apart)) list.push(p);
+  }
+  return list;
+};
+export let LINKS: Link[] = [],
+  // the gates of each sector: the link they are on, and the sector they lead to
+  NEXT: { link: number; to: number }[][] = [];
+export const setShape = (shape: Shape) => {
+  const at = layOut(shape),
+    flat = at.map(polar);
+  SECTORS = SECTORS.map((s, i) => ({ ...s, at: at[i], side: holder(at[i]) }));
+  LINKS = linksFor(shape, {
+    at,
+    out: flat.map(({ r }) => r),
+    round: flat.map(({ b }) => b),
+    arm: flat.map(({ r, b }) => nearestArm(r, b).arm),
+  });
+  NEXT = every.map((i) => LINKS.flatMap(({ a, b }, link) => (a === i ? [{ link, to: b }] : b === i ? [{ link, to: a }] : [])));
+};
 export const linkOf = (id: string | null | undefined) => (id?.[0] === 'l' ? Number(id.slice(1)) : -1);
-
-// the gates of each sector: the link they are on, and the sector they lead to
-export const NEXT = every.map((i) => LINKS.flatMap(({ a, b }, link) => (a === i ? [{ link, to: b }] : b === i ? [{ link, to: a }] : [])));
 
 // how many jumps away every sector is, through sectors that are `open` and gates that `work`, and the one before it on the way
 export const reach = (from: number, open: (i: number) => boolean, work: (link: number) => boolean) => {
