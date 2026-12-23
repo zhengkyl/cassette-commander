@@ -48,7 +48,10 @@ export const flying = (dt: number) => {
   redraw();
 };
 
-export const flyBody = (id: string) => goTo(onBody(id), isStar(BODY[id]) ? 4.3 : 0.2);
+// go to a place, or go there and follow it. Stars stand still, so there is nothing to follow
+const beside = (id: string) => (isStar(BODY[id]) ? 4.3 : 0.2);
+export const visit = (id: string) => goTo({ b: id, p: [0, 0, 0] }, beside(id));
+export const flyBody = (id: string) => (isStar(BODY[id]) ? visit(id) : goTo(onBody(id), beside(id)));
 export const flyShips = (list: Ship[]) => {
   const c = centre(list, G.t),
     wide = Math.max(...list.map((s) => len(sub(posOf(s, G.t), c))));
@@ -60,6 +63,6 @@ export const flyOut = () => goTo({ b: null, p: [0, 0, 0] }, FAR);
 // from a planet or a fleet to its system, and from a system to the cluster
 export const back = () => {
   const h = home();
-  if (h.s && cam.d < 2) flyBody(h.s.id);
+  if (h.s && cam.d < 2) visit(h.s.id);
   else flyOut();
 };

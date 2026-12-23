@@ -1,15 +1,15 @@
-// ---------- pointer. Drag turns, right-drag moves, the wheel zooms, a double-click attaches. Dragging your own ships gives an order
+// ---------- pointer. A click selects and never moves the view, a double-click goes there and follows. Drag turns, the wheel
+// zooms, right-drag moves, a right-click deselects. Dragging your own ships gives an order; the middle button turns even there
 import { add, clamp, dot, sub, unit, type Vec, Z } from '../maths.ts';
 import { drag, type Pinch, type Press, setDrag, setHover, type Target } from './drag.ts';
 import { panel } from './hud.ts';
 import { look, pick } from './selection.ts';
-import { cam, eye, home, pan, push, R, roll, see, turn, U, V, zoom } from '../view/camera.ts';
+import { cam, detach, eye, home, origin, pan, push, R, roll, see, turn, U, V, zoom } from '../view/camera.ts';
 import { flyBody, flyShips } from '../view/flight.ts';
 import { groups, under } from '../view/marks.ts';
 import { cv, cx, cy, F, redraw } from '../view/stage.ts';
 import { alive, type Destination, G, send, nearby, type Ship } from '../war/fleets.ts';
 import { BODY, isStar, PLANETS } from '../war/galaxy.ts';
-import { chosen } from '../war/names.ts';
 
 let last: { t: number; x: number; y: number } | null = null;
 const fingers = new Map<number, [number, number]>();
@@ -60,7 +60,7 @@ const pinch = () => {
   return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), a: Math.atan2(b[1] - a[1], b[0] - a[0]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 };
 };
 
-// two fingers zoom at once. Moving or twisting them counts only past a threshold, so a plain pinch never detaches or rolls
+// two fingers zoom at once. Moving or twisting them counts only past a threshold, so a plain pinch never pans or rolls
 const pinched = (drag: Pinch) => {
   const p = pinch(),
     from = drag.from,
@@ -80,11 +80,11 @@ cv.addEventListener('pointerdown', (e) => {
     setDrag({ kind: 'pinch', from: p, p });
     return;
   }
-  if (e.button === 1) return;
   const hit = under(e.clientX, e.clientY, 20),
-    own = !!hit && 'ids' in hit && hit.side === 'us' && !e.button;
+    own = !!hit && 'ids' in hit && hit.side === 'us' && !e.button,
+    kind = own ? 'order' : e.button === 2 || e.shiftKey ? 'pan' : 'turn';
   setDrag({
-    kind: own ? 'order' : e.button || e.shiftKey ? 'pan' : 'turn',
+    kind,
     x: e.clientX,
     y: e.clientY,
     x0: e.clientX,
@@ -94,7 +94,9 @@ cv.addEventListener('pointerdown', (e) => {
     moved: false,
     ids: !own ? [] : hit.on && !e.shiftKey && hit.ids.every((i) => G.sel.includes(i)) ? G.sel.slice() : hit.ids,
     baseY: 0,
+    about: kind === 'turn' ? origin() : undefined,
   });
+  redraw();
 });
 cv.addEventListener('pointermove', (e) => {
   const x = e.clientX,
@@ -117,7 +119,7 @@ cv.addEventListener('pointermove', (e) => {
   Object.assign(drag, { moved: true, x, y });
   if (drag.kind === 'order') aim(drag, e);
   else if (drag.kind === 'pan') pan(dx, dy);
-  else turn(dx, dy);
+  else turn(dx, dy, drag.about);
 });
 
 const lift = (e: PointerEvent) => {
@@ -132,11 +134,7 @@ const lift = (e: PointerEvent) => {
     if (d.to) give(d.ids.map((i) => G.ships[i]).filter(alive), d.to);
     return;
   }
-  if (d.button) {
-    const l = chosen().filter((s) => s.side === 'us');
-    if (h && 'b' in h && l.length) give(l, { b: busiest(h.b), p: [0, 0, 0], hit: true });
-    return;
-  }
+  if (d.button) return d.button === 2 ? look(null) : undefined;
   const twice = last && now - last.t < 380 && Math.hypot(d.x0 - last.x, d.y0 - last.y) < 14;
   last = twice ? null : { t: now, x: d.x0, y: d.y0 };
   if (!h) {
@@ -150,10 +148,12 @@ const lift = (e: PointerEvent) => {
 cv.addEventListener('pointerup', lift);
 cv.addEventListener('pointercancel', lift);
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
+cv.addEventListener('mousedown', (e) => e.button === 1 && e.preventDefault()); // no scrolling with the middle button
 cv.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
+    if (drag?.kind === 'order' && drag.moved) detach(); // so an order can zoom in on somewhere else
     push(clamp(e.deltaY * (e.deltaMode === 1 ? 30 : 1), -240, 240) * (e.ctrlKey ? 0.009 : 0.0024), e.clientX, e.clientY);
   },
   { passive: false },

@@ -1,14 +1,14 @@
-import { add, clamp, len, mul, ramp, sub, TAU, type Vec, X, Y, Z } from '../maths.ts';
+import { add, clamp, cross, len, mul, ramp, sub, TAU, type Vec, X, Y, Z } from '../maths.ts';
 import { C, LAY } from '../settings.ts';
-import { ordering } from '../ui/drag.ts';
-import { cam, eye, type Here, home, see, type Seen } from './camera.ts';
-import { clearOf, globe, ink, line, pieces, ring, spot } from './draw.ts';
+import { ordering, turning } from '../ui/drag.ts';
+import { type Anchor, cam, eye, gone, type Here, home, onScreen, R, see, type Seen, selected, spotOf } from './camera.ts';
+import { APART, brackets, clearOf, disc, globe, ink, line, pieces, pointTo, ring, spot, SYSTEM } from './draw.ts';
 import { drawHorizon } from './horizon.ts';
 import { influence } from './influence.ts';
 import { labels } from './labels.ts';
 import { bodies, clearMarks, tag, tags } from './marks.ts';
 import { mesh } from './mesh.ts';
-import { drawAttached, drawCourses, drawFleetOrbits, drawOrder, drawShips, gather } from './ships.ts';
+import { drawCourses, drawFleetOrbits, drawFollowed, drawOrder, drawShips, gather } from './ships.ts';
 import { F, g, H, W } from './stage.ts';
 import { alive, centre, G, place, posOf, type Ship } from '../war/fleets.ts';
 import { BODY, DUST, type Planet, PLANETS, type Star, STARS, where } from '../war/galaxy.ts';
@@ -56,9 +56,32 @@ export const draw = () => {
   drawShips(picked);
   const order = ordering();
   if (order) drawOrder(order, t);
-  if (cam.at.fix) drawAttached();
+  const body = G.look && disc(G.look),
+    pick = selected(),
+    about = turning();
+  if (body) brackets(body.x, body.y, body.r + 7);
+  if (pick && !cam.at.fix && !onScreen(see(spotOf(pick)))) pointTo(spotOf(pick));
+  if (cam.at.fix) drawFollowed();
+  if (about) drawOrigin(about);
   labels(tags);
   if (LAY.horizon) drawHorizon();
+};
+
+// a ring lying level around the origin, on the axis the view turns around
+const drawOrigin = (about: Anchor) => {
+  if (gone(about)) return;
+  const c = spotOf(about),
+    q = see(c);
+  if (!q) return;
+  const body = about.fix && about.b ? BODY[about.b].r * q[2] : 0,
+    r = (body + 26) / q[2], // outside the marks for selecting and following
+    clear = clearOf(q, body),
+    pole = (k: number): Vec[] => [add(c, cam.n, k * Math.max(body / q[2], r * 0.4)), add(c, cam.n, k * r * 1.25)];
+  ink(C.names, 1, 1.8);
+  g.beginPath();
+  pieces(ring(c, R, cross(cam.n, R), r), clear);
+  for (const k of [-1, 1]) pieces(pole(k), clear);
+  g.stroke();
 };
 
 // stars nobody fights over: arms of the galaxy from outside, the night sky from inside
@@ -120,7 +143,7 @@ const drawSystems = (here: Here, far: number, t: number) => {
 
 const drawSystem = (s: Star, q: Seen | null, here: Here, far: number, t: number) => {
   const mine = s === here.s,
-    wide = 1.35 * (q ? q[2] : F / cam.d); // the system's size on screen
+    wide = SYSTEM * (q ? q[2] : F / cam.d); // the system's size on screen
   if (!mine && q && (q[0] < -wide - 60 || q[0] > W + wide + 60 || q[1] < -wide - 60 || q[1] > H + wide + 60)) return;
   const a = ramp(16, 80, wide) * (here.s && !mine ? ramp(5, 9, cam.d) : 1),
     worlds = PLANETS.filter((p) => p.star === s.star);
@@ -185,9 +208,9 @@ const drawPlanet = ({ p, c, z }: World, a: number, wide: number, here: Here, t: 
     }
     globe(add(add(c, p.way.u, Math.cos(w) * p.moon), p.way.v, Math.sin(w) * p.moon), 0.0016, p.way, C.planets);
   }
-  if (wide < 170) return; // too small to tell from its neighbours, so a click here means the star
+  if (wide < APART) return; // too small to tell from its neighbours, so a click here means the star
   bodies.push({ b: p.id, x: z[0], y: z[1], r: Math.max(6, r) });
-  tag(z[0], z[1], Math.max(7, r), p.name, here.p === p ? 5 : 3, { holder: G.own[p.id], a: ramp(170, 300, wide) });
+  tag(z[0], z[1], Math.max(7, r), p.name, here.p === p ? 5 : 3, { holder: G.own[p.id], a: ramp(APART, 300, wide) });
 };
 
 const drawBattles = (t: number) => {

@@ -3,7 +3,7 @@ import { C, LAY } from '../settings.ts';
 import { ball, showLevel } from './ball.ts';
 import { lights, speed } from './clock.ts';
 import { home } from '../view/camera.ts';
-import { flyBody, flyOut } from '../view/flight.ts';
+import { flyOut, visit } from '../view/flight.ts';
 import { cv } from '../view/stage.ts';
 import { alive, G, moving, newWar, type Ship, SQUADS } from '../war/fleets.ts';
 import { type Body, BODY, isStar, PLANETS, type Side } from '../war/galaxy.ts';
@@ -48,15 +48,15 @@ export const panel = () => {
 $('c0').onclick = flyOut;
 $('c1').onclick = () => {
   const { s } = home();
-  if (s) flyBody(s.id);
+  if (s) visit(s.id);
 };
 $('c2').onclick = () => {
   const { p } = home();
-  if (p) flyBody(p.id);
+  if (p) visit(p.id);
 };
 $('fight').onclick = () => {
   const id = Object.keys(G.fights)[0];
-  if (id) flyBody(id);
+  if (id) visit(id);
 };
 
 export const hud = () => {
