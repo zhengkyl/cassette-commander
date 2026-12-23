@@ -1,64 +1,30 @@
 # Cassette Commander
 
-A real-time space war drawn in glowing vector lines on black. You command fleets, shown as labelled dots, and zoom without a break from a whole star cluster to single ships around a planet. In the game itself the title is still "Fleet command".
+**Play:** [cassette-commander.kylezhe.ng](https://cassette-commander.kylezhe.ng)
 
-![The cluster: stars on three axes, with each side's influence](docs/cluster.png)
+![Cluster view showing star system control](docs/cluster.png)
 
-| A star system | A planet |
+| Star system | Planet |
 |---|---|
-| ![Orbits over the gravity mesh](docs/system.png) | ![A fleet's ring around a planet](docs/planet.png) |
+| ![Star system view showing gravity field](docs/system.png) | ![Planetary view showing fleets in orbit](docs/planet.png) |
 
-**Play it:** https://zhengkyl.github.io/cassette-commander/
-
-## Work on it
-
-You need Node 22.18 or newer, and [pnpm](https://pnpm.io/installation).
-
-```sh
-pnpm install
-pnpm dev              # play while you edit
-pnpm build            # check types and write the site to dist/
-pnpm preview          # serve dist/
-```
-
-To run the tests:
-
-```sh
-pnpm exec playwright install chromium   # once
-pnpm test                               # everything
-pnpm test:war                           # only the war, no browser needed
-```
-
-Every push to `main` is built and tested, and goes live on GitHub Pages if the tests pass. This needs **Source** set to **GitHub Actions** in the repo's Pages settings.
-
-## Play
-
-Drag a dot onto a star, a planet or empty space to send it there. You command whatever the dot stands for, so the zoom level decides whether that is a fleet, a squadron or one ship. The first side to hold two thirds of the worlds wins, as does whoever destroys the other side.
+## Controls
 
 | Input | Does |
 |---|---|
-| Drag | Turn the view |
-| Double-click | Attach the view to a star, planet or fleet |
-| Right-drag or Shift-drag | Move the view, which detaches it |
-| Wheel | Zoom: on the target when attached, at the pointer when detached |
-| Drag your ships | Give an order. Shift raises or lowers a point in empty space |
-| Right-click a star or planet | Send what is selected there |
+| Click | Select object |
+| Double-click | Follow object |
+| Right-click or click empty space | Deselect |
+| Drag | Rotate view |
+| Drag ships | Order movement |
+| Right-drag or Shift-drag | Pan view |
+| Wheel | Zoom |
+| F | Center view on selection |
 | Space, 1 to 5 | Pause, speed |
 | Tab | Next fleet |
-| F / Backspace | Attach to the selection / back out one level |
-| H, Q / E | Switch the horizon, roll |
+| H, Q / E | Toggle auto-horizon, roll |
 | L / C | Layers / colors |
 
-## What is where
+Rotate origin priority is Following > Selection > Layer origin > Middle of screen
 
-| Path | Holds |
-|---|---|
-| `src/war/` | The war: stars, fleets, orders, battles, the enemy. It knows nothing about the page |
-| `src/view/` | The camera and everything drawn on the canvas |
-| `src/ui/` | Mouse, touch, keys and the panels around the canvas |
-| `src/main.ts` | Starts the game and runs the loop |
-| `src/settings.ts` | Colors and layers |
-| `test/war.test.ts` | The war without a browser: orders, orbits, battles, winning |
-| `test/page.test.ts` | The page in Chromium: camera rules, dragging orders, saved settings, the built site |
-| `DESIGN.md` | The look, the rules that came out of trying things, and open ideas |
-| `design/canvas/` | The "Vector phosphor UI" design boards. See the note there |
+Zoom origin priority is Following > Under mouse > Selection > Layer origin > Middle of screen
