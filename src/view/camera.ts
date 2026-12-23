@@ -1,6 +1,6 @@
 import { add, clamp, cross, dot, len, mix, mul, ramp, spin, sub, unit, type Vec, Z } from '../maths.ts';
 import { still } from '../page.ts';
-import { groups, type Hit, under } from './marks.ts';
+import { groups, under } from './marks.ts';
 import { cx, cy, F, H, redraw, W } from './stage.ts';
 import { alive, centre, G, place } from '../war/fleets.ts';
 import { BODY, nearest, type Planet, PLANETS, type Star, STARS, where } from '../war/galaxy.ts';
@@ -95,17 +95,29 @@ export const detach = () => {
 };
 
 // ---------- the origin: what the view turns around
-// What you follow, or else what is selected, or else the middle of the planet, system or cluster you are in. If that is out of
-// sight, or so deep that turning around it would throw you across the map, it is the middle of the screen
+// what is selected. With several dots selected, the last one clicked
+export const selected = (): Anchor | null => {
+  const last = chosen().at(-1);
+  if (last) return onShips(groups.find((q) => q.ids.includes(last.id))?.ids || [last.id]);
+  return G.look ? onBody(G.look) : null;
+};
+
+export const onScreen = (q: Seen | null): q is Seen => !!q && q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < H;
+
+// not so deep that turning around it would throw you across the map
+const inReach = (at: Anchor) => {
+  const q = see(spotOf(at));
+  return onScreen(q) && q[3] < cam.d * 3;
+};
+
+// What you follow, or else the first of these that is in reach: the selection, the middle of the planet, system or cluster you
+// are in, and the middle of the screen
 export const origin = (): Anchor => {
   if (cam.at.fix || fly) return cam.at;
   const { s, p } = home(),
-    last = chosen().at(-1), // with several dots selected, the last one clicked
-    ids = last ? groups.find((q) => q.ids.includes(last.id))?.ids || [last.id] : [],
-    body = G.look || (p || s)?.id,
-    at = last ? onShips(ids) : body ? onBody(body) : { b: null, p: [0, 0, 0] as Vec },
-    q = see(spotOf(at));
-  return q && q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < H && q[3] < cam.d * 3 ? at : loose(eye);
+    here = p || s,
+    list = [selected(), here ? onBody(here.id) : { b: null, p: [0, 0, 0] as Vec }];
+  return list.find((at) => at && inReach(at)) || loose(eye);
 };
 
 // ---------- the horizon
@@ -187,7 +199,7 @@ export const pan = (dx: number, dy: number) => {
 
 const closest = (at: Anchor) => (at.fix && at.b ? BODY[at.b].r * 4 : 0.02);
 
-// Whatever is under the pointer keeps its place on screen, or else the origin does. Zooming in on something else ends following
+// What you follow keeps its place on screen, or else what is under the pointer does, or else the origin
 export const zoom = (k: number, x?: number, y?: number) => {
   redraw();
   if (fly) {
@@ -226,15 +238,13 @@ interface Grip {
 
 let grip: Grip | null = null;
 
-const followed = (h: Hit) => !!cam.at.fix && ('ids' in h ? h.ids.some((i) => cam.at.ships?.includes(i)) : h.b === cam.at.b);
-
-// take hold of what is under the pointer, once for each run of the wheel
+// take hold of what to zoom on, once for each run of the wheel
 const hold = (x?: number, y?: number): Grip => {
   const now = performance.now(),
     moved = Math.hypot((x ?? 0) - (grip?.x ?? 0), (y ?? 0) - (grip?.y ?? 0)) > 30;
   if (!grip || now - grip.t > 350 || moved || gone(grip.at)) {
-    const h = x !== undefined && y !== undefined ? under(x, y, 22) : null;
-    grip = { x, y, t: now, at: !h || followed(h) ? origin() : 'ids' in h ? onShips(h.ids) : onBody(h.b) };
+    const h = x !== undefined && y !== undefined && !cam.at.fix ? under(x, y, 22) : null;
+    grip = { x, y, t: now, at: !h ? origin() : 'ids' in h ? onShips(h.ids) : onBody(h.b) };
   }
   grip.t = now;
   return grip;

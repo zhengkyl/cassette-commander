@@ -4,7 +4,7 @@ import { add, clamp, dot, sub, unit, type Vec, Z } from '../maths.ts';
 import { drag, type Pinch, type Press, setDrag, setHover, type Target } from './drag.ts';
 import { panel } from './hud.ts';
 import { look, pick } from './selection.ts';
-import { cam, eye, home, origin, pan, push, R, roll, see, turn, U, V, zoom } from '../view/camera.ts';
+import { cam, detach, eye, home, origin, pan, push, R, roll, see, turn, U, V, zoom } from '../view/camera.ts';
 import { flyBody, flyShips } from '../view/flight.ts';
 import { groups, under } from '../view/marks.ts';
 import { cv, cx, cy, F, redraw } from '../view/stage.ts';
@@ -153,6 +153,7 @@ cv.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
+    if (drag?.kind === 'order' && drag.moved) detach(); // so an order can zoom in on somewhere else
     push(clamp(e.deltaY * (e.deltaMode === 1 ? 30 : 1), -240, 240) * (e.ctrlKey ? 0.009 : 0.0024), e.clientX, e.clientY);
   },
   { passive: false },

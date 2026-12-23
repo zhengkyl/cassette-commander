@@ -75,7 +75,7 @@ const empty = (page: Page) =>
     throw new Error('nowhere is empty');
   });
 
-test('following a planet, turning and zooming never move it on screen', async () => {
+test('following a planet, turning and zooming never move it on screen, whatever the pointer is over', async () => {
   const { page, frames } = await open();
   await page.evaluate(() => game.goTo(game.onBody('p0-1'), 1));
   await frames();
@@ -87,6 +87,11 @@ test('following a planet, turning and zooming never move it on screen', async ()
     await frames();
     near(await spotAt(page, 'p0-1'), start, 0.01, 'after zooming');
   }
+  const other = await spotAt(page, 'p0-3');
+  await page.mouse.move(other[0], other[1]);
+  await page.mouse.wheel(0, -300);
+  await frames();
+  near(await spotAt(page, 'p0-1'), start, 0.01, 'after zooming over another planet');
   await page.evaluate(() => game.turn(140, 60));
   await frames();
   near(await spotAt(page, 'p0-1'), start, 0.01, 'after turning');
@@ -127,7 +132,14 @@ test('with nothing selected the origin is the middle of where you are, or of the
   await page.evaluate(() => game.visit('s0'));
   await frames();
   assert.equal((await origin()).b, 's0');
-  await page.evaluate(() => game.visit('p0-1'));
+  // something selected out of sight counts as nothing selected
+  await page.evaluate(() => (game.G.look = 's9'));
+  assert.ok(!(await page.evaluate(() => game.onScreen(game.see(game.STARS[9].at)))));
+  assert.equal((await origin()).b, 's0');
+  await page.evaluate(() => {
+    game.G.look = null;
+    game.visit('p0-1');
+  });
   await frames();
   assert.equal((await origin()).b, 'p0-1');
   // far from the star it belongs to, a view of empty space turns around its own middle
@@ -265,7 +277,6 @@ test('an order can reach a world that was off screen, by zooming while dragging'
     const g = game.groups.find((g) => g.side === 'us' && g.x > 100 && g.x < 1100 && g.y > 100 && g.y < 700)!;
     return { x: g.x, y: g.y, ids: g.ids };
   });
-  await page.mouse.click(5, 400, { button: 'right' });
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x + 40, from.y + 40, { steps: 4 });

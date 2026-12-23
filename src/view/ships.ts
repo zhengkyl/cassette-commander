@@ -4,7 +4,7 @@ import { still } from '../page.ts';
 import { C, LAY } from '../settings.ts';
 import { type Order, ordering } from '../ui/drag.ts';
 import { cam, see } from './camera.ts';
-import { brackets, clearOf, course, ink, line, pieces, ring, spot } from './draw.ts';
+import { brackets, clearOf, course, disc, ink, line, pieces, ring, spot } from './draw.ts';
 import { balls, bodies, type Group, groups, type Spot, tag } from './marks.ts';
 import { flat, lay, press } from './mesh.ts';
 import { type Live } from './scene.ts';
@@ -218,7 +218,8 @@ export const drawOrder = ({ to, ids }: Order, t: number) => {
 // a broken circle around whatever the view follows
 export const drawFollowed = () => {
   const { b, ships } = cam.at,
-    dots = ships ? groups.filter((q) => q.ids.some((i) => ships.includes(i))) : bodies.filter((q) => q.b === b);
+    body = b ? disc(b) : null,
+    dots = ships ? groups.filter((q) => q.ids.some((i) => ships.includes(i))) : body ? [body] : [];
   if (!dots.length) return;
   const x = dots.reduce((a, q) => a + q.x, 0) / dots.length,
     y = dots.reduce((a, q) => a + q.y, 0) / dots.length,

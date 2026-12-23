@@ -1,8 +1,10 @@
 import { add, type Axes, cross, dot, len, mix, ramp, sub, TAU, unit, type Vec } from '../maths.ts';
 import { C } from '../settings.ts';
-import { cam, eye, see, type Seen, V } from './camera.ts';
-import { balls } from './marks.ts';
-import { g } from './stage.ts';
+import { cam, eye, R, see, type Seen, U, V } from './camera.ts';
+import { balls, type Mark } from './marks.ts';
+import { cx, cy, g, H } from './stage.ts';
+import { G } from '../war/fleets.ts';
+import { BODY, STARS, where } from '../war/galaxy.ts';
 
 export const ink = (c: string, a: number, w: number, dash: number[] = []) => {
   g.strokeStyle = c;
@@ -75,6 +77,37 @@ export const brackets = (x: number, y: number, r: number) => {
     g.lineTo(x + i * r, y + j * (r - c));
   }
   g.stroke();
+};
+
+// a system's radius, and how wide it must be in pixels before you can tell its planets from its star
+export const SYSTEM = 1.35,
+  APART = 170;
+
+// where a star or planet is on screen. From too far out to tell them apart, a planet's star stands for it
+export const disc = (id: string): Mark | null => {
+  const star = STARS[BODY[id].star],
+    s = see(star.at);
+  if (s && SYSTEM * s[2] < APART) id = star.id;
+  const q = see(where(id, G.t));
+  return q && { x: q[0], y: q[1], r: Math.max(6, BODY[id].r * q[2]) };
+};
+
+// an arrow near the edge of the screen, clear of the panels, pointing to something out of sight
+export const pointTo = (p: Vec) => {
+  const o = sub(p, eye),
+    [x, y] = [dot(o, R), -dot(o, U)],
+    far = Math.hypot(x, y) || 1,
+    [dx, dy] = [x / far, y / far],
+    k = Math.min((cx - 24) / Math.abs(dx), (dy < 0 ? cy - 80 : H - 120 - cy) / Math.abs(dy)),
+    [tx, ty] = [cx + dx * k, cy + dy * k];
+  ink(C.names, 1, 1.4);
+  g.fillStyle = C.names;
+  g.beginPath();
+  g.moveTo(tx, ty);
+  g.lineTo(tx - dx * 18 - dy * 7, ty - dy * 18 + dx * 7);
+  g.lineTo(tx - dx * 18 + dy * 7, ty - dy * 18 - dx * 7);
+  g.closePath();
+  g.fill();
 };
 
 // a wireframe globe with only its near side drawn

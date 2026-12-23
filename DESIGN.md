@@ -37,10 +37,10 @@ Ships and fleets are always dots with labels.
 
 ## Rules learned by trying
 
-- **A click selects and never moves the view.** A double-click goes there, and follows anything that moves. Following ends when something else is selected, or the view is panned away. F does the same as a double-click, and with nothing selected it centers the planet, system or cluster you are in.
-- **The view turns around the origin.** That is what you follow, or else the selection, or else the middle of the planet, system or cluster you are in. If that is off screen or more than three times as deep as the view, it is the middle of the screen. The origin never jumps: changing it does not move the view.
-- **Three marks.** Brackets are the selection, a broken circle is what you follow, and a level ring on an axis is the origin, shown while turning.
-- **Zooming never slides the view.** What is under the pointer keeps its place on screen. Over nothing, the origin does. Zooming in and out follow the same rule, so one undoes the other.
+- **A click selects and never moves the view.** A double-click goes there, and follows anything that moves. Following ends when something else is selected, or the view is panned away. The wheel never ends it, except while aiming an order, so that an order can zoom in on somewhere else. F does the same as a double-click, and with nothing selected it centers the planet, system or cluster you are in.
+- **The view turns around the origin.** That is what you follow, or else the first of these that is on screen and no more than three times as deep as the view: the selection, the middle of the planet, system or cluster you are in, and the middle of the screen. The origin never jumps: changing it does not move the view.
+- **Three marks.** Brackets are the selection, a broken circle is what you follow, and a level ring on an axis is the origin, shown while turning. An arrow near the edge of the screen points to a selection that is out of sight.
+- **Zooming never slides the view.** What you follow keeps its place on screen. Otherwise what is under the pointer does, or over nothing, the origin. Zooming in and out follow the same rule, so one undoes the other.
 - **The middle button always turns the view**, even from your own ships, where the left button gives an order. **The right button is for the camera, never for orders:** a drag moves the view and a click deselects.
 - **The horizon moves only when you do.** Auto leans to each system as you fly in. It can also be locked to the cluster or left free.
 - **The gravity mesh belongs to the system.** Its grid, depths and widths are fixed in space. Only the round window follows the view. Finer lines fade in halfway between existing ones, so nothing slides.

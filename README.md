@@ -42,7 +42,7 @@ Drag a dot onto a star, a planet or empty space to send it there. You command wh
 | Double-click | [PLACEHOLDER: double-click selects, goes there and follows] |
 | Right-drag or Shift-drag | [PLACEHOLDER: moves the view, which stops following] |
 | Middle-drag | [PLACEHOLDER: turns the view, even from your own ships] |
-| Wheel | [PLACEHOLDER: zooms on what is under the pointer, or else on what you turn around] |
+| Wheel | [PLACEHOLDER: zooms on what you follow, or else on what is under the pointer, or else on what you turn around] |
 | Drag your ships | Give an order. Shift raises or lowers a point in empty space |
 | Right-click | [PLACEHOLDER: right-click deselects and stops following] |
 | Space, 1 to 5 | Pause, speed |
