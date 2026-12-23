@@ -122,11 +122,7 @@ export const origin = (): Anchor => {
 };
 
 // ---------- the horizon
-export const LEVELS: Record<Level, string> = {
-  Auto: 'levels to each system',
-  Cluster: 'level with the cluster',
-  Free: 'stays as you leave it',
-};
+export const LEVELS: Level[] = ['Auto', 'Cluster', 'Free'];
 
 // Auto leans from the cluster's level to a system's as you come in, so it only ever moves when you do. It is done leaning
 // before the gravity mesh comes into sight, so that the orbits lie flat on it

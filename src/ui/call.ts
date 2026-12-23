@@ -1,17 +1,15 @@
 // ---------- a fleet's commander on camera, asking what to do next
-import NAMES from '../../names.json' with { type: 'json' };
 import { $, put } from '../page.ts';
+import { safe, TEXT } from '../text.ts';
 import { setPlan } from './drag.ts';
 import { act, cast } from './face.ts';
 import { hulls } from './hulls.ts';
 import { flyShips } from '../view/flight.ts';
 import { redraw } from '../view/stage.ts';
-import { answer, call, type Choice, choices, type Kind } from '../war/calls.ts';
+import { answer, call, type Choice, choices } from '../war/calls.ts';
 import { alive, FLEETS, G } from '../war/fleets.ts';
 import { BODY } from '../war/galaxy.ts';
 import { span, stamp } from '../war/names.ts';
-
-const TEXT: Record<Kind, string> = NAMES.answers;
 
 const list = $('choices');
 let fleet = -1,
@@ -27,7 +25,7 @@ export const showCall = () => {
   if (next !== fleet) {
     fleet = next;
     step = 0;
-    if (fleet >= 0) cast(NAMES.fleets.yours[fleet].face);
+    if (fleet >= 0) cast(TEXT.fleets.yours[fleet].face);
     shown = '';
     setPlan(null);
     redraw();
@@ -38,8 +36,8 @@ export const showCall = () => {
   put($('cname'), FLEETS[fleet].name);
   put($('cwhen'), stamp(G.t));
   hulls($('chulls'), crew());
-  put($('cwho'), NAMES.fleets.yours[fleet].commander);
-  put($('csays'), NAMES.fleets.yours[fleet].says);
+  put($('cwho'), TEXT.fleets.yours[fleet].commander);
+  put($('csays'), TEXT.fleets.yours[fleet].says);
   offers = choices(fleet);
   const key = offers.map((o) => o.kind + o.b).join();
   if (key !== shown) {
@@ -47,7 +45,7 @@ export const showCall = () => {
     list.innerHTML = offers
       .map(
         (o, i) =>
-          `<button type="button" data-i="${i}"><span>${TEXT[o.kind]} ${o.kind !== 'stay' && o.b ? BODY[o.b].name : ''}</span><i></i><b></b></button>`,
+          `<button type="button" data-i="${i}"><span>${safe(TEXT.answers[o.kind] + (o.kind !== 'stay' && o.b ? ' ' + BODY[o.b].name : ''))}</span><i></i><b></b></button>`,
       )
       .join('');
   }

@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import test from 'node:test';
-import NAMES from '../names.json' with { type: 'json' };
 import { len, sub } from '../src/maths.ts';
+import { fill, TEXT } from '../src/text.ts';
 import { ACTIONS, actionsFor, fireOn, type Name } from '../src/war/actions.ts';
 import { answer, choices } from '../src/war/calls.ts';
 import { fresh, G, GOAL, newWar, posOf, send, setWar, SQUADS } from '../src/war/fleets.ts';
@@ -26,8 +26,8 @@ const calm = () => {
   G.ai = Infinity;
 };
 
-test('names.json names every star, fleet, squadron and ship once', () => {
-  const { stars, planets, fleets } = NAMES,
+test('text.json names every star, fleet, squadron and ship once', () => {
+  const { stars, planets, fleets } = TEXT,
     all = [...fleets.yours, ...fleets.enemy];
   assert.deepEqual([stars.yours.length, stars.unclaimed.length, stars.enemy.length, planets.length], [3, 8, 3, 5]);
   assert.deepEqual([fleets.yours.length, fleets.enemy.length], [3, 3]);
@@ -49,6 +49,38 @@ test('names.json names every star, fleet, squadron and ship once', () => {
     [],
     'missing or used twice',
   );
+});
+
+test('every slot in text.json is one the game fills', () => {
+  const FILLED: Record<string, string> = {
+      'time.date': 'day hour minute',
+      'time.days': 'd h',
+      'time.hours': 'h',
+      'time.hoursMinutes': 'h m',
+      'time.minutes': 'm',
+      'places.near': 'star',
+      'places.battle': 'place',
+      'ships.fleets': 'count',
+      'ships.twoFleets': 'first second',
+      'ships.squadron': 'name',
+      'ships.some': 'fleet count',
+      'selection.going': 'place time',
+      'selection.fighting': 'place',
+      'selection.at': 'place',
+      'selection.system': 'total yours enemy',
+      'order.world': 'place time',
+      'order.orbit': 'time',
+      'horizon.hint': 'name does',
+      'horizon.spoken': 'name does',
+      'end.score': 'date yours total',
+    },
+    check = (at: unknown, path: string) => {
+      if (typeof at !== 'string') return Object.entries(at as object).forEach(([k, v]) => check(v, path ? path + '.' + k : k));
+      assert.ok(at, path + ' is empty');
+      const slots = Object.fromEntries((FILLED[path] ?? '').split(' ').map((s) => [s, '']));
+      assert.doesNotMatch(fill(at, slots), /[{}]/, path);
+    };
+  check(TEXT, '');
 });
 
 test('the cluster is the same every time', () => {

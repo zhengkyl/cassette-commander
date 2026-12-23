@@ -1,33 +1,23 @@
 import { $, store, stored } from '../page.ts';
 import { LAY, type Layer } from '../settings.ts';
+import { safe, TEXT } from '../text.ts';
 import { hud } from './hud.ts';
 import { redraw } from '../view/stage.ts';
 
 // layers
-const LNAMES: [Layer, string][] = [
-  ['infl', 'Influence'],
-  ['axes', 'Axes'],
-  ['sky', 'Background stars'],
-  ['names', 'Names'],
-  ['horizon', 'Galactic horizon'],
-  ['mesh', 'Gravity mesh'],
-  ['orbits', 'Planet orbits'],
-  ['rings', 'Fleet orbits'],
-  ['courses', 'Courses'],
-  ['guides', 'Guide lines'],
-];
+const LAYERS = Object.entries(TEXT.layers.list) as [Layer, string][];
 {
   const o = stored('fleet-layers');
-  for (const [k] of LNAMES) {
+  for (const [k] of LAYERS) {
     const on = o[k];
     if (typeof on === 'boolean') LAY[k] = on;
   }
   if (typeof o.strength === 'number' && o.strength >= 10 && o.strength <= 100) LAY.strength = o.strength;
 }
-$('layers').innerHTML = LNAMES.map(([k, n]) => `<button type="button" data-l="${k}" aria-pressed="${LAY[k]}">${n}</button>`).join('');
+$('layers').innerHTML = LAYERS.map(([k, n]) => `<button type="button" data-l="${k}" aria-pressed="${LAY[k]}">${safe(n)}</button>`).join('');
 $('layers').firstElementChild!.insertAdjacentHTML(
   'afterend',
-  `<label id="str">Strength<input id="istr" type="range" min="10" max="100" value="${LAY.strength}"></label>`,
+  `<label id="str">${safe(TEXT.layers.strength)}<input id="istr" type="range" min="10" max="100" value="${LAY.strength}"></label>`,
 );
 
 const strength = $<HTMLInputElement>('istr');

@@ -1,5 +1,5 @@
 import { add, clamp, cross, dot, len, mix, mul, ramp, spin, sub, TAU, unit, type Vec, X, Y, Z } from '../maths.ts';
-import NAMES from '../../names.json' with { type: 'json' };
+import { TEXT } from '../text.ts';
 import { BODY, isStar, L, nearest, PLANETS, type Side, STARS, where } from './galaxy.ts';
 
 // a place: beside a body, or a spot in space when b is null
@@ -60,13 +60,13 @@ export interface War {
   over?: 'won' | 'lost';
 }
 
-// ---------- the fleets: 3 a side, each 3 squadrons of 4 ships. What they are called is in names.json
+// ---------- the fleets: 3 a side, each 3 squadrons of 4 ships. What they are called is in text.json
 const HOMES = ['p0-1', 'p1-0', 'p2-1', 'p11-1', 'p12-1', 'p13-0'];
-export const FLEETS = [...NAMES.fleets.yours, ...NAMES.fleets.enemy].map(({ name, squadrons }, id) => ({
+export const FLEETS = [...TEXT.fleets.yours, ...TEXT.fleets.enemy].map(({ name, squadrons }, id) => ({
   id,
   name,
   squadrons,
-  side: (id < NAMES.fleets.yours.length ? 'us' : 'them') as Side,
+  side: (id < TEXT.fleets.yours.length ? 'us' : 'them') as Side,
   at: HOMES[id],
 }));
 export const SQUADS = FLEETS.flatMap((f) => Object.keys(f.squadrons));

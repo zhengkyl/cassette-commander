@@ -1,5 +1,6 @@
 import { $, put, store, stored } from '../page.ts';
 import { C, type Role, ROLES, SWATCH } from '../settings.ts';
+import { safe, TEXT } from '../text.ts';
 import { redraw } from '../view/stage.ts';
 
 // colors
@@ -32,14 +33,14 @@ for (const [k] of ROLES) {
 
 const swatch =
   (k: Role) =>
-  ([name, c]: [string, string]) =>
-    `<button type="button" class="sw" data-k="${k}" data-c="${c}" style="--c:${c}" aria-label="${name}" title="${name}"></button>`;
+  ([name, c]: (typeof SWATCH)[number]) =>
+    `<button type="button" class="sw" data-k="${k}" data-c="${c}" style="--c:${c}" aria-label="${safe(TEXT.colors.swatches[name])}" title="${safe(TEXT.colors.swatches[name])}"></button>`;
 $('colors').innerHTML =
   ROLES.map(
-    ([k, n]) =>
-      `<div class="cr"><label for="col-${k}">${n}</label><span role="group" aria-label="${n}">${SWATCH.map(swatch(k)).join('')}</span><input type="color" id="col-${k}" data-k="${k}" title="Pick any color"></div>`,
+    ([k]) =>
+      `<div class="cr"><label for="col-${k}">${safe(TEXT.colors.list[k])}</label><span role="group" aria-label="${safe(TEXT.colors.list[k])}">${SWATCH.map(swatch(k)).join('')}</span><input type="color" id="col-${k}" data-k="${k}" title="${safe(TEXT.colors.pick)}"></div>`,
   ).join('') +
-  '<div class="cf"><button type="button" id="creset">Reset</button><button type="button" id="ccopy">Copy colors</button></div>';
+  `<div class="cf"><button type="button" id="creset">${safe(TEXT.colors.reset)}</button><button type="button" id="ccopy">${safe(TEXT.colors.copy)}</button></div>`;
 $('colors').addEventListener('click', (e) => {
   const b = (e.target as Element).closest<HTMLElement>('.sw');
   if (b) recolor(b.dataset.k as Role, b.dataset.c!);
@@ -49,19 +50,19 @@ $('colors').addEventListener('input', (e) => {
   if (i.type === 'color') recolor(i.dataset.k as Role, i.value);
 });
 $('creset').onclick = () => {
-  for (const [k, , c] of ROLES) recolor(k, c);
+  for (const [k, c] of ROLES) recolor(k, c);
 };
 $('ccopy').onclick = async () => {
   const b = $('ccopy'),
     done = (x: string) => {
       put(b, x);
-      setTimeout(() => put(b, 'Copy colors'), 1500);
+      setTimeout(() => put(b, TEXT.colors.copy), 1500);
     };
   try {
-    await navigator.clipboard.writeText(ROLES.map(([k, n]) => n + ' ' + C[k]).join('\n'));
-    done('Copied');
+    await navigator.clipboard.writeText(ROLES.map(([k]) => TEXT.colors.list[k] + ' ' + C[k]).join('\n'));
+    done(TEXT.colors.copied);
   } catch (e) {
-    done('Copy was blocked');
+    done(TEXT.colors.blocked);
   }
 };
 swatches();

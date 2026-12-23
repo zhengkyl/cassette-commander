@@ -6,6 +6,6 @@ Read `DESIGN.md` before changing how anything looks or how the camera behaves. I
 - Every push to `main` deploys to GitHub Pages.
 - Keep the code clean and simple. Replace old approaches instead of layering fixes on them.
 - After a visual change, look at a screenshot at all three zoom levels: cluster, system and planet.
-- Every name is in `names.json`, with the owner's labels for actions and answers. Look names up there, and never write one in the code.
+- Everything the player reads is in `text.json`, in the owner's words. Look it up through `TEXT` in `src/text.ts`, fill the slots in a sentence with `fill`, and never write text in the code. `index.html` takes its text with `{{end.again}}`.
 - `design/canvas/` is reference only.
 - Never write user-facing prose, such as text in the game or the readme. The owner writes it. Where text is needed, put in an obvious placeholder, like `[PLACEHOLDER: battle won]`, and tell them where it is.

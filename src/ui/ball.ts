@@ -1,20 +1,20 @@
 import { $, put } from '../page.ts';
-import { cam, type Level, LEVELS, roll, setLevel, turn } from '../view/camera.ts';
+import { fill, TEXT } from '../text.ts';
+import { cam, LEVELS, roll, setLevel, turn } from '../view/camera.ts';
 
 // drag the ball and it turns under the pointer, and the view with it. By its edge it rolls. Press it to change the horizon
 export const ball = $<HTMLButtonElement>('ball');
 const SIZE = 29; // its radius on screen
 let held: { x: number; y: number; far: number; edge: boolean } | null = null;
 export const showLevel = () => {
-  put($('level'), cam.level);
-  ball.title = 'Horizon ' + LEVELS[cam.level];
-  ball.setAttribute('aria-label', 'Horizon: ' + cam.level + ', ' + LEVELS[cam.level]);
+  const { hint, spoken, levels } = TEXT.horizon,
+    level = levels[cam.level];
+  put($('level'), level.name);
+  ball.title = fill(hint, level);
+  ball.setAttribute('aria-label', fill(spoken, level));
 };
 
-export const nextLevel = () => {
-  const l = Object.keys(LEVELS) as Level[];
-  setLevel(l[(l.indexOf(cam.level) + 1) % l.length]);
-};
+export const nextLevel = () => setLevel(LEVELS[(LEVELS.indexOf(cam.level) + 1) % LEVELS.length]);
 
 // where the pointer is from the middle of the ball
 const from = (e: MouseEvent) => {

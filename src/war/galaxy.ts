@@ -1,4 +1,4 @@
-import NAMES from '../../names.json' with { type: 'json' };
+import { TEXT } from '../text.ts';
 import { type Axes, cross, len, mul, rnd, sub, TAU, unit, type Vec } from '../maths.ts';
 
 export type Side = 'us' | 'them';
@@ -14,6 +14,7 @@ export interface Star extends Axes {
 export interface Planet extends Axes {
   id: string;
   name: string;
+  short: string; // its name without the star's
   star: number;
   R: number; // the size of its orbit
   a: number; // where on it at time 0
@@ -31,7 +32,7 @@ export const isStar = (b: Body): b is Star => 'at' in b;
 
 // ---------- the galaxy
 export const L = 0.006;
-// where the stars are, in the order they are listed in names.json
+// where the stars are, in the order they are listed in text.json
 const PLACES: [number, number, number, Side?][] = [
   [-8.0, 7.0, -11.6, 'us'],
   [-12.1, 8.2, 8.0, 'us'],
@@ -48,7 +49,7 @@ const PLACES: [number, number, number, Side?][] = [
   [6.6, -7.2, 3.3, 'them'],
   [11.2, -1.2, -7.7, 'them'],
 ];
-const CALLED = [...NAMES.stars.yours, ...NAMES.stars.unclaimed, ...NAMES.stars.enemy];
+const CALLED = [...TEXT.stars.yours, ...TEXT.stars.unclaimed, ...TEXT.stars.enemy];
 export const STARS: Star[] = PLACES.map(([x, y, z, side], i) => {
   const n = unit([(rnd() - 0.5) * 0.6, (rnd() - 0.5) * 0.6, 1]),
     u = unit(cross(n, [0.2, 1, 0.1]));
@@ -71,7 +72,8 @@ export const PLANETS: Planet[] = STARS.flatMap((s, i) =>
     const R = (0.2 + k * 0.2 + rnd() * 0.08) * (1 + k * 0.08);
     return {
       id: 'p' + i + '-' + k,
-      name: s.name + ' ' + NAMES.planets[k],
+      name: s.name + ' ' + TEXT.planets[k],
+      short: TEXT.planets[k],
       star: i,
       R,
       a: rnd() * TAU,

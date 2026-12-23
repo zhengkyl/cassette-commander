@@ -1,6 +1,6 @@
 // ---------- what you can tell the selected ships to do, listed under their hulls. Each has a key
-import NAMES from '../../names.json' with { type: 'json' };
 import { $ } from '../page.ts';
+import { safe, TEXT } from '../text.ts';
 import { gunners, setGunners } from './drag.ts';
 import { redraw } from '../view/stage.ts';
 import { type Action, ACTIONS, actionsFor, type Name } from '../war/actions.ts';
@@ -33,7 +33,7 @@ export const showActions = () => {
   box.hidden = !l.length || !!gunners;
   if (key !== shown)
     box.innerHTML = list
-      .map(([n]) => `<button type="button" data-a="${n}"><kbd>${KEYS[n].toUpperCase()}</kbd>${NAMES.actions[n]}</button>`)
+      .map(([n]) => `<button type="button" data-a="${n}"><kbd>${KEYS[n].toUpperCase()}</kbd>${safe(TEXT.actions[n])}</button>`)
       .join('');
   shown = key;
   for (const [n, a] of list) {

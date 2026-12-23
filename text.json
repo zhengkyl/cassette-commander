@@ -1,0 +1,204 @@
+{
+  "stars": {
+    "yours": ["Kestrel", "Halden", "Tansy"],
+    "unclaimed": ["Marrow", "Ophir", "Quill", "Lumen", "Anser", "Corvane", "Vesper", "Sable"],
+    "enemy": ["Ironwood", "Cinder", "Thole"]
+  },
+  "planets": ["I", "II", "III", "IV", "V"],
+  "fleets": {
+    "yours": [
+      {
+        "name": "First Fleet",
+        "commander": "[PLACEHOLDER: name 1]",
+        "face": "bald",
+        "says": "[PLACEHOLDER: what the commander says]",
+        "squadrons": {
+          "Ash": ["Resolute", "Dauntless", "Halcyon", "Swift"],
+          "Birch": ["Argus", "Tamar", "Bellona", "Curlew"],
+          "Cedar": ["Merlin", "Osprey", "Petrel", "Sandpiper"]
+        }
+      },
+      {
+        "name": "Second Fleet",
+        "commander": "[PLACEHOLDER: name 2]",
+        "face": "bald",
+        "says": "[PLACEHOLDER: what the commander says]",
+        "squadrons": {
+          "Dawn": ["Alcyone", "Thunderer", "Hermes", "Orion"],
+          "Ember": ["Minotaur", "Achilles", "Ajax", "Defiance"],
+          "Frost": ["Prudent", "Vanguard", "Zealous", "Goliath"]
+        }
+      },
+      {
+        "name": "Third Fleet",
+        "commander": "[PLACEHOLDER: name 3]",
+        "face": "bald",
+        "says": "[PLACEHOLDER: what the commander says]",
+        "squadrons": {
+          "Gale": ["Audacious", "Majestic", "Theseus", "Leander"],
+          "Harbour": ["Culloden", "Swiftsure", "Spartan", "Euryalus"],
+          "Isle": ["Naiad", "Phoebe", "Sirius", "Pickle"]
+        }
+      }
+    ],
+    "enemy": [
+      {
+        "name": "Hammer",
+        "squadrons": {
+          "Slag": ["Adder", "Badger", "Cutter", "Drover"],
+          "Flint": ["Edge", "Furnace", "Grapnel", "Hatchet"],
+          "Coke": ["Ingot", "Jackal", "Kiln", "Lathe"]
+        }
+      },
+      {
+        "name": "Anvil",
+        "squadrons": {
+          "Rivet": ["Mallet", "Nail", "Ore", "Pike"],
+          "Forge": ["Quench", "Rasp", "Spike", "Tack"],
+          "Bellows": ["Umber", "Vise", "Welder", "Axle"]
+        }
+      },
+      {
+        "name": "Tongs",
+        "squadrons": {
+          "Tine": ["Bolt", "Clamp", "Drill", "Etcher"],
+          "Wedge": ["File", "Gouge", "Hasp", "Iron"],
+          "Burr": ["Jig", "Knurl", "Latch", "Mortar"]
+        }
+      }
+    ]
+  },
+  "actions": {
+    "stop": "[Stop]",
+    "withdraw": "[Withdraw]",
+    "gather": "[Gather]",
+    "target": "[Target]",
+    "burn": "[Burn]"
+  },
+  "answers": {
+    "claim": "[Claim]",
+    "attack": "[Attack]",
+    "defend": "[Defend]",
+    "stay": "[Stay]"
+  },
+  "page": {
+    "language": "en",
+    "title": "Fleet command",
+    "search": "A real-time space war game drawn in glowing vector lines on black. You command fleets shown as labelled dots and zoom without a break from a whole star cluster, to a star system, to single ships around a planet. Drag a dot to send it somewhere, double-click anything to lock the view onto it, and set how fast time runs. A small ball shows how you are tilted against the galaxy. Similar to an admiral's plotting table or a space grand strategy game.",
+    "map": "3D star map with your fleets"
+  },
+  "time": {
+    "speed": "Speed of time",
+    "pause": "Pause",
+    "turtle": "Slow down for battles",
+    "date": "Day {day}, {hour}:{minute}",
+    "days": "{d} d {h} h",
+    "hours": "{h} h",
+    "hoursMinutes": "{h} h {m} m",
+    "minutes": "{m} m"
+  },
+  "places": {
+    "trail": "Where you are",
+    "cluster": "Cluster",
+    "near": "space near {star}",
+    "deep": "deep space",
+    "battle": "Battle at {place}"
+  },
+  "ships": {
+    "fleets": "{count} fleets",
+    "twoFleets": "{first} and {second}",
+    "squadron": "{name} Squadron",
+    "some": "{fleet}, {count} ships",
+    "hull": "Hull"
+  },
+  "selection": {
+    "panel": "Selection",
+    "going": "To {place}, {time}",
+    "fighting": "Fighting at {place}",
+    "at": "At {place}",
+    "yours": "Yours",
+    "enemy": "Enemy",
+    "unclaimed": "Unclaimed",
+    "system": "{total} worlds, {yours} yours, {enemy} enemy"
+  },
+  "order": {
+    "world": "{place}, {time}",
+    "orbit": "Orbit, {time}"
+  },
+  "horizon": {
+    "hint": "Horizon {does}",
+    "spoken": "Horizon: {name}, {does}",
+    "levels": {
+      "Auto": {
+        "name": "Auto",
+        "does": "levels to each system"
+      },
+      "Cluster": {
+        "name": "Cluster",
+        "does": "level with the cluster"
+      },
+      "Free": {
+        "name": "Free",
+        "does": "stays as you leave it"
+      }
+    }
+  },
+  "end": {
+    "won": "You won the war",
+    "lost": "You lost the war",
+    "score": "{date}. {yours} of {total} worlds are yours.",
+    "noEnemy": "No enemy ship is left.",
+    "noneLeft": "None of your ships are left.",
+    "again": "Start a new war"
+  },
+  "layers": {
+    "menu": "Layers",
+    "strength": "Strength",
+    "list": {
+      "infl": "Influence",
+      "axes": "Axes",
+      "sky": "Background stars",
+      "names": "Names",
+      "horizon": "Galactic horizon",
+      "mesh": "Gravity mesh",
+      "orbits": "Planet orbits",
+      "rings": "Fleet orbits",
+      "courses": "Courses",
+      "guides": "Guide lines"
+    }
+  },
+  "colors": {
+    "menu": "Colors",
+    "pick": "Pick any color",
+    "reset": "Reset",
+    "copy": "Copy colors",
+    "copied": "Copied",
+    "blocked": "Copy was blocked",
+    "list": {
+      "axes": "Axes",
+      "sky": "Background stars",
+      "stars": "Stars",
+      "planets": "Planets",
+      "orbits": "Orbits",
+      "mesh": "Gravity mesh",
+      "us": "Your ships",
+      "them": "Enemy ships",
+      "orders": "Orders",
+      "names": "Names and marks",
+      "guides": "Guide lines",
+      "ui": "Controls",
+      "bg": "Background"
+    },
+    "swatches": {
+      "orange": "Orange",
+      "yellow": "Yellow",
+      "red": "Red",
+      "teal": "Teal",
+      "paleBlue": "Pale blue",
+      "blue": "Blue",
+      "darkBlue": "Dark blue",
+      "white": "White",
+      "black": "Black"
+    }
+  }
+}

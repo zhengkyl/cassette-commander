@@ -1,5 +1,6 @@
 import { $, put } from '../page.ts';
 import { C, LAY } from '../settings.ts';
+import { fill, TEXT } from '../text.ts';
 import { ball, showLevel } from './ball.ts';
 import { showCall } from './call.ts';
 import { lights, speed } from './clock.ts';
@@ -11,18 +12,21 @@ import { alive, G, moving, newWar, type Ship } from '../war/fleets.ts';
 import { type Body, BODY, isStar, PLANETS, type Side } from '../war/galaxy.ts';
 import { chosen, placeName, span, stamp, title } from '../war/names.ts';
 
+const { selection, places, end } = TEXT;
+
 // what is selected, bottom left
 const doing = (l: Ship[]) => {
   const m = l.find(moving),
-    b = l[0].loc.b;
-  return m ? 'To ' + placeName(m.loc) + ', ' + span(m.mv.t1 - G.t) : (b && G.fights[b] ? 'Fighting at ' : 'At ') + placeName(l[0].loc);
+    { loc } = m ?? l[0],
+    say = m ? selection.going : loc.b && G.fights[loc.b] ? selection.fighting : selection.at;
+  return fill(say, { place: placeName(loc), time: m ? span(m.mv.t1 - G.t) : '' });
 };
 
 const holding = (b: Body) => {
-  if (!isStar(b)) return { us: 'Yours', them: 'Enemy', '': 'Unclaimed' }[G.own[b.id]];
+  if (!isStar(b)) return { us: selection.yours, them: selection.enemy, '': selection.unclaimed }[G.own[b.id]];
   const w = PLANETS.filter((p) => p.star === b.star),
     n = (x: Side) => w.filter((p) => G.own[p.id] === x).length;
-  return w.length + ' worlds, ' + n('us') + ' yours, ' + n('them') + ' enemy';
+  return fill(selection.system, { total: w.length, yours: n('us'), enemy: n('them') });
 };
 
 export const panel = () => {
@@ -62,8 +66,8 @@ export const hud = () => {
   $('fight').hidden = !id;
   ball.hidden = !LAY.horizon;
   if (s) put($('c1'), '/ ' + s.name);
-  if (p) put($('c2'), '/ ' + p.name.split(' ').pop());
-  if (id) put($('fight'), 'Battle at ' + BODY[id].name);
+  if (p) put($('c2'), '/ ' + p.short);
+  if (id) put($('fight'), fill(places.battle, { place: BODY[id].name }));
   ['c0', 'c1', 'c2'].forEach((c, i) => $(c).classList.toggle('on', i === (p ? 2 : s ? 1 : 0)));
 };
 
@@ -72,17 +76,13 @@ export const ended = () => {
   if (!G.over) return;
   const won = G.over === 'won',
     left = G.ships.some((s) => s.side === (won ? 'them' : 'us') && alive(s));
-  put($('eh'), won ? 'You won the war' : 'You lost the war');
-  put(
-    $('ep'),
-    stamp(G.t) +
-      '. ' +
-      PLANETS.filter((p) => G.own[p.id] === 'us').length +
-      ' of ' +
-      PLANETS.length +
-      ' worlds are yours. ' +
-      (left ? '' : won ? 'No enemy ship is left.' : 'None of your ships are left.'),
-  );
+  put($('eh'), won ? end.won : end.lost);
+  const score = fill(end.score, {
+    date: stamp(G.t),
+    yours: PLANETS.filter((p) => G.own[p.id] === 'us').length,
+    total: PLANETS.length,
+  });
+  put($('ep'), score + (left ? '' : ' ' + (won ? end.noEnemy : end.noneLeft)));
   $('again').focus();
 };
 $('again').onclick = () => {

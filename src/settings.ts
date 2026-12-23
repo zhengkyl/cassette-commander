@@ -1,33 +1,33 @@
-// every color on the page, by what it is for. The panel at the bottom right changes them
+// every color on the page, by what it is for. The panel at the bottom right changes them. Labels are in text.json
 export const ROLES = [
-  ['axes', 'Axes', '#FF5A00'],
-  ['sky', 'Background stars', '#FF5A00'],
-  ['stars', 'Stars', '#FFFFFF'],
-  ['planets', 'Planets', '#FF5A00'],
-  ['orbits', 'Orbits', '#FF5A00'],
-  ['mesh', 'Gravity mesh', '#2443FF'],
-  ['us', 'Your ships', '#00F5A0'],
-  ['them', 'Enemy ships', '#FF1230'],
-  ['orders', 'Orders', '#FFD92E'],
-  ['names', 'Names and marks', '#FFFFFF'],
-  ['guides', 'Guide lines', '#FFFFFF'],
-  ['ui', 'Controls', '#FF5A00'],
-  ['bg', 'Background', '#000000'],
+  ['axes', '#FF5A00'],
+  ['sky', '#FF5A00'],
+  ['stars', '#FFFFFF'],
+  ['planets', '#FF5A00'],
+  ['orbits', '#FF5A00'],
+  ['mesh', '#2443FF'],
+  ['us', '#00F5A0'],
+  ['them', '#FF1230'],
+  ['orders', '#FFD92E'],
+  ['names', '#FFFFFF'],
+  ['guides', '#FFFFFF'],
+  ['ui', '#FF5A00'],
+  ['bg', '#000000'],
 ] as const;
 
 export type Role = (typeof ROLES)[number][0];
-export const SWATCH: [string, string][] = [
-  ['Orange', '#FF5A00'],
-  ['Yellow', '#FFD92E'],
-  ['Red', '#FF1230'],
-  ['Teal', '#00F5A0'],
-  ['Pale blue', '#8CD2FF'],
-  ['Blue', '#2443FF'],
-  ['Dark blue', '#1C38E8'],
-  ['White', '#FFFFFF'],
-  ['Black', '#000000'],
-];
-export const C = Object.fromEntries(ROLES.map(([k, , c]) => [k, c])) as Record<Role, string>;
+export const SWATCH = [
+  ['orange', '#FF5A00'],
+  ['yellow', '#FFD92E'],
+  ['red', '#FF1230'],
+  ['teal', '#00F5A0'],
+  ['paleBlue', '#8CD2FF'],
+  ['blue', '#2443FF'],
+  ['darkBlue', '#1C38E8'],
+  ['white', '#FFFFFF'],
+  ['black', '#000000'],
+] as const;
+export const C = Object.fromEntries(ROLES) as Record<Role, string>;
 
 // what is drawn, and how strongly influence is
 export const LAY = {

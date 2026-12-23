@@ -2,6 +2,7 @@
 import { add, cross, len, ramp, sub, TAU, unit, type Vec } from '../maths.ts';
 import { still } from '../page.ts';
 import { C, LAY } from '../settings.ts';
+import { fill, TEXT } from '../text.ts';
 import { type Order, ordering } from '../ui/drag.ts';
 import { cam, see } from './camera.ts';
 import { brackets, clearOf, course, disc, ink, line, pieces, ring, spot } from './draw.ts';
@@ -231,8 +232,10 @@ export const drawOrder = ({ to, ids }: Order, t: number) => {
     line([end, to.foot]);
     g.stroke();
   }
-  const what = to.b ? (to.hit ? BODY[to.b].name : 'Orbit') + ', ' : '';
-  tag(q[0], q[1], 20, what + span(hours(len(sub(end, from)))), 10, { box: true });
+  const time = span(hours(len(sub(end, from))));
+  tag(q[0], q[1], 20, to.b ? fill(to.hit ? TEXT.order.world : TEXT.order.orbit, { place: BODY[to.b].name, time }) : time, 10, {
+    box: true,
+  });
 };
 
 // a broken circle around whatever the view follows
