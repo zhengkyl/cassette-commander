@@ -502,6 +502,28 @@ test('of two things that overlap the nearer is picked, and inside a system what 
   assert.deepEqual(errors, []);
 });
 
+test('inside a system, fleets at other stars show only while you aim an order', async () => {
+  const { page, errors, frames } = await open();
+  // look from the first star towards an enemy fleet at another
+  await page.evaluate(() => {
+    const at = game.STARS[0].at,
+      foe = game.posOf(game.G.ships.find((s) => s.side === 'them')!, game.G.t),
+      d = foe.map((x, i) => x - at[i]);
+    game.cam.V = d.map((x) => x / Math.hypot(...d)) as [number, number, number];
+    game.goTo({ b: 's0', p: [0, 0, 0] }, 4.3, true);
+  });
+  const sides = () => page.evaluate(() => [...new Set(game.groups.map((q) => q.side))].sort());
+  await frames();
+  assert.deepEqual(await sides(), ['us']);
+  const fleet = await page.evaluate(() => game.groups[0]);
+  await page.mouse.move(fleet.x, fleet.y);
+  await page.mouse.down();
+  await page.mouse.move(fleet.x + 60, fleet.y + 30, { steps: 4 });
+  await frames();
+  assert.deepEqual(await sides(), ['them', 'us']);
+  assert.deepEqual(errors, []);
+});
+
 test('nothing opens by itself, one fleet window is open at a time, and only fleets that call are listed', async () => {
   const { page, errors } = await open();
   const now = () =>

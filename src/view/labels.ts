@@ -3,7 +3,7 @@ import { still } from '../page.ts';
 import { C, LAY } from '../settings.ts';
 import { hover, ordering } from '../ui/drag.ts';
 import { cam, EDGE } from './camera.ts';
-import { groups, REACH, type Tag, under } from './marks.ts';
+import { DEEP, groups, REACH, type Tag, under } from './marks.ts';
 import { g, H, redraw, W } from './stage.ts';
 import { BODY, STARS } from '../war/galaxy.ts';
 
@@ -32,7 +32,7 @@ const sight = (tags: Tag[]) => {
     on = tags.flatMap((l) => (l.of && l.x > 0 && l.y > 0 && l.x < W && l.y < H ? [l.of.z] : [])).sort((a, b) => a - b),
     cap = W < 700 ? 5 : 7,
     // out in the sector only fleets are named, and stars once you come closer
-    lim = cam.d > 40 ? 0 : !out ? cam.d * 1.9 : on.length > cap ? (on[cap - 1] + on[cap]) / 2 : 1e9;
+    lim = cam.d > 40 ? 0 : !out ? cam.d * DEEP : on.length > cap ? (on[cap - 1] + on[cap]) / 2 : 1e9;
   for (const { of, text } of tags) {
     if (!of || ('ids' in of && of.on)) continue;
     const slack = (memo.get(text)?.a ?? 0) > 0.5 ? 0.97 : 1.01; // so that nothing flickers at the edge

@@ -3,12 +3,12 @@ import { C, LAY } from '../settings.ts';
 import { ballShows } from '../ui/ball.ts';
 import { gunners, hover, ordering, turning } from '../ui/drag.ts';
 import { type Anchor, cam, EDGE, eye, gone, type Here, home, MESH, onScreen, R, see, type Seen, selected, spotOf } from './camera.ts';
-import { APART, brackets, clearOf, disc, globe, ink, line, pieces, pointTo, ring, spot, SYSTEM } from './draw.ts';
+import { APART, brackets, clearOf, disc, globe, ink, line, pieces, pointTo, ring, shade, spot, SYSTEM } from './draw.ts';
 import { drawDust } from './dust.ts';
 import { drawHorizon } from './horizon.ts';
 import { influence } from './influence.ts';
 import { labels } from './labels.ts';
-import { bodies, clearMarks, groups, isFoe, tag, tags, under } from './marks.ts';
+import { bodies, clearMarks, groups, isFoe, tag, tags, under, veil } from './marks.ts';
 import { mesh } from './mesh.ts';
 import { drawGalaxy, drawGates } from './milkyway.ts';
 import { drawCourses, drawFleetOrbits, drawFollowed, drawOrder, drawShips, gather } from './ships.ts';
@@ -55,15 +55,17 @@ export const draw = () => {
     drawSystems(here, far, t);
     drawBattles(t);
   }
-  const live = G.ships
+  const all = G.ships
       .filter((s) => inside && alive(s))
       .flatMap((s): Live[] => {
         const w = posOf(s, t),
           q = see(w);
         return q ? [{ s, w, q }] : [];
       }),
-    picked = new Set(G.sel);
-  drawCourses(live, picked, t);
+    picked = new Set(G.sel),
+    // from inside a system, fleets at other stars would look as if they were here
+    live = all.filter(({ s, w, q }) => veil(q[3]) < 1 || picked.has(s.id) || (here.s && len(sub(w, here.s.at)) < SYSTEM * 1.5));
+  drawCourses(all, picked, t);
   gather(live, 'us');
   gather(live, 'them');
   if (here.s && here.p) drawFleetOrbits(here.s, here.p, live, picked, t);
@@ -206,7 +208,10 @@ const drawSystem = (s: Star, q: Seen | null, here: Here, far: number, t: number)
 const drawStar = (s: Star, q: Seen, far: number) => {
   const px = s.r * q[2];
   if (px > 5) globe(s.at, s.r, s, C.stars);
-  else spot(q[0], q[1], (2.6 + ramp(0, 5, px) * 2.4) * (1 + far * (clamp(cam.d / q[3], 0.7, 1.5) - 1)), C.stars);
+  else {
+    const grown = (2.6 + ramp(0, 5, px) * 2.4) * (1 + far * (clamp(cam.d / q[3], 0.7, 1.5) - 1));
+    spot(q[0], q[1], grown * (1 - veil(q[3]) / 2), C.stars, false, shade(q[3]));
+  }
   bodies.push({ b: s.id, x: q[0], y: q[1], z: q[3], r: Math.max(6, px) });
 };
 
@@ -223,7 +228,7 @@ const drawPlanet = ({ p, c, z }: World, a: number, wide: number, here: Here, t: 
       g.stroke();
     }
   } else {
-    g.globalAlpha = a;
+    g.globalAlpha = a * shade(z[3]);
     g.fillStyle = C.planets;
     g.beginPath();
     g.arc(z[0], z[1], 1.8 + ramp(0, 4, r) * 2.2, 0, TAU);
@@ -248,9 +253,9 @@ const drawPlanet = ({ p, c, z }: World, a: number, wide: number, here: Here, t: 
 const drawBattles = (t: number) => {
   for (const id in G.fights) {
     const q = see(where(id, t));
-    if (!q) continue;
+    if (!q || veil(q[3]) === 1) continue;
     const r = Math.max(17, BODY[id].r * q[2] * 1.3);
-    ink(C.names, 1, 2);
+    ink(C.names, 1 - veil(q[3]), 2);
     g.beginPath();
     for (let i = 0; i < 8; i++) {
       const a = ((i + 0.5) / 8) * TAU,

@@ -5,8 +5,8 @@ import { C, LAY } from '../settings.ts';
 import { fill, TEXT } from '../text.ts';
 import { type Order, ordering } from '../ui/drag.ts';
 import { cam, see } from './camera.ts';
-import { brackets, clearOf, course, disc, ink, line, pieces, ring, spot } from './draw.ts';
-import { balls, bodies, type Group, groups, type Spot, tag } from './marks.ts';
+import { brackets, clearOf, course, disc, ink, line, pieces, ring, shade, spot } from './draw.ts';
+import { balls, bodies, type Group, groups, type Spot, tag, veil } from './marks.ts';
 import { flat, floor, lay, press } from './mesh.ts';
 import { type Live } from './scene.ts';
 import { g, redraw } from './stage.ts';
@@ -24,7 +24,11 @@ export const drawCourses = (live: Live[], picked: Set<number>, t: number) => {
   for (const s of ways.values()) {
     const on = picked.has(s.id),
       e = prog(s, t);
-    if (e < 0.995 && (on || LAY.courses)) course(pathAt(s, e, t), place(s.loc, t), s.mv.n, on ? C.orders : C[s.side], on);
+    if (e > 0.995 || !(on || LAY.courses)) continue;
+    // only courses that start or end where you are
+    const [from, to] = [see(pathAt(s, e, t)), see(place(s.loc, t))];
+    if (!on && [from, to].every((q) => !q || veil(q[3]) === 1)) continue;
+    course(pathAt(s, e, t), place(s.loc, t), s.mv.n, on ? C.orders : C[s.side], on);
   }
 };
 
@@ -164,7 +168,7 @@ export const drawShips = (picked: Set<number>) => {
       g.arc(q.x, q.y, q.r, 0, TAU);
       g.stroke();
     } // behind a world
-    else spot(q.x, q.y, q.r, C[q.side], q.side === 'them');
+    else spot(q.x, q.y, q.r, C[q.side], q.side === 'them', q.on ? 1 : shade(q.z));
     if (q.on) brackets(q.x, q.y, q.r + 7);
     else if (q.ids.some((i) => aims.has(i))) brackets(q.x, q.y, q.r + 7, C.orders); // what the selection was told to fire on
     const caller = G.calls.find((f) => q.ids.some((i) => G.ships[i].fleet === f));

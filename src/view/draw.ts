@@ -1,7 +1,7 @@
 import { add, type Axes, cross, dot, len, mix, ramp, sub, TAU, unit, type Vec } from '../maths.ts';
 import { C } from '../settings.ts';
 import { cam, eye, R, see, type Seen, U, V } from './camera.ts';
-import { balls, bodies, type Mark } from './marks.ts';
+import { balls, bodies, FAINT, type Mark, veil } from './marks.ts';
 import { cx, cy, g, H, W } from './stage.ts';
 import { G } from '../war/fleets.ts';
 import { BODY, STARS, where } from '../war/galaxy.ts';
@@ -77,16 +77,21 @@ export const clearOf = (b: Seen, r: number) => (p: Vec) => {
   return !(e && e[3] > b[3] && Math.hypot(e[0] - b[0], e[1] - b[1]) < r);
 };
 
-export const spot = (x: number, y: number, r: number, c: string, hollow?: boolean) => {
+// how much of something shows, by how deep it is
+export const shade = (z: number) => 1 - veil(z) * (1 - FAINT);
+
+export const spot = (x: number, y: number, r: number, c: string, hollow?: boolean, a = 1) => {
   g.beginPath();
   g.arc(x, y, r, 0, TAU);
-  ink(c, 0.22, 5);
-  g.stroke();
-  g.globalAlpha = 1;
+  if (a === 1) {
+    ink(c, 0.22, 5);
+    g.stroke();
+  }
+  g.globalAlpha = a;
   g.fillStyle = hollow ? C.bg : c;
   g.fill();
   if (hollow) {
-    g.lineWidth = 2.2;
+    ink(c, a, 2.2);
     g.stroke();
   }
 };
@@ -193,7 +198,7 @@ export const course = (from: Vec, to: Vec, n: Vec, col: string, full: boolean) =
     l = see(add(b, w, s * 0.42)),
     r = see(add(b, w, -s * 0.42));
   if (!l || !r) return;
-  ink(col, 1, 1.4);
+  ink(col, shade(q[3]), 1.4);
   g.fillStyle = col;
   g.beginPath();
   g.moveTo(l[0], l[1]);

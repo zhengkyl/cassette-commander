@@ -59,6 +59,7 @@ What shows depends on how far out you are, then on what is selected. Anything th
 - **The horizon ball follows the pointer.** Dragging across it turns the view, dragging it by its edge rolls it, and a click switches the horizon.
 - **Labels stay put.** A label keeps its side of its dot, and only changes sides while it is hidden.
 - **One viewing distance for names, clicks and zooming.** In the cluster the nearest seven dots or stars are within it, and inside a system whatever is near where you look. What is within it is picked before anything behind it. Past it, a lone dot in the cluster can still be picked, but the backdrop of a system cannot, except by an order. Of two things that overlap, a ship is picked before a world and otherwise the nearer one. Whatever the pointer is on is named, so you can see what a click would pick.
+- **What cannot be clicked must not look clickable.** Inside a system, other stars shrink to faint points like the rest of the sky, and fleets at other stars are not drawn, because on a flat screen they look as if they were here. A fleet on its way here still shows its course. All of it comes back while an order or a target is being aimed, since those can reach it, and a selected fleet always shows.
 - **Courses are straight lines** until slingshots exist.
 - **Influence is worked out in 2D.** A ball's outline is a circle from any angle. Neighbouring stars on one side join, and everything else overlaps without melting together. The fill is a faint grid.
 

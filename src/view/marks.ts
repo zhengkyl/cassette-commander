@@ -1,6 +1,7 @@
 // ---------- what this frame has put on screen, for the pointer and the labels to go by
-import { type Vec } from '../maths.ts';
-import { type Seen } from './camera.ts';
+import { ramp, type Vec } from '../maths.ts';
+import { gunners, ordering } from '../ui/drag.ts';
+import { cam, type Seen } from './camera.ts';
 import { type Side } from '../war/galaxy.ts';
 
 export interface Mark {
@@ -53,6 +54,13 @@ export const clearMarks = () => {
 
 export const tag = (x: number, y: number, r: number, text: string, pri: number, more: Partial<Tag>) =>
   tags.push({ x, y, r, text, pri, a: 1, ...more });
+
+// inside a system, how many times as deep as the view something can be before it is backdrop
+export const DEEP = 1.9;
+// 0 for what is in play and 1 for backdrop, which is drawn so that nobody tries to click it. An order can reach anything, so while
+// you aim one, all of it is in play
+export const veil = (z: number) => (ordering() || gunners ? 0 : ramp(6.5, 5, cam.d) * ramp(DEEP - 0.3, DEEP, z / cam.d));
+export const FAINT = 0.35; // how much of the backdrop still shows
 
 export const REACH = 20; // how near the pointer has to be, in pixels
 
