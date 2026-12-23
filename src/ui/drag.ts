@@ -1,6 +1,7 @@
 // ---------- what the pointer is doing right now
 // where an order would go: `hit` is a body itself, otherwise a point, maybe beside one
 import { type Vec } from '../maths.ts';
+import { type Anchor } from '../view/camera.ts';
 import { type Hit } from '../view/marks.ts';
 
 export interface Target {
@@ -23,6 +24,7 @@ export interface Press {
   to?: Target;
   base?: Vec;
   baseY: number;
+  about?: Anchor; // the origin, while turning
 }
 
 interface Fingers {
@@ -49,6 +51,8 @@ export let hover: [number, number] | null = null;
 export const setHover = (at: [number, number] | null) => {
   hover = at;
 };
+
+export const turning = () => (drag?.kind === 'turn' ? drag.about : undefined);
 
 // the order being aimed, if there is one
 export interface Order {

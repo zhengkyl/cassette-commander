@@ -6,7 +6,7 @@ import './ui/keys.ts';
 import './ui/layers.ts';
 import './ui/menus.ts';
 import './ui/pointer.ts';
-import { cam, type Camera, coast, crew, detach, fly, frame, lookAt, settle, spotOf } from './view/camera.ts';
+import { cam, type Camera, coast, detach, fly, frame, gone, lookAt, settle, spotOf } from './view/camera.ts';
 import { flying } from './view/flight.ts';
 import { draw } from './view/scene.ts';
 import { cv, dirty, drawn, redraw, size } from './view/stage.ts';
@@ -28,7 +28,7 @@ const tick = (now: number) => {
     speed(0);
     ended();
   }
-  if (cam.at.ships && !crew(cam.at).length) detach();
+  if (gone(cam.at)) detach();
   if (!fly) lookAt(spotOf(cam.at));
   coast(dt);
   if (fly) flying(dt);

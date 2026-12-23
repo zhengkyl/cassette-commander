@@ -38,14 +38,16 @@ Drag a dot onto a star, a planet or empty space to send it there. You command wh
 | Input | Does |
 |---|---|
 | Drag | Turn the view |
-| Double-click | Attach the view to a star, planet or fleet |
-| Right-drag or Shift-drag | Move the view, which detaches it |
-| Wheel | Zoom: on the target when attached, at the pointer when detached |
+| Click | [PLACEHOLDER: click selects] |
+| Double-click | [PLACEHOLDER: double-click selects, goes there and follows] |
+| Right-drag or Shift-drag | [PLACEHOLDER: moves the view, which stops following] |
+| Middle-drag | [PLACEHOLDER: turns the view, even from your own ships] |
+| Wheel | [PLACEHOLDER: zooms on what is under the pointer, or else on what you turn around] |
 | Drag your ships | Give an order. Shift raises or lowers a point in empty space |
-| Right-click | [PLACEHOLDER: right-click detaches the view] |
+| Right-click | [PLACEHOLDER: right-click deselects and stops following] |
 | Space, 1 to 5 | Pause, speed |
 | Tab | Next fleet |
-| F / Backspace | Attach to the selection / back out one level |
+| F / Backspace | [PLACEHOLDER: go to the selection and follow it / back out one level] |
 | H, Q / E | Switch the horizon, roll |
 | L / C | Layers / colors |
 

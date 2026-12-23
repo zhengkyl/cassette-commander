@@ -215,8 +215,8 @@ export const drawOrder = ({ to, ids }: Order, t: number) => {
   tag(q[0], q[1], 20, what + span(hours(len(sub(end, from)))), 10, { box: true });
 };
 
-// a broken circle around whatever the view is attached to
-export const drawAttached = () => {
+// a broken circle around whatever the view follows
+export const drawFollowed = () => {
   const { b, ships } = cam.at,
     dots = ships ? groups.filter((q) => q.ids.some((i) => ships.includes(i))) : bodies.filter((q) => q.b === b);
   if (!dots.length) return;

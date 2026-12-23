@@ -37,9 +37,11 @@ Ships and fleets are always dots with labels.
 
 ## Rules learned by trying
 
-- **Zooming never slides the view.** Attached, the target stays on its pixel. Detached, whatever is under the pointer stays there.
-- **The camera never guesses.** It turns around what the player attached it to, and does not pick a new target by itself.
-- **The right button is for the camera, never for orders.** A click detaches, a drag detaches and moves. Orders are given by dragging ships.
+- **A click selects and never moves the view.** A double-click goes there, and follows anything that moves. Following ends when something else is selected, or the view is panned away.
+- **The view turns around the origin.** That is what you follow, or else the selection, or else the middle of the planet, system or cluster you are in. If that is off screen or more than three times as deep as the view, it is the middle of the screen. The origin never jumps: changing it does not move the view.
+- **Three marks.** Brackets are the selection, a broken circle is what you follow, and a level ring on an axis is the origin, shown while turning.
+- **Zooming never slides the view.** What is under the pointer keeps its place on screen. Over nothing, the origin does. Zooming in and out follow the same rule, so one undoes the other.
+- **The middle button always turns the view**, even from your own ships, where the left button gives an order. **The right button is for the camera, never for orders:** a drag moves the view and a click deselects.
 - **The horizon moves only when you do.** Auto leans to each system as you fly in. It can also be locked to the cluster or left free.
 - **The gravity mesh belongs to the system.** Its grid, depths and widths are fixed in space. Only the round window follows the view. Finer lines fade in halfway between existing ones, so nothing slides.
 - **Labels stay put.** A label keeps its side of its dot, and only changes sides while it is hidden. In the cluster only the nearest are named.
@@ -48,7 +50,7 @@ Ships and fleets are always dots with labels.
 
 ## Tried and dropped
 
-3D influence surfaces, contour, band and gas fills, arcs for orders, a mesh per zoom level, zoom-dependent well depths, and the camera that picked its own pivot.
+3D influence surfaces, contour, band and gas fills, arcs for orders, a mesh per zoom level, zoom-dependent well depths, the camera that picked its own pivot, and attaching as a state separate from the selection.
 
 ## Known gaps and ideas
 

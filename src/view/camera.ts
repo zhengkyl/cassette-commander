@@ -1,11 +1,14 @@
 import { add, clamp, cross, dot, len, mix, mul, ramp, spin, sub, unit, type Vec, Z } from '../maths.ts';
 import { still } from '../page.ts';
-import { under } from './marks.ts';
-import { cx, cy, F, redraw } from './stage.ts';
+import { groups, type Hit, under } from './marks.ts';
+import { cx, cy, F, H, redraw, W } from './stage.ts';
 import { alive, centre, G, place } from '../war/fleets.ts';
 import { BODY, nearest, type Planet, PLANETS, type Star, STARS, where } from '../war/galaxy.ts';
+import { chosen } from '../war/names.ts';
 
 export const FAR = 62;
+
+// a place the view can hold on to: beside a body, on some ships, or a spot in space. With `fix` the view follows it
 export interface Anchor {
   b?: string | null;
   ships?: number[];
@@ -73,7 +76,7 @@ export const home = (): Here => {
   return { s: cam.d < 9 && a < 2.6 ? s : null, p: cam.d < 0.6 && b < 0.16 ? p : null };
 };
 
-// ---------- attaching
+// ---------- following
 export const onBody = (id: string): Anchor => ({ b: id, p: [0, 0, 0], fix: true });
 export const onShips = (ids: number[]): Anchor => ({ ships: ids, p: [0, 0, 0], fix: true });
 
@@ -84,10 +87,25 @@ export const loose = (p: Vec): Anchor => {
 };
 
 export const crew = (at: Anchor) => (at.ships || []).map((i) => G.ships[i]).filter(alive);
+export const gone = (at: Anchor) => !!at.ships && !crew(at).length;
 export const spotOf = (at: Anchor) => (at.ships ? centre(crew(at), G.t) : place(at, G.t));
 export const detach = () => {
   cam.at = loose(eye);
   fly = null;
+};
+
+// ---------- the origin: what the view turns around
+// What you follow, or else what is selected, or else the middle of the planet, system or cluster you are in. If that is out of
+// sight, or so deep that turning around it would throw you across the map, it is the middle of the screen
+export const origin = (): Anchor => {
+  if (cam.at.fix || fly) return cam.at;
+  const { s, p } = home(),
+    last = chosen().at(-1), // with several dots selected, the last one clicked
+    ids = last ? groups.find((q) => q.ids.includes(last.id))?.ids || [last.id] : [],
+    body = G.look || (p || s)?.id,
+    at = last ? onShips(ids) : body ? onBody(body) : { b: null, p: [0, 0, 0] as Vec },
+    q = see(spotOf(at));
+  return q && q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < H && q[3] < cam.d * 3 ? at : loose(eye);
 };
 
 // ---------- the horizon
@@ -142,12 +160,22 @@ export const roll = (a: number) => {
 };
 
 // ---------- moving
-export const turn = (dx: number, dy: number) => {
-  const pitch = Math.asin(clamp(-dot(cam.V, cam.n), -1, 1)),
+export const turn = (dx: number, dy: number, about = origin()) => {
+  const p = gone(about) ? eye : spotOf(about),
+    o = sub(p, eye),
+    [x, y, z] = [dot(o, R), dot(o, U), dot(o, V)],
+    pitch = Math.asin(clamp(-dot(cam.V, cam.n), -1, 1)),
     to = clamp(pitch + dy * 0.006, -1.47, 1.47);
   cam.V = unit(spin(spin(cam.V, R, pitch - to), cam.n, -dx * 0.006));
   frame();
   redraw();
+  if (cam.at.fix || fly) return;
+  // the origin keeps its place on screen. The horizon can lean with every step, so close in on it
+  for (let i = 0; i < 3; i++) {
+    eye = add(add(add(p, R, -x), U, -y), V, -z);
+    frame();
+  }
+  cam.at = loose(eye);
 };
 
 export const pan = (dx: number, dy: number) => {
@@ -159,17 +187,17 @@ export const pan = (dx: number, dy: number) => {
 
 const closest = (at: Anchor) => (at.fix && at.b ? BODY[at.b].r * 4 : 0.02);
 
-// Attached, a zoom changes the distance and nothing else. Loose, whatever is under the pointer stays under the pointer
-export const zoom = (k: number, x = cx, y = cy) => {
+// Whatever is under the pointer keeps its place on screen, or else the origin does. Zooming in on something else ends following
+export const zoom = (k: number, x?: number, y?: number) => {
   redraw();
   if (fly) {
     fly.l1 = clamp(fly.l1 + Math.log(k), Math.log(closest(cam.at)), Math.log(FAR * 1.3));
     return;
   }
-  const held = cam.at.fix ? cam : hold(x, y),
+  const held = hold(x, y),
     d = clamp(cam.d * k, Math.min(cam.d, closest(held.at)), FAR * 1.3),
     q = d / cam.d;
-  if (cam.at.fix || q === 1) {
+  if (held.at === cam.at || q === 1) {
     cam.d = d;
     return;
   }
@@ -179,9 +207,9 @@ export const zoom = (k: number, x = cx, y = cy) => {
     grip = null;
     return;
   }
-  // the thing under the pointer may be nearer or farther than the focus. Coming in, the focus settles to its depth
+  // the thing held may be nearer or farther than the focus. The focus settles to its depth as you zoom
   const w = s[3] * q,
-    settle = q < 1 ? q ** 2 : 1;
+    settle = Math.min(q, 1 / q) ** 2;
   cam.d = w * (cam.d / s[3]) ** settle;
   eye = add(p, sub(eye, p), q);
   frame();
@@ -190,21 +218,23 @@ export const zoom = (k: number, x = cx, y = cy) => {
 };
 
 interface Grip {
-  x: number;
-  y: number;
+  x?: number;
+  y?: number;
   t: number;
   at: Anchor;
 }
 
 let grip: Grip | null = null;
 
+const followed = (h: Hit) => !!cam.at.fix && ('ids' in h ? h.ids.some((i) => cam.at.ships?.includes(i)) : h.b === cam.at.b);
+
 // take hold of what is under the pointer, once for each run of the wheel
-const hold = (x: number, y: number): Grip => {
-  const now = performance.now();
-  if (!grip || now - grip.t > 350 || Math.hypot(x - grip.x, y - grip.y) > 30 || (grip.at.ships && !crew(grip.at).length)) {
-    const h = under(x, y, 22),
-      m = cam.d / F;
-    grip = { x, y, t: now, at: !h ? loose(add(add(eye, R, (x - cx) * m), U, (cy - y) * m)) : 'ids' in h ? onShips(h.ids) : onBody(h.b) };
+const hold = (x?: number, y?: number): Grip => {
+  const now = performance.now(),
+    moved = Math.hypot((x ?? 0) - (grip?.x ?? 0), (y ?? 0) - (grip?.y ?? 0)) > 30;
+  if (!grip || now - grip.t > 350 || moved || gone(grip.at)) {
+    const h = x !== undefined && y !== undefined ? under(x, y, 22) : null;
+    grip = { x, y, t: now, at: !h || followed(h) ? origin() : 'ids' in h ? onShips(h.ids) : onBody(h.b) };
   }
   grip.t = now;
   return grip;

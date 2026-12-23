@@ -1,14 +1,14 @@
-import { add, clamp, len, mul, ramp, sub, TAU, type Vec, X, Y, Z } from '../maths.ts';
+import { add, clamp, cross, len, mul, ramp, sub, TAU, type Vec, X, Y, Z } from '../maths.ts';
 import { C, LAY } from '../settings.ts';
-import { ordering } from '../ui/drag.ts';
-import { cam, eye, type Here, home, see, type Seen } from './camera.ts';
-import { clearOf, globe, ink, line, pieces, ring, spot } from './draw.ts';
+import { ordering, turning } from '../ui/drag.ts';
+import { type Anchor, cam, eye, gone, type Here, home, R, see, type Seen, spotOf } from './camera.ts';
+import { brackets, clearOf, globe, ink, line, pieces, ring, spot } from './draw.ts';
 import { drawHorizon } from './horizon.ts';
 import { influence } from './influence.ts';
 import { labels } from './labels.ts';
 import { bodies, clearMarks, tag, tags } from './marks.ts';
 import { mesh } from './mesh.ts';
-import { drawAttached, drawCourses, drawFleetOrbits, drawOrder, drawShips, gather } from './ships.ts';
+import { drawCourses, drawFleetOrbits, drawFollowed, drawOrder, drawShips, gather } from './ships.ts';
 import { F, g, H, W } from './stage.ts';
 import { alive, centre, G, place, posOf, type Ship } from '../war/fleets.ts';
 import { BODY, DUST, type Planet, PLANETS, type Star, STARS, where } from '../war/galaxy.ts';
@@ -56,9 +56,30 @@ export const draw = () => {
   drawShips(picked);
   const order = ordering();
   if (order) drawOrder(order, t);
-  if (cam.at.fix) drawAttached();
+  const chosenBody = bodies.find((q) => q.b === G.look),
+    about = turning();
+  if (chosenBody) brackets(chosenBody.x, chosenBody.y, chosenBody.r + 7);
+  if (cam.at.fix) drawFollowed();
+  if (about) drawOrigin(about);
   labels(tags);
   if (LAY.horizon) drawHorizon();
+};
+
+// a ring lying level around the origin, on the axis the view turns around
+const drawOrigin = (about: Anchor) => {
+  if (gone(about)) return;
+  const c = spotOf(about),
+    q = see(c);
+  if (!q) return;
+  const body = about.fix && about.b ? BODY[about.b].r * q[2] : 0,
+    r = (body + 26) / q[2], // outside the marks for selecting and following
+    clear = clearOf(q, body),
+    pole = (k: number): Vec[] => [add(c, cam.n, k * Math.max(body / q[2], r * 0.4)), add(c, cam.n, k * r * 1.25)];
+  ink(C.names, 1, 1.8);
+  g.beginPath();
+  pieces(ring(c, R, cross(cam.n, R), r), clear);
+  for (const k of [-1, 1]) pieces(pole(k), clear);
+  g.stroke();
 };
 
 // stars nobody fights over: arms of the galaxy from outside, the night sky from inside
