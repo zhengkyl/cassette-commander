@@ -57,6 +57,14 @@ canvas:focus-visible {
     transition: none !important;
   }
 }
+#dust {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
 #map {
   position: absolute;
   inset: 0;
@@ -74,9 +82,27 @@ canvas:focus-visible {
   text-align: center;
   white-space: nowrap;
 }
+#clock {
+  padding: 2px 8px;
+}
 #time {
   font-weight: 700;
-  padding: 0 8px;
+}
+#now {
+  margin-left: 10px;
+  color: var(--dim);
+}
+#now.paused {
+  color: var(--ui);
+}
+/* the speeds are there when you reach for them */
+#spd {
+  visibility: hidden;
+}
+#top:hover #spd,
+#top:has(:focus-visible) #spd,
+#clock[aria-expanded='true'] + #spd {
+  visibility: visible;
 }
 #spd {
   display: flex;
@@ -111,18 +137,6 @@ canvas:focus-visible {
 #crumbs button.on {
   color: var(--names);
 }
-/* TEMPORARY: the switches between ways the galaxy could look */
-#views {
-  position: absolute;
-  top: 40px;
-  left: 15px;
-  color: var(--dim);
-  font-size: 14px;
-}
-#views [aria-pressed='true'] {
-  color: var(--ui);
-  font-weight: 700;
-}
 #sel {
   position: absolute;
   left: 16px;
@@ -153,7 +167,7 @@ canvas:focus-visible {
   height: 4px;
   background: linear-gradient(90deg, currentColor var(--h), #3a3a3a var(--h));
 }
-#acts button {
+.acts button {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -162,30 +176,30 @@ canvas:focus-visible {
   pointer-events: auto;
   white-space: nowrap;
 }
-#acts kbd {
+.acts kbd {
   font: inherit;
   color: var(--ui);
 }
-#acts button:hover {
+.acts button:hover {
   color: var(--ui);
 }
-#acts button:disabled,
-#acts button:disabled kbd {
+.acts button:disabled,
+.acts button:disabled kbd {
   color: color-mix(in srgb, var(--names) 38%, var(--bg));
   cursor: default;
 }
 /* a standing order, and whether it is given */
-#acts [aria-pressed]::after {
+.acts [aria-pressed]::after {
   content: '';
   width: 9px;
   height: 9px;
   border: 1.5px solid currentColor;
 }
-#acts [aria-pressed='true']::after {
+.acts [aria-pressed='true']::after {
   background: var(--ui);
   border-color: var(--ui);
 }
-#acts {
+.acts {
   margin-top: 8px;
   font-size: 14px;
 }
@@ -193,6 +207,9 @@ canvas:focus-visible {
   margin-top: 6px;
 }
 /* a window for each fleet. Only one is open, so the picture takes what height is left */
+#fleets:not(:has(> :not([hidden]))) {
+  display: none;
+}
 #fleets {
   --h: min(300px, 100vh - 600px);
   position: absolute;
@@ -202,7 +219,7 @@ canvas:focus-visible {
   background: var(--bg);
   border: 1.5px solid var(--ui);
 }
-#fleets > * + *,
+#fleets > :not([hidden]) ~ :not([hidden]),
 #call > * + *,
 #choices button + button {
   border-top: 1.5px solid var(--ui);
@@ -371,9 +388,20 @@ canvas:focus-visible {
 #end button:hover {
   color: var(--names);
 }
-#opts {
+#more {
   position: absolute;
   right: 11px;
+  bottom: 6px;
+  color: var(--dim);
+  font-size: 20px;
+  line-height: 1;
+}
+#more[aria-expanded='true'] {
+  color: var(--ui);
+}
+#opts {
+  position: absolute;
+  right: 40px;
   bottom: 8px;
   color: var(--dim);
 }
@@ -554,6 +582,12 @@ canvas:focus-visible {
   color: var(--dim);
   font-size: 14px;
   touch-action: none;
+}
+#ball #level {
+  opacity: 0;
+}
+#ball.on #level {
+  opacity: 1;
 }
 #level {
   padding: 0 4px;

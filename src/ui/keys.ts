@@ -1,8 +1,9 @@
 // ---------- keys
 import { actKey } from './actions.ts';
-import { nextLevel } from './ball.ts';
+import { glance, nextLevel } from './ball.ts';
 import { speed } from './clock.ts';
 import { gunners, setDrag, setGunners } from './drag.ts';
+import { meet, workGate } from './hud.ts';
 import { show } from './menus.ts';
 import { flyChosen, look, nextFleet } from './selection.ts';
 import { roll, turn, zoom } from '../view/camera.ts';
@@ -10,13 +11,19 @@ import { remeasure } from '../view/labels.ts';
 import { cv, size } from '../view/stage.ts';
 import { G } from '../war/fleets.ts';
 
+const rolling = (a: number) => {
+  glance();
+  roll(a);
+};
 const KEYS: Record<string, () => void> = {
   ' ': () => speed(G.sp ? 0 : G.keep),
   Tab: nextFleet,
   f: flyChosen,
   h: nextLevel,
-  q: () => roll(-0.12),
-  e: () => roll(0.12),
+  Enter: meet,
+  x: workGate,
+  q: () => rolling(-0.12),
+  e: () => rolling(0.12),
   ArrowLeft: () => turn(-13, 0),
   ArrowRight: () => turn(13, 0),
   ArrowUp: () => turn(0, 13),

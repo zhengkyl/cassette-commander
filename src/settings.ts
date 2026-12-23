@@ -46,6 +46,3 @@ export const LAY = {
 };
 
 export type Layer = Exclude<keyof typeof LAY, 'strength'>;
-
-// TEMPORARY, for choosing how the galaxy looks: which of the ways to show its size, and which to show the war
-export const MOCK = { size: 0, war: 0 };

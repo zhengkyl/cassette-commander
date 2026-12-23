@@ -294,7 +294,7 @@ test('F with nothing selected centers the planet, system, sector or galaxy you a
     await frames();
     const [middle, eye, d] = await page.evaluate((b) => [b ? game.where(b, game.G.t) : game.MIDDLE, game.eye, game.cam.d] as const, id);
     near(eye, middle, 1e-9, String(id));
-    assert.equal(d, id ? far[id] : 32000);
+    assert.equal(d, id ? far[id] : 36000);
   }
 });
 
@@ -420,6 +420,8 @@ test('a fleet calling in slows time, shows where each choice leads, and goes whe
     game.speed(4);
     game.G.calls = [0];
   });
+  // it only shows a line until you press it
+  await page.click('.bar.calling');
   await page.waitForSelector('#call:not([hidden])');
   assert.equal(await page.evaluate(() => game.pace()), 2);
   // the commander talks and blinks, one drawing at a time in each window, and keeps still under reduced motion
@@ -447,7 +449,7 @@ test('a fleet calling in slows time, shows where each choice leads, and goes whe
   assert.deepEqual(await page.evaluate(() => [game.pace(), game.ordering()]), [4, null]);
   // a speed picked during a call holds until the next one
   await page.evaluate(() => (game.G.calls = [1]));
-  await page.waitForSelector('#call:not([hidden])');
+  await page.waitForSelector('.bar.calling');
   await page.evaluate(() => game.speed(4));
   assert.equal(await page.evaluate(() => game.pace()), 4);
   assert.deepEqual(errors, []);
@@ -455,7 +457,8 @@ test('a fleet calling in slows time, shows where each choice leads, and goes whe
 
 test('a strategy that is closed is dimmed with its reason, and the one being followed is marked', async () => {
   const { page, errors } = await open();
-  await page.click('.bar[data-f="1"]');
+  await page.evaluate(() => game.pick(game.G.ships.filter((s) => s.fleet === 1).map((s) => s.id)));
+  await page.click('#meet');
   const rush = page.locator('#choices button').nth(1);
   assert.ok(await rush.isDisabled());
   assert.ok(await rush.locator('i').textContent());
@@ -499,12 +502,12 @@ test('of two things that overlap the nearer is picked, and inside a system what 
   assert.deepEqual(errors, []);
 });
 
-test('one fleet window is open at a time, and a call waits while you use another', async () => {
+test('nothing opens by itself, one fleet window is open at a time, and only fleets that call are listed', async () => {
   const { page, errors } = await open();
   const now = () =>
       page.evaluate(() => [
         document.querySelector<HTMLElement>('.bar[aria-expanded=true]')?.dataset.f ?? '',
-        [...document.querySelectorAll<HTMLElement>('.bar.calling')].map((b) => b.dataset.f).join(),
+        [...document.querySelectorAll<HTMLElement>('.bar:not([hidden])')].map((b) => b.dataset.f).join(),
       ]),
     call = async (...fleets: number[]) => {
       await page.evaluate((f) => (game.G.calls = f), fleets);
@@ -512,26 +515,75 @@ test('one fleet window is open at a time, and a call waits while you use another
     },
     press = (f: number) => page.click(`.bar[data-f="${f}"]`);
   assert.deepEqual(await now(), ['', '']);
-  await press(1);
-  assert.deepEqual(await now(), ['1', '']);
+  assert.ok(await page.isHidden('#fleets'));
+  await page.evaluate(() => game.pick(game.G.ships.filter((s) => s.fleet === 1).map((s) => s.id)));
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await now(), ['1', '1']);
   assert.equal(await page.textContent('#csays'), '');
   await call(0, 2);
-  assert.deepEqual(await now(), ['1', '0,2']);
+  assert.deepEqual(await now(), ['1', '0,1,2']);
   await press(1);
-  assert.deepEqual(await now(), ['0', '0,2']);
-  // putting a call away moves on to the next, and it can still be opened again
-  await press(0);
-  assert.deepEqual(await now(), ['2', '0,2']);
-  await press(2);
   assert.deepEqual(await now(), ['', '0,2']);
   await press(0);
+  assert.deepEqual(await now(), ['0', '0,2']);
+  await press(2);
+  assert.deepEqual(await now(), ['2', '0,2']);
   await page.click('#choices button:last-child');
-  assert.deepEqual(await now(), ['', '2']);
+  assert.deepEqual(await now(), ['', '0']);
   // a window that is open when its own fleet calls shows the choices
   await call();
-  await press(1);
+  await page.keyboard.press('Enter');
   await call(1);
   await page.waitForFunction(() => document.getElementById('csays')!.textContent);
+  assert.deepEqual(errors, []);
+});
+
+test('a gate is picked in the galaxy or from inside the sector, and X starts and stops the work on it', async () => {
+  const { page, errors, frames } = await open();
+  const { link, to } = await page.evaluate(() => game.NEXT[0][0]),
+    job = () => page.evaluate((l) => game.G.front.gates[l].job, link);
+  for (const inside of [true, false]) {
+    await page.evaluate(
+      ([to, inside]) => {
+        game.look(null);
+        if (inside) game.visit('g0');
+        else game.goTo({ b: null, p: game.where('l' + game.NEXT[0].find((n) => n.to === to)!.link, 0) }, 2500);
+      },
+      [to, inside] as const,
+    );
+    await frames();
+    const at = await page.evaluate((id) => game.bodies.find((q) => q.b === id)!, 'l' + link);
+    await page.mouse.click(at.x, at.y);
+    assert.equal(await page.evaluate(() => game.G.look), 'l' + link);
+    await page.keyboard.press('x');
+    assert.deepEqual(await job(), { side: 'us', kind: 'wreck' });
+    await page.click('#gate');
+    assert.equal(await job(), undefined);
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('the speeds, the menu and the ball stay out of the way until they are needed', async () => {
+  const { page, errors, frames } = await open();
+  const seen = () =>
+    page.evaluate(() =>
+      ['spd', 'opts', 'fleets', 'sel'].filter((i) => document.getElementById(i)!.checkVisibility({ visibilityProperty: true })),
+    );
+  await page.mouse.move(640, 400);
+  assert.deepEqual(await seen(), []);
+  await page.hover('#clock');
+  assert.deepEqual(await seen(), ['spd']);
+  await page.click('#spd [data-i="1"]');
+  assert.equal(await page.evaluate(() => game.pace()), 1);
+  await page.click('#more');
+  assert.deepEqual(await seen(), ['opts']);
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await seen(), []);
+  const ball = () => page.evaluate(() => document.getElementById('ball')!.classList.contains('on'));
+  await frames();
+  assert.equal(await ball(), false);
+  await page.hover('#ball');
+  await page.waitForSelector('#ball.on');
   assert.deepEqual(errors, []);
 });
 

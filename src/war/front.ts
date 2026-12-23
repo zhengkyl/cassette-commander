@@ -1,9 +1,9 @@
 // ---------- MOCK: the war for the galaxy, so that moving fleets between sectors can be tried. It only counts fleets, and is not
 // tied to the war you play inside the first sector. The numbers come from simulated wars there: one more fleet hardly makes up for
 // having the wrong strategy, and two more do
-import { mix, ramp, type Vec } from '../maths.ts';
+import { clamp, mix, ramp, type Vec } from '../maths.ts';
 import type { Side } from './galaxy.ts';
-import { NEXT, reach, route, SECTORS } from './milkyway.ts';
+import { LINKS, NEXT, reach, route, SECTORS } from './milkyway.ts';
 
 export type Fleets = Record<Side, number>;
 export interface Post extends Fleets {
@@ -21,7 +21,15 @@ export interface Trip {
   t1: number;
 }
 
+// the pair of gates at the ends of a link. They stand and fall together
+export interface Gate {
+  hp: number; // 1 is whole and 0 is gone
+  down: boolean; // destroyed, and it stays so until it is whole again
+  job?: { side: Side; kind: 'wreck' | 'mend' };
+}
+
 export interface Front {
+  gates: Gate[]; // in the order of LINKS
   posts: Post[];
   trips: Trip[];
   day: number; // the last day worked out
@@ -36,9 +44,9 @@ const DAY = 24,
   EDGE = 1.5; // fleets a better strategy is worth
 
 export const freshFront = (): Front => {
-  const f: Front = { posts: [], trips: [], day: 0, dice: 77, past: [] };
+  const f: Front = { gates: LINKS.map(() => ({ hp: 1, down: false })), posts: [], trips: [], day: 0, dice: 90, past: [] }; // dice that leave the sides even, and a way open to the first sector
   f.posts = SECTORS.map(({ i, side }) => {
-    const front = !!side && NEXT[i].some((j) => SECTORS[j].side && SECTORS[j].side !== side),
+    const front = !!side && NEXT[i].some(({ to }) => SECTORS[to].side && SECTORS[to].side !== side),
       fight = front && i % 3 === 0,
       n = front ? 2 : i % 2;
     return {
@@ -61,9 +69,10 @@ export const contested = (p: Post) => (p.us > 0 && (p.them > 0 || p.theirs > 0))
 export const lean = (p: Post) => p.ours - p.theirs;
 export const holds = (p: Post): Side | 'mixed' | '' => (p.ours && p.theirs ? 'mixed' : p.ours ? 'us' : p.theirs ? 'them' : '');
 
-// fleets go through any sector the other side does not wholly hold
+// fleets go through any sector the other side does not wholly hold, by gates that work
 const passable = (f: Front, side: Side) => (i: number) => f.posts[i][side === 'us' ? 'theirs' : 'ours'] < 1;
-export const wayFor = (f: Front, side: Side, from: number, to: number) => route(from, to, passable(f, side));
+const working = (f: Front) => (link: number) => !f.gates[link].down;
+export const wayFor = (f: Front, side: Side, from: number, to: number) => route(from, to, passable(f, side), working(f));
 export const travel = (way: number[]) => (way.length - 1) * JUMP;
 
 // send one fleet off
@@ -80,6 +89,8 @@ const arrive = (f: Front, t: number) => {
   for (const q of f.trips)
     while (q.way.length && t >= q.t1) {
       q.from = q.way.shift()!;
+      // a gate destroyed ahead of it leaves it where it is
+      if (NEXT[q.from].some(({ link, to }) => to === q.way[0] && f.gates[link].down)) q.way = [];
       if (!q.way.length) f.posts[q.from][q.side]++;
       else Object.assign(q, { t0: q.t1, t1: q.t1 + JUMP });
     }
@@ -114,13 +125,13 @@ const plan = (f: Front, side: Side, t: number) => {
     [mine, others] = side === 'us' ? (['ours', 'theirs'] as const) : (['theirs', 'ours'] as const),
     coming = (i: number) => f.trips.filter((q) => q.side === side && q.way.at(-1) === i).length,
     goals = f.posts.flatMap((p, i) => {
-      const near = p[mine] > 0 || NEXT[i].some((j) => f.posts[j][mine] === 1),
+      const near = p[mine] > 0 || NEXT[i].some(({ link, to }) => !f.gates[link].down && f.posts[to][mine] === 1),
         force = p[foe] + 1 - p[side] - coming(i);
       return near && (p[others] || p[foe]) && force > 0 && (i || side === 'them') ? [{ i, force }] : [];
     });
   let moves = 4;
   for (const { i, force } of goals.sort((a, b) => a.force - b.force)) {
-    const { far } = reach(i, passable(f, side)),
+    const { far } = reach(i, passable(f, side), working(f)),
       spare = f.posts
         .flatMap((p, from) =>
           from === i || contested(p) || far[from] === Infinity
@@ -134,12 +145,61 @@ const plan = (f: Front, side: Side, t: number) => {
   }
 };
 
+// ---------- gates. Fleets at either end can destroy one in days, and put it back in weeks. It closes the way to both sides
+const WRECK = 6, // days for one fleet, and up to three can help
+  MEND = 24,
+  ALONE = 60; // days for one to be mended without a fleet, when one side holds both ends
+export const crewAt = (f: Front, link: number, side: Side) => f.posts[LINKS[link].a][side] + f.posts[LINKS[link].b][side];
+const speedOf = (f: Front, link: number) => {
+  const { job } = f.gates[link],
+    [a, b] = [lean(f.posts[LINKS[link].a]), lean(f.posts[LINKS[link].b])];
+  if (job) return (Math.min(3, crewAt(f, link, job.side)) / (job.kind === 'wreck' ? WRECK : MEND)) * (job.kind === 'wreck' ? -1 : 1);
+  return Math.abs(a + b) === 2 ? 1 / ALONE : 0;
+};
+
+// hours until the work on a gate is done, or would be
+export const toGo = (f: Front, link: number, kind = f.gates[link].job?.kind) => {
+  const { hp, job } = f.gates[link],
+    crew = Math.min(3, crewAt(f, link, job?.side ?? 'us'));
+  return kind === 'wreck' ? (hp * WRECK * DAY) / crew : ((1 - hp) * MEND * DAY) / crew;
+};
+
+// what can be done to it now
+export const canDo = ({ job, down }: Gate): 'wreck' | 'mend' | 'stop' => (job?.side === 'us' ? 'stop' : down ? 'mend' : 'wreck');
+export const orderGate = (f: Front, link: number, side: Side) => {
+  const gate = f.gates[link],
+    kind = gate.job?.side === side ? null : gate.down ? 'mend' : 'wreck';
+  if (!kind) delete gate.job;
+  else if (crewAt(f, link, side)) gate.job = { side, kind };
+};
+
+// a day of work on a gate
+const tend = (f: Front, link: number) => {
+  const gate = f.gates[link];
+  gate.hp = clamp(gate.hp + speedOf(f, link), 0, 1);
+  const end = gate.job?.kind === 'wreck' ? 0 : 1;
+  if (Math.abs(gate.hp - end) > 1e-9) return;
+  Object.assign(gate, { hp: end, down: !end });
+  delete gate.job;
+};
+
+// the enemy cuts a gate in front of a sector where it is about to be outnumbered
+const sabotage = (f: Front) => {
+  const open = LINKS.flatMap(({ a, b }, link) => {
+    const weak = (here: Post, there: Post) => here.them > 0 && here.theirs > 0 && there.us > here.them && !there.them;
+    return !f.gates[link].down && !f.gates[link].job && (weak(f.posts[a], f.posts[b]) || weak(f.posts[b], f.posts[a])) ? [link] : [];
+  });
+  if (open.length) orderGate(f, open[Math.floor(roll(f) * open.length)], 'them');
+};
+
 export const passed = (f: Front, t: number) => {
   arrive(f, t);
   const day = Math.floor(t / DAY);
   while (f.day < day) {
     f.day++;
     for (const p of f.posts) fight(f, p);
+    f.gates.forEach((_, link) => tend(f, link));
+    if (f.day % 5 === 0) sabotage(f);
     const turn = Math.abs(f.day % 8);
     if (turn === 0) plan(f, 'them', t);
     if (turn === 4) plan(f, 'us', t);

@@ -1,6 +1,6 @@
 import { TEXT } from '../text.ts';
-import { sectorOf } from './milkyway.ts';
-import { type Axes, cross, len, mul, rnd, sub, TAU, unit, type Vec } from '../maths.ts';
+import { linkOf, LINKS, sectorOf, SECTORS } from './milkyway.ts';
+import { type Axes, cross, len, mix, mul, rnd, sub, TAU, unit, type Vec } from '../maths.ts';
 
 export type Side = 'us' | 'them';
 export interface Star extends Axes {
@@ -100,6 +100,8 @@ export const DUST = Array.from({ length: 620 }, (_, i) =>
 export const where = (id: string, t: number): Vec => {
   const sector = sectorOf(id);
   if (sector) return sector.at;
+  const link = LINKS[linkOf(id)];
+  if (link) return mix(SECTORS[link.a].at, SECTORS[link.b].at, 0.5);
   const b = BODY[id];
   if (isStar(b)) return b.at;
   const s = STARS[b.star],

@@ -31,7 +31,8 @@ const sight = (tags: Tag[]) => {
   const out = cam.d > 5,
     on = tags.flatMap((l) => (l.of && l.x > 0 && l.y > 0 && l.x < W && l.y < H ? [l.of.z] : [])).sort((a, b) => a - b),
     cap = W < 700 ? 5 : 7,
-    lim = !out ? cam.d * 1.9 : on.length > cap ? (on[cap - 1] + on[cap]) / 2 : 1e9;
+    // out in the sector only fleets are named, and stars once you come closer
+    lim = cam.d > 40 ? 0 : !out ? cam.d * 1.9 : on.length > cap ? (on[cap - 1] + on[cap]) / 2 : 1e9;
   for (const { of, text } of tags) {
     if (!of || ('ids' in of && of.on)) continue;
     const slack = (memo.get(text)?.a ?? 0) > 0.5 ? 0.97 : 1.01; // so that nothing flickers at the edge
@@ -47,7 +48,7 @@ export const labels = (all: Tag[]) => {
   let tags = all.filter((l) => l.order || l.pri >= 9 || (on ? l.of === on : false) || (LAY.names && !l.of?.sight));
   const to = ordering()?.to,
     aimed = to?.hit && to.b ? BODY[to.b] : null,
-    skip = aimed ? [aimed.name, STARS[aimed.star].name] : [];
+    skip = aimed ? [aimed.name, 'short' in aimed ? aimed.short : '', STARS[aimed.star].name] : [];
   tags = tags.filter((l) => l.order || l.pri > 5 || !skip.includes(l.text));
   for (const l of tags) if (on && l.of === on) l.pri = Math.max(l.pri, 8.5);
   g.textBaseline = 'middle';

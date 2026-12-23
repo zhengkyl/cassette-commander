@@ -8,7 +8,7 @@ import { MIDDLE, nearestSector, type Sector } from '../war/milkyway.ts';
 import { chosen } from '../war/names.ts';
 
 export const FAR = 62, // where the whole sector shows, and the whole galaxy
-  OUT = 32000,
+  OUT = 36000,
   MESH = { d: 8.6, a: 2.55 }; // the gravity mesh shows within this distance of the camera, and of its star
 
 // a place the view can hold on to: beside a body, on some ships, or a spot in space. With `fix` the view follows it

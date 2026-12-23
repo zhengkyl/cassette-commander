@@ -45,7 +45,7 @@ const busiest = (id: string) => {
 };
 
 const aim = (d: Press, e: PointerEvent) => {
-  const to = under(e.clientX, e.clientY, REACH, (q) => ('b' in q && !sectorOf(q.b)) || isFoe(q)),
+  const to = under(e.clientX, e.clientY, REACH, (q) => ('b' in q && !!BODY[q.b]) || isFoe(q)),
     b = to && ('b' in to ? to.b : G.ships[to.ids[0]].loc.b),
     lifting = e.shiftKey && !!d.base;
   d.to = b && !lifting ? { b: busiest(b), p: [0, 0, 0], hit: true } : freePoint(d, e.clientX, e.clientY, lifting);
@@ -56,7 +56,7 @@ const aim = (d: Press, e: PointerEvent) => {
 const sectorAt = (hit: Hit | null): Sector | undefined => (hit && 'b' in hit ? sectorOf(hit.b) : undefined);
 const lend = (d: Press, x: number, y: number) => {
   const from = sectorAt(d.hit)!.i,
-    way = wayFor(G.front, 'us', from, sectorAt(under(x, y, REACH))?.i ?? from);
+    way = wayFor(G.front, 'us', from, sectorAt(under(x, y, REACH, (q) => !!sectorAt(q)))?.i ?? from);
   d.way = way.length ? way : [from]; // no way there
   redraw();
 };

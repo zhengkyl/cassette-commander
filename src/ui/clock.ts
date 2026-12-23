@@ -1,5 +1,5 @@
 // ---------- how fast time runs
-import { $ } from '../page.ts';
+import { $, put } from '../page.ts';
 import { safe, TEXT } from '../text.ts';
 import { G } from '../war/fleets.ts';
 
@@ -24,6 +24,8 @@ const pressing = () => [...Object.keys(G.fights), ...G.calls.map((f) => 'f' + f)
 export const pace = () => (G.turtle && G.sp > SLOW && pressing().some((id) => !G.skip[id]) ? SLOW : G.sp);
 export const lights = () => {
   const p = pace();
+  put($('now'), SPEED[p][0]);
+  $('now').classList.toggle('paused', !p);
   $('spd')
     .querySelectorAll('[data-i]')
     .forEach((b, i) => b.setAttribute('aria-pressed', String(i === p)));
@@ -36,6 +38,7 @@ export const speed = (i: number) => {
   if (i > SLOW) for (const id of pressing()) G.skip[id] = 1;
   lights();
 };
+$('clock').onclick = () => $('clock').setAttribute('aria-expanded', String($('clock').getAttribute('aria-expanded') !== 'true'));
 $('spd').onclick = (e) => {
   const b = (e.target as Element).closest('button');
   if (!b) return;

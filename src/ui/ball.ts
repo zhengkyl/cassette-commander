@@ -1,12 +1,25 @@
 import { $, put } from '../page.ts';
 import { fill, TEXT } from '../text.ts';
+import { turning } from './drag.ts';
+import { redraw } from '../view/stage.ts';
 import { cam, LEVELS, roll, setLevel, turn } from '../view/camera.ts';
 
 // drag the ball and it turns under the pointer, and the view with it. By its edge it rolls. Press it to change the horizon
 export const ball = $<HTMLButtonElement>('ball');
 const SIZE = 29; // its radius on screen
 let held: { x: number; y: number; far: number; edge: boolean } | null = null;
+
+// it shows while the view turns, for a moment after the horizon changes, and when the pointer is on it
+let until = 0;
+export const glance = () => {
+  until = performance.now() + 1500;
+  setTimeout(redraw, 1550);
+};
+export const ballShows = () => !!turning() || !!held || performance.now() < until || ball.matches(':hover, :focus-visible');
+for (const e of ['pointerenter', 'pointerleave', 'focus', 'blur']) ball.addEventListener(e, redraw);
+
 export const showLevel = () => {
+  ball.classList.toggle('on', ballShows());
   const { hint, spoken, levels } = TEXT.horizon,
     level = levels[cam.level];
   put($('level'), level.name);
@@ -14,7 +27,10 @@ export const showLevel = () => {
   ball.setAttribute('aria-label', fill(spoken, level));
 };
 
-export const nextLevel = () => setLevel(LEVELS[(LEVELS.indexOf(cam.level) + 1) % LEVELS.length]);
+export const nextLevel = () => {
+  glance();
+  setLevel(LEVELS[(LEVELS.indexOf(cam.level) + 1) % LEVELS.length]);
+};
 
 // where the pointer is from the middle of the ball
 const from = (e: MouseEvent) => {

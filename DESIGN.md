@@ -11,24 +11,34 @@ Cassette futurism, by way of old vector displays: bright flat lines on black.
 - Text has no background, except inside a window with an outline.
 - Keep motion simple and rare. Lag is worse than stillness.
 
-| Color | Hex | In the game |
-|---|---|---|
-| Orange | `#FF5A00` | Axes, planets, orbits, background stars, controls |
-| White | `#FFFFFF` | Stars, names, guide lines |
-| Blue | `#2443FF` | Gravity mesh and the system's ring on the horizon ball |
-| Teal | `#00F5A0` | Your ships |
-| Red | `#FF1230` | Enemy ships |
-| Yellow | `#FFD92E` | Orders and selected courses |
-| Pale blue | `#8CD2FF` | Spare |
-| Dark blue | `#1C38E8` | Spare |
+| Color     | Hex       | In the game                                            |
+| --------- | --------- | ------------------------------------------------------ |
+| Orange    | `#FF5A00` | Axes, planets, orbits, background stars, controls      |
+| White     | `#FFFFFF` | Stars, names, guide lines                              |
+| Blue      | `#2443FF` | Gravity mesh and the system's ring on the horizon ball |
+| Teal      | `#00F5A0` | Your ships                                             |
+| Red       | `#FF1230` | Enemy ships                                            |
+| Yellow    | `#FFD92E` | Orders and selected courses                            |
+| Pale blue | `#8CD2FF` | Spare                                                  |
+| Dark blue | `#1C38E8` | Spare                                                  |
 
 The defaults live in `ROLES` in `src/settings.ts`. Players can change them in the Colors panel.
 
 ## The screen
 
-The whole game happens inside the 3D view, so the interface stays minimal: a small clock and speeds at the top middle, a breadcrumb at the top left, details only while something is selected, and the horizon ball. The busy panels on the design boards are for separate screens inside the game's world.
+The whole game happens inside the 3D view, and nothing is open unless you ask for it. What is always there is one line at the top, the date and speed, a breadcrumb at the top left, and one button for the menu. The speeds appear when you point at the clock or press it, and the horizon ball while you turn the view, for a moment after the horizon changes, and when you point at its place. The busy panels on the design boards are for separate screens inside the game's world.
 
 Ships and fleets are always dots with labels.
+
+What shows depends on how far out you are, then on what is selected. Anything the pointer is on is named.
+
+| Level           | At rest                                                                          | Once selected                                                                            |
+| --------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Galaxy, far out | The network and who holds it, the home sector, the arms                          | A sector: its fleets and who holds it. A gate: how it is, and destroying or repairing it |
+| Galaxy, closer  | Also fleets, and the names of your battles                                       | The same                                                                                 |
+| Sector          | Stars, influence, fleets, gates. Fleets are named, and stars once you are closer | A fleet: where it is, and its commander. A gate: as above                                |
+| System          | Orbits, mesh, fleets, planets by number                                          | Also hulls and actions                                                                   |
+| Planet          | Also single ships on their rings                                                 | The same                                                                                 |
 
 ## Each zoom level has its own shape
 
@@ -47,7 +57,7 @@ Ships and fleets are always dots with labels.
 - **The horizon moves only when you do.** Auto leans to each system as you fly in. It can also be locked to the cluster or left free. Auto is level with the system whenever the gravity mesh shows, so the orbits lie flat on it.
 - **The gravity mesh lies level with the horizon**, so it tilts against the orbits when the horizon does. It goes through the plane of the orbits right where you look. Its grid, depths and widths are fixed in space, and only the round window follows the view. Finer lines fade in halfway between existing ones, so nothing slides.
 - **The horizon ball follows the pointer.** Dragging across it turns the view, dragging it by its edge rolls it, and a click switches the horizon.
-- **Labels stay put.** A label keeps its side of its dot, and only changes sides while it is hidden. 
+- **Labels stay put.** A label keeps its side of its dot, and only changes sides while it is hidden.
 - **One viewing distance for names, clicks and zooming.** In the cluster the nearest seven dots or stars are within it, and inside a system whatever is near where you look. What is within it is picked before anything behind it. Past it, a lone dot in the cluster can still be picked, but the backdrop of a system cannot, except by an order. Of two things that overlap, a ship is picked before a world and otherwise the nearer one. Whatever the pointer is on is named, so you can see what a click would pick.
 - **Courses are straight lines** until slingshots exist.
 - **Influence is worked out in 2D.** A ball's outline is a circle from any angle. Neighbouring stars on one side join, and everything else overlaps without melting together. The fill is a faint grid.
@@ -70,7 +80,7 @@ Every fleet, yours or the enemy's, follows a strategy by itself until it is chan
 - Tried in simulated wars and dropped: a combat bonus for Rush over Expand, since the two seldom meet, and faster ships on a rush, which let them slip past the guards.
 - Morale starts at 50 of 100. A battle won adds 15 and a world taken 3, and each ship lost takes 3.
 - During a call time slows to the turtle's speed, unless turtle mode is off. Picking a speed overrides it for that call, as in a battle.
-- Each fleet has a window at the top right, stacked and always there. Closed, it is one line: the fleet and where it is or is going, with waves beside the name of one that is calling. One is open at a time. A call opens its fleet's window by itself, unless you have another open. Closing the window puts the call away without answering it.
+- Nothing opens by itself. A fleet that calls gets one line at the top right, with waves beside its name, and pressing it opens the window below. The commander of a selected fleet can also be opened from its panel, or with Enter. One window is open at a time. Closing it does not answer the call.
 - An open window shows the commander, black lines on orange, then morale, ships and strategies. Each strategy shows where it leads now, how long that takes and the enemy ships there. Pointing at one shows its course on the map. A click on the picture goes to the fleet. The view never moves by itself.
 - A commander is three drawings in `faces/`: `NAME-base.svg`, `NAME-blink.svg` and `NAME-open.svg`. `face` in `text.json` says who uses which. They are 320 wide with the same top left corner, and only the eyes or the mouth change. Above 240 down only the eyes may differ, and below it only the mouth and jaw, so that both can move at once.
 - They talk for the first few seconds of a call, nod a few pixels on some words, and blink now and then. All of it moves about six times a second.
@@ -82,12 +92,14 @@ The levels are galaxy, sector, system and planet. What used to be the cluster is
 
 - `src/war/milkyway.ts` lays out the disc, the sectors and the gates. The arms and the bar follow the real Milky Way, and the home sector sits where the Sun does.
 - **Jump gates make the network.** Sectors form networks around hubs. Short gates join neighbours, long ones join hubs, and few others cross between networks, so there are choke points. Inside a sector each gate is a pale blue ring on the side it leads to.
-- A jump takes no time, but crossing a sector from one gate to the next takes three days. Fleets cannot pass through a sector the enemy wholly holds.
-- **The galaxy's stars keep one color.** Coloring them by who holds them was dropped. `src/view/fronts.ts` has four other ways to show the war, being chosen between: a front line, lit gates, territory and posts.
-- **It has to feel vast.** From far out a sector is a point, and its fleets and name only come up closer in. Finer stars fade in as you come closer (`src/view/dust.ts`). Three framings are being chosen between: whole, low and measured.
+- A jump takes no time, but crossing a sector from one gate to the next takes three days. Fleets cannot pass through a sector the enemy wholly holds, or a gate that is destroyed.
+- **Gates can be destroyed and repaired** by fleets at either end. It closes the way for both sides. One fleet destroys a gate in 6 days and repairs it in 24, and up to three work faster together. Without a fleet it is mended in 60 days, if one side holds both ends. A fleet already on its way stops at the sector before. The enemy destroys gates in front of sectors where it is about to be outnumbered.
+- On the map each half of a link has the color of whoever holds that end, so the front is wherever two colors meet. Links across the front are bright and wide, and an arrowhead shows which way they moved in a month. A destroyed gate leaves two stumps and a cross. Work on one is yellow if yours and red if theirs, a cross for destroying and a plus for repairing.
+- **The galaxy's stars keep one color.** Coloring them by who holds them was dropped, and so were a front line, territory and posts as ways to show the war.
+- **It has to feel vast.** From far out a sector is a point, and its fleets and name only come up closer in. Finer stars fade in as you come closer (`src/view/dust.ts`). It opens on the whole disc, seen from above.
 - `src/war/front.ts` is a MOCK. It only counts fleets, and is not tied to the war inside the home sector. Admirals on both sides move fleets by themselves, except yours leave the home sector to you.
 - In simulated wars in one sector with strategies that lose to the enemy's, 4 fleets against 3 did about as badly as 3 against 3, and 5 against 3 won most, except on Guard, which never wins however many there are.
-- `MOCK` in `src/settings.ts` and `src/ui/views.ts` are the switches. Remove them once a look is chosen.
+- **The stars are drawn by the graphics card** on a canvas behind the map, at one pixel each. When only time has changed, the galaxy is redrawn five times a second and everything closer about thirty, and at full speed only while you move or follow something.
 
 ## Tried and dropped
 

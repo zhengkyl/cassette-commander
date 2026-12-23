@@ -19,10 +19,11 @@ export const drawn = () => {
   dirty = false;
 };
 
+const MOST = 6e6; // pixels. More than this is slow to fill on a large screen
 export const size = () => {
-  const r = Math.min(2, devicePixelRatio || 1);
   W = innerWidth;
   H = innerHeight;
+  const r = Math.min(2, devicePixelRatio || 1, Math.sqrt(MOST / (W * H)));
   cv.width = W * r;
   cv.height = H * r;
   g.setTransform(r, 0, 0, r, 0, 0);

@@ -109,36 +109,40 @@ const hubs: number[] = [];
 for (const { i } of SECTORS) if (i && hubs.every((h) => gap(h, i) > 4.6 * KPC)) hubs.push(i);
 const network = SECTORS.map(({ i }) => hubs.reduce((a, b) => (gap(i, b) < gap(i, a) ? b : a))),
   every = SECTORS.map((s) => s.i);
-export const LINKS: Link[] = [
-  ...join(every)
+const short = join(every)
     .filter(([a, b], k) => network[a] !== network[b] && (!a || k % 5 === 0))
-    .concat(hubs.flatMap((h) => join(every.filter((i) => network[i] === h))))
-    .map(([a, b]) => ({ a, b, long: false })),
-  ...join(hubs).map(([a, b]) => ({ a, b, long: true })),
+    .concat(hubs.flatMap((h) => join(every.filter((i) => network[i] === h)))),
+  far = join(hubs);
+export const LINKS: Link[] = [
+  ...short.filter(([a, b]) => !far.some(([c, d]) => a === c && b === d)).map(([a, b]) => ({ a, b, long: false })),
+  ...far.map(([a, b]) => ({ a, b, long: true })),
 ];
-export const NEXT = every.map((i) => [...new Set(LINKS.flatMap(({ a, b }) => (a === i ? [b] : b === i ? [a] : [])))]);
+export const linkOf = (id: string | null | undefined) => (id?.[0] === 'l' ? Number(id.slice(1)) : -1);
 
-// how many jumps away every sector is, through sectors that are `open`, and the one before it on the way
-export const reach = (from: number, open: (i: number) => boolean) => {
+// the gates of each sector: the link they are on, and the sector they lead to
+export const NEXT = every.map((i) => LINKS.flatMap(({ a, b }, link) => (a === i ? [{ link, to: b }] : b === i ? [{ link, to: a }] : [])));
+
+// how many jumps away every sector is, through sectors that are `open` and gates that `work`, and the one before it on the way
+export const reach = (from: number, open: (i: number) => boolean, work: (link: number) => boolean) => {
   const far = every.map(() => Infinity),
     back: number[] = [],
     queue = [from];
   far[from] = 0;
   for (const i of queue) {
     if (i !== from && !open(i)) continue;
-    for (const j of NEXT[i])
-      if (far[j] === Infinity) {
-        far[j] = far[i] + 1;
-        back[j] = i;
-        queue.push(j);
+    for (const { link, to } of NEXT[i])
+      if (far[to] === Infinity && work(link)) {
+        far[to] = far[i] + 1;
+        back[to] = i;
+        queue.push(to);
       }
   }
   return { far, back };
 };
 
 // the way with the fewest jumps, both ends included. Empty if there is none
-export const route = (from: number, to: number, open: (i: number) => boolean): number[] => {
-  const { far, back } = reach(from, open);
+export const route = (from: number, to: number, ...how: [open: (i: number) => boolean, work: (link: number) => boolean]): number[] => {
+  const { far, back } = reach(from, ...how);
   if (far[to] === Infinity) return [];
   const way = [to];
   while (way[0] !== from) way.unshift(back[way[0]]);

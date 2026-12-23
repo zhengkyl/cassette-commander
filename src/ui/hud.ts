@@ -2,17 +2,18 @@ import { $, put } from '../page.ts';
 import { C, LAY } from '../settings.ts';
 import { fill, TEXT } from '../text.ts';
 import { ball, showLevel } from './ball.ts';
-import { showFleets } from './windows.ts';
+import { showFleets, talking, talkTo } from './windows.ts';
 import { lights, speed } from './clock.ts';
 import { hulls } from './hulls.ts';
 import { home } from '../view/camera.ts';
 import { flyOut, visit } from '../view/flight.ts';
-import { cv } from '../view/stage.ts';
+import { gateName } from '../view/milkyway.ts';
+import { cv, redraw } from '../view/stage.ts';
 import { alive, G, newWar } from '../war/fleets.ts';
 import { type Body, BODY, isStar, PLANETS, type Side } from '../war/galaxy.ts';
-import { contested, holds } from '../war/front.ts';
-import { type Sector, sectorOf, SECTORS } from '../war/milkyway.ts';
-import { chosen, doing, stamp, title } from '../war/names.ts';
+import { canDo, contested, crewAt, holds, orderGate, toGo } from '../war/front.ts';
+import { linkOf, type Sector, sectorOf, SECTORS } from '../war/milkyway.ts';
+import { chosen, doing, span, stamp, title } from '../war/names.ts';
 
 const { selection, places, end, galaxy } = TEXT;
 
@@ -37,16 +38,62 @@ const standing = ({ i }: Sector) => {
   return p.us && p.them && contested(p) ? count + ' ' + galaxy.edge[String(p.edge) as keyof typeof galaxy.edge] : count;
 };
 
+// a gate: how it is, and what a fleet of yours could do to it
+const gateLine = (link: number) => {
+  const gate = G.front.gates[link],
+    { gates } = galaxy;
+  if (!gate.job) return gate.down ? gates.down : gates.working;
+  const h = toGo(G.front, link);
+  return h === Infinity ? gates.waiting : fill(gates[gate.job.kind], { time: span(h) });
+};
+const showGate = (link: number) => {
+  const b = $<HTMLButtonElement>('gate');
+  b.hidden = link < 0;
+  if (link < 0) return;
+  const act = canDo(G.front.gates[link]),
+    near = crewAt(G.front, link, 'us') > 0;
+  b.disabled = act !== 'stop' && !near;
+  put(
+    b.querySelector('span')!,
+    b.disabled ? galaxy.away : fill(galaxy.work[act], { time: act === 'stop' ? '' : span(toGo(G.front, link, act)) }),
+  );
+};
+export const workGate = () => {
+  const link = linkOf(G.look);
+  if (link < 0) return;
+  orderGate(G.front, link, 'us');
+  panel();
+  redraw();
+};
+$('gate').onclick = workGate;
+
+// the whole fleet of yours that is selected, or -1
+const fleetChosen = () => {
+  const l = chosen(),
+    f = l[0]?.fleet;
+  return l.length && l[0].side === 'us' && l.length === G.ships.filter((s) => s.fleet === f && alive(s)).length ? f : -1;
+};
+export const meet = () => {
+  const f = fleetChosen();
+  if (f >= 0) talkTo(f);
+};
+$('meet').onclick = meet;
+
 export const panel = () => {
   const l = chosen(),
     sector = sectorOf(G.look),
+    link = linkOf(G.look),
     b = sector ?? (G.look && BODY[G.look]);
-  $('sel').hidden = !b && !l.length;
+  $('sel').hidden = !b && !l.length && link < 0;
   if ($('sel').hidden) return;
-  $('sname').style.color = $('hulls').style.color = b ? C.names : C[l[0].side];
-  put($('sname'), b ? b.name : title(l));
-  put($('sline'), sector ? held(sector) : b ? holding(b as Body) : doing(l));
+  $('sname').style.color = $('hulls').style.color = l.length ? C[l[0].side] : C.names;
+  put($('sname'), link >= 0 ? gateName(link) : b ? b.name : title(l));
+  put($('sline'), link >= 0 ? gateLine(link) : sector ? held(sector) : b ? holding(b as Body) : doing(l));
+  showGate(link);
+  const fleet = fleetChosen();
+  $('meet').hidden = fleet < 0;
   hulls($('hulls'), l);
+  $('hulls').hidden = !home().s || (fleet >= 0 && fleet === talking()); // out in the sector a fleet is one thing
   // what an enemy fleet is up to, so that you can answer it
   const spied = l.length > 0 && l.every((s) => s.side === 'them' && s.fleet === l[0].fleet);
   $('splan').hidden = !spied && !sector;
@@ -79,7 +126,6 @@ export const hud = () => {
   showLevel();
   showFleets();
   panel();
-  $('views').hidden = !!g;
   $('c0').hidden = !g;
   $('c1').hidden = !s;
   $('c2').hidden = !p;

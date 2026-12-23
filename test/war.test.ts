@@ -6,7 +6,7 @@ import { len, sub } from '../src/maths.ts';
 import { fill, TEXT } from '../src/text.ts';
 import { ACTIONS, actionsFor, fireOn, type Name } from '../src/war/actions.ts';
 import { FLEETS, fresh, G, GOAL, newWar, posOf, send, setWar, SQUADS } from '../src/war/fleets.ts';
-import { dispatch, freshFront, passed, travel, wayFor } from '../src/war/front.ts';
+import { dispatch, freshFront, orderGate, passed, toGo, travel, wayFor } from '../src/war/front.ts';
 import { type Side, PLANETS, STARS, where } from '../src/war/galaxy.ts';
 import { NEXT, SECTORS } from '../src/war/milkyway.ts';
 import { title } from '../src/war/names.ts';
@@ -71,7 +71,11 @@ test('every slot in text.json is one the game fills', () => {
       'selection.at': 'place',
       'selection.system': 'total yours enemy',
       'galaxy.sector': 'n',
-      'galaxy.ring': 'n',
+      'galaxy.gate': 'a b',
+      'galaxy.gates.wreck': 'time',
+      'galaxy.gates.mend': 'time',
+      'galaxy.work.wreck': 'time',
+      'galaxy.work.mend': 'time',
       'galaxy.mixed': 'share',
       'galaxy.fleets': 'yours enemy',
       'order.world': 'place time',
@@ -429,7 +433,7 @@ test('a fleet calls once when it is badly losing a battle, and an answer pulls i
 
 test('gates join every sector, and fleets do not pass through enemy ones', () => {
   const seen = new Set([0]);
-  for (const i of seen) for (const j of NEXT[i]) seen.add(j);
+  for (const i of seen) for (const { to } of NEXT[i]) seen.add(to);
   assert.equal(seen.size, SECTORS.length);
   const f = freshFront();
   for (const { i } of SECTORS) for (const j of wayFor(f, 'us', 0, i).slice(1, -1)) assert.ok(f.posts[j].theirs < 1, `${j} is the enemy's`);
@@ -449,6 +453,53 @@ test('a fleet sent to another sector is counted once on the way, and arrives on 
   assert.ok(f.trips.includes(trip), 'too early');
   passed(f, t + travel(way));
   assert.ok(!f.trips.includes(trip), 'too late');
+});
+
+test('fleets destroy a gate in days and repair it in weeks, and nothing passes while it is down', () => {
+  const f = freshFront(),
+    { link, to } = NEXT[0][0],
+    gate = f.gates[link],
+    days = (n: number) => passed(f, (f.day + n) * 24);
+  // hold everything else still
+  const still = () => {
+    for (const p of f.posts) Object.assign(p, { us: 0, them: 0, ours: 1, theirs: 0 });
+    f.posts[0].us = 1;
+    f.trips = [];
+  };
+  still();
+  assert.deepEqual(wayFor(f, 'us', 0, to), [0, to]);
+  orderGate(f, link, 'us');
+  assert.equal(toGo(f, link), 6 * 24);
+  days(5);
+  assert.ok(!gate.down, 'too early');
+  days(1);
+  assert.ok(gate.down && !gate.job);
+  assert.notDeepEqual(wayFor(f, 'us', 0, to), [0, to]);
+  still();
+  orderGate(f, link, 'us');
+  assert.deepEqual(f.gates[link].job, { side: 'us', kind: 'mend' });
+  for (let i = 0; i < 23; i++) {
+    days(1);
+    still();
+  }
+  assert.ok(gate.down, 'too early');
+  days(1);
+  assert.ok(!gate.down && gate.hp === 1 && !gate.job);
+});
+
+test('work on a gate needs a fleet at one of its ends, and a fleet on its way stops where the gate ahead is gone', () => {
+  const f = freshFront(),
+    far = f.posts.findIndex((p, i) => i > 0 && p.us > 0 && wayFor(f, 'us', i, 0).length > 2),
+    way = wayFor(f, 'us', far, 0),
+    { link } = NEXT[way[1]].find(({ to }) => to === way[2])!;
+  for (const i of [way[1], way[2]]) f.posts[i].us = 0;
+  orderGate(f, link, 'us');
+  assert.equal(f.gates[link].job, undefined);
+  dispatch(f, 'us', far, 0, f.day * 24);
+  Object.assign(f.gates[link], { hp: 0, down: true });
+  const t = f.day * 24 + travel(way.slice(0, 2));
+  passed(f, t);
+  assert.ok(f.posts[way[1]].us >= 1);
 });
 
 test('stripping every other sector wins the home sector and loses ground elsewhere', () => {

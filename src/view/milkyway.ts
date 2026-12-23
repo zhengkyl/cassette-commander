@@ -1,79 +1,157 @@
 // ---------- the galaxy from outside: its sectors, the jump gates that join them, and the fleets at each
-import { C, MOCK } from '../settings.ts';
+import { C, type Role } from '../settings.ts';
 import { fill, TEXT } from '../text.ts';
 import { lending } from '../ui/drag.ts';
 import { cam, EDGE, eye, see, type Seen } from './camera.ts';
-import { brackets, course, ink, line, long, ring, spot } from './draw.ts';
-import { drawFronts } from './fronts.ts';
+import { brackets, course, ink, line, long, spot } from './draw.ts';
 import { bodies, type Spot, tag } from './marks.ts';
 import { g, H, W } from './stage.ts';
 import { G } from '../war/fleets.ts';
-import { contested, holds, type Post, travel, tripAt } from '../war/front.ts';
-import { ARMS, KPC, LINKS, MIDDLE, nearestSector, NEXT, type Sector, SECTORS, WIDE } from '../war/milkyway.ts';
+import { contested, holds, lean, type Post, travel, tripAt } from '../war/front.ts';
+import { where } from '../war/galaxy.ts';
+import { ARMS, LINKS, nearestSector, NEXT, type Sector, SECTORS, WIDE } from '../war/milkyway.ts';
 import { span } from '../war/names.ts';
-import { add, cross, mul, ramp, sub, TAU, unit, X, Y, Z } from '../maths.ts';
+import { add, cross, mix, mul, ramp, sub, TAU, unit, type Vec, Z } from '../maths.ts';
 
-// which sectors a jump leads between. Long gates join the hubs of two networks
+// ---------- the network. Each half of a link has the color of whoever holds the sector at that end, so the front is wherever two
+// colors meet, and the bright links are the ones fought over. An arrowhead points the way it moved over the last month
+const tint = (p: Post): Role => (p.ours > p.theirs ? 'us' : p.theirs > p.ours ? 'them' : p.ours ? 'names' : 'gates');
+interface Half {
+  from: Vec;
+  to: Vec;
+}
 const drawLinks = (a: number) => {
-  const dim = MOCK.war === 1 ? 0 : MOCK.war === 3 ? 0.28 : 0.42;
-  for (const big of [false, true]) {
-    ink(C.gates, a * dim * (big ? 1.5 : 1), big ? 1.6 : 1);
+  const { posts, gates, past } = G.front,
+    strokes = new Map<string, { col: string; a: number; w: number; dash: number[]; halves: Half[] }>(),
+    put = (from: Vec, to: Vec, col: string, alpha: number, w: number, dash: number[] = []) => {
+      const key = [col, alpha, w, dash.length].join(),
+        o = strokes.get(key) ?? { col, a: alpha, w, dash, halves: [] };
+      strokes.set(key, o);
+      o.halves.push({ from, to });
+    },
+    arrows: { at: Vec; way: Vec; col: string }[] = [];
+  LINKS.forEach((l, i) => {
+    const [p, q] = [posts[l.a], posts[l.b]],
+      [A, B] = [SECTORS[l.a].at, SECTORS[l.b].at],
+      { down, hp, job } = gates[i],
+      front = (p.ours > 0 && q.theirs > 0) || (p.theirs > 0 && q.ours > 0),
+      // where the colors meet: nearer to whoever is being pushed back
+      meet = mix(A, B, 0.5 + (tint(p) === tint(q) ? 0 : (lean(p) + lean(q)) * (lean(p) >= lean(q) ? 0.18 : -0.18))),
+      wide = (front ? 2.2 : 1) * (l.long ? 1.7 : 1),
+      light = front ? 1 : l.long ? 0.6 : 0.42;
+    for (const [end, post] of [
+      [A, p],
+      [B, q],
+    ] as const) {
+      const col = C[tint(post)];
+      // a destroyed gate leaves a stump at each end, which grows back as it is repaired
+      if (down) put(end, mix(end, meet, 0.22 + hp * 0.78), col, 0.8, 1.4, [2, 4]);
+      else put(end, meet, col, light, wide, hp < 1 ? [7, 4] : []);
+    }
+    if (job) crossing(A, B, a, C[job.side === 'us' ? 'orders' : 'them'], job.kind === 'mend');
+    else if (down) crossing(A, B, a, C.names);
+    if (front && !down && past[0]) {
+      const moved = lean(p) + lean(q) - past[0][l.a] - past[0][l.b];
+      if (Math.abs(moved) > 0.25) {
+        const toB = lean(p) > lean(q) === moved > 0;
+        arrows.push({ at: meet, way: toB ? sub(B, A) : sub(A, B), col: C[moved > 0 ? 'us' : 'them'] });
+      }
+    }
+  });
+  for (const o of [...strokes.values()].sort((x, y) => x.w - y.w)) {
+    ink(o.col, a * o.a, o.w, o.dash);
     g.beginPath();
-    for (const l of LINKS) if (l.long === big) long(SECTORS[l.a].at, SECTORS[l.b].at);
+    for (const h of o.halves) long(h.from, h.to);
     g.stroke();
   }
+  for (const o of arrows) arrowhead(o.at, o.way, o.col, a);
 };
 
-// inside a sector: a gate for each it leads to, out past the last star on the side that sector is on. A click on it means the
-// sector beyond
+// two points a little way apart along a line on screen, as where it is and which way it goes
+const heading = (at: Vec, way: Vec) => {
+  const q = see(at),
+    e = q && see(add(at, unit(way), 12 / q[2]));
+  if (!q || !e) return null;
+  const n = Math.hypot(e[0] - q[0], e[1] - q[1]) || 1;
+  return { x: q[0], y: q[1], dx: (e[0] - q[0]) / n, dy: (e[1] - q[1]) / n };
+};
+const arrowhead = (at: Vec, way: Vec, col: string, a: number) => {
+  const h = heading(at, way);
+  if (!h) return;
+  const { x, y, dx, dy } = h;
+  g.globalAlpha = a;
+  g.fillStyle = col;
+  g.beginPath();
+  g.moveTo(x + dx * 9, y + dy * 9);
+  g.lineTo(x - dx * 4 - dy * 6, y - dy * 4 + dx * 6);
+  g.lineTo(x - dx * 4 + dy * 6, y - dy * 4 - dx * 6);
+  g.fill();
+};
+
+// a mark on a link: a cross in the middle where a gate is gone or being destroyed, and a plus where it is being repaired
+const crossing = (A: Vec, B: Vec, a: number, col: string, plus = false) => {
+  const q = see(mix(A, B, 0.5));
+  if (!q) return;
+  const [i, j] = plus ? [5.5, 0] : [4, 4];
+  ink(col, a, 1.8);
+  g.beginPath();
+  g.moveTo(q[0] - i, q[1] - j);
+  g.lineTo(q[0] + i, q[1] + j);
+  g.moveTo(q[0] + j, q[1] - i);
+  g.lineTo(q[0] - j, q[1] + i);
+  g.stroke();
+};
+
+// a link is picked by its middle, if it is long enough on screen to tell it from its ends
+const markLinks = () => {
+  LINKS.forEach((l, i) => {
+    const [p, q] = [see(SECTORS[l.a].at), see(SECTORS[l.b].at)],
+      id = 'l' + i,
+      m = see(where(id, 0));
+    if (!m || (G.look !== id && (!p || !q || Math.hypot(p[0] - q[0], p[1] - q[1]) < 44))) return;
+    const of: Spot = { b: id, x: m[0], y: m[1], z: m[3], r: 5, sight: 'far' };
+    bodies.push(of);
+    tag(m[0], m[1], 10, gateName(i), 3, { of });
+  });
+};
+export const gateName = (link: number) => fill(TEXT.galaxy.gate, { a: SECTORS[LINKS[link].a].name, b: SECTORS[LINKS[link].b].name });
+
+// inside a sector: a gate for each it leads to, out past the last star on the side that sector is on. One that is destroyed is
+// in pieces, and they come together again as it is repaired
 const RING = 1.7;
 export const drawGates = (s: Sector, a: number) => {
-  for (const i of NEXT[s.i]) {
-    const to = SECTORS[i],
-      way = unit(sub(to.at, s.at)),
+  for (const { link, to } of NEXT[s.i]) {
+    const { hp, down, job } = G.front.gates[link],
+      way = unit(sub(SECTORS[to].at, s.at)),
       c = add(s.at, way, WIDE * 1.35),
       side = unit(cross(way, Z)),
       up = cross(side, way),
       q = see(c);
     if (!q) continue;
-    ink(C.gates, a, 1.8);
+    const loose = down ? 1 - hp : 0,
+      rim = (n: number, k: number) => add(mul(side, Math.cos(n) * k), up, Math.sin(n) * k);
+    ink(C.gates, a * (down ? 0.6 : 1), 1.8);
     g.beginPath();
-    for (const k of [1, 0.72]) line(ring(c, side, up, RING * k, 48));
-    for (let k = 0; k < 8; k++) {
-      const p = add(mul(side, Math.cos((k / 8) * TAU)), up, Math.sin((k / 8) * TAU));
-      line([add(c, p, RING), add(c, p, RING * 1.3)]);
+    for (let i = 0; i < 6; i++) {
+      const mid = ((i + 0.5) / 6) * TAU,
+        off = add(c, rim(mid, RING * loose * (0.25 + 0.3 * ((i * 7) % 3)))),
+        half = (TAU / 12) * (1 - loose * 0.45);
+      for (const k of [1, 0.72]) line(Array.from({ length: 9 }, (_, n) => add(off, rim(mid + (n / 4 - 1) * half, RING * k))));
+      line([add(off, rim(mid, RING)), add(off, rim(mid, RING * 1.25))]);
     }
     g.stroke();
-    ink(C.gates, a * 0.6, 1.2, [3, 5]);
-    g.beginPath();
-    line([c, add(c, way, 9)]);
-    g.stroke();
-    const r = Math.max(8, RING * 1.3 * q[2]);
-    bodies.push({ b: to.id, x: q[0], y: q[1], z: q[3], r });
-    tag(q[0], q[1], r, to.name, 5, { holder: holds(G.front.posts[i]), a });
-  }
-};
-
-// MOCK: rings around the middle of the galaxy, every ten thousand light years, and a line across
-const LY = KPC / 3262;
-const drawRings = (a: number) => {
-  ink(C.axes, a * 0.55, 1);
-  g.beginPath();
-  for (let n = 10; n <= 50; n += 10) line(ring(MIDDLE, X, Y, n * 1000 * LY, 180));
-  for (const d of [X, Y, Z])
-    for (const w of [-1, 1]) {
-      const end = d === Z ? 20 : 54;
-      line([MIDDLE, add(MIDDLE, d, w * end * 1000 * LY)]);
-      for (let n = 2; n <= end; n += 2) {
-        const c = add(MIDDLE, d, w * n * 1000 * LY),
-          l = n % 10 ? 90 : 240;
-        line([add(c, d === X ? Y : X, -l), add(c, d === X ? Y : X, l)]);
-      }
+    // how far the work has got
+    if (job) {
+      ink(C[job.side === 'us' ? 'orders' : 'them'], a, 2.4);
+      g.beginPath();
+      const done = job.kind === 'wreck' ? 1 - hp : hp;
+      line(Array.from({ length: 49 }, (_, n) => add(c, rim((n / 48) * TAU * done, RING * 1.5))));
+      g.stroke();
     }
-  g.stroke();
-  for (let n = 10; n <= 50; n += 10) {
-    const q = see(add(MIDDLE, X, n * 1000 * LY));
-    if (q) tag(q[0], q[1], 4, fill(TEXT.galaxy.ring, { n }), 3, { a: a * 0.75 });
+    const r = Math.max(8, RING * 1.3 * q[2]),
+      of: Spot = { b: 'l' + link, x: q[0], y: q[1], z: q[3], r, sight: 'far' };
+    bodies.push(of);
+    tag(q[0], q[1], r, SECTORS[to].name, 5, { holder: holds(G.front.posts[to]), a, of });
   }
 };
 
@@ -127,7 +205,7 @@ const drawSector = (s: Sector, q: Seen, a: number, at: Sector) => {
       y,
       z: q[3],
       r: detail ? 8 + Math.max(p.us, p.them) * GAP * detail : 4,
-      sight: busy && detail ? undefined : 'far',
+      sight: busy && p.us && detail ? undefined : 'far', // only battles of yours are named
     };
   if (!inside) {
     g.globalAlpha = 1;
@@ -140,13 +218,8 @@ const drawSector = (s: Sector, q: Seen, a: number, at: Sector) => {
     if (busy) burst(q[0], y, detail);
     drawPosts(p, q[0], y, detail);
   }
-  if (!s.i && !inside && !chosen) brackets(q[0], q[1], Math.max(10, of.r), C.names); // you are here
   bodies.push(of);
-  tag(q[0], y, of.r + (s.i ? 0 : 4), s.name, chosen ? 9 : s.i ? 4 : 8, {
-    holder: holds(p),
-    of: s.i ? of : undefined,
-    a: s.i ? 0.3 + detail * 0.7 : 1,
-  });
+  tag(q[0], y, of.r, s.name, chosen ? 9 : s.i ? 4 : 8, { holder: holds(p), of: s.i ? of : undefined, a: s.i ? 0.3 + detail * 0.7 : 1 });
 };
 
 // fleets under way, and the next sector they jump to
@@ -192,9 +265,8 @@ const drawLoan = () => {
 
 export const drawGalaxy = (a: number, t: number) => {
   if (a > 0.02) {
-    if (MOCK.size === 2) drawRings(a * ramp(3000, 9000, cam.d));
-    drawFronts(a, cam.d);
     drawLinks(a);
+    if (a > 0.5) markLinks();
   }
   const at = nearestSector(eye),
     list = SECTORS.map((s) => ({ s, q: see(s.at) })).sort((x, y) => (y.q?.[3] ?? 0) - (x.q?.[3] ?? 0));
@@ -203,7 +275,8 @@ export const drawGalaxy = (a: number, t: number) => {
   drawTrips(t);
   drawLoan();
   for (const { name, at } of ARMS) {
-    const q = cam.d > 4000 && see(at);
-    if (q) tag(q[0], q[1], 0, name, 2, { a: 0.6 });
+    const q = see(at),
+      far = ramp(14000, 22000, cam.d); // up close they would only be in the way
+    if (q && far) tag(q[0], q[1], 0, name, 2, { a: 0.45 * far });
   }
 };

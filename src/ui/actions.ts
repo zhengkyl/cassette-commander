@@ -2,6 +2,7 @@
 import { $ } from '../page.ts';
 import { safe, TEXT } from '../text.ts';
 import { gunners, setGunners } from './drag.ts';
+import { home } from '../view/camera.ts';
 import { redraw } from '../view/stage.ts';
 import { type Action, ACTIONS, actionsFor, type Name } from '../war/actions.ts';
 import { chosen } from '../war/names.ts';
@@ -30,7 +31,7 @@ export const showActions = () => {
   const l = ours(),
     list = l.length ? actionsFor(l) : [],
     key = list.map(([n]) => n).join();
-  box.hidden = !l.length || !!gunners;
+  box.hidden = !l.length || !!gunners || !home().s; // out in the sector the keys still work
   if (key !== shown)
     box.innerHTML = list
       .map(([n]) => `<button type="button" data-a="${n}"><kbd>${KEYS[n].toUpperCase()}</kbd>${safe(TEXT.actions[n])}</button>`)

@@ -9,24 +9,27 @@
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
+    <canvas id="dust" aria-hidden="true"></canvas>
     <canvas id="map" tabindex="0" aria-label="{{page.map}}"></canvas>
     <div id="top">
-      <div id="time"></div>
+      <button id="clock" type="button" aria-expanded="false" aria-controls="spd"><span id="time"></span><span id="now"></span></button>
       <div id="spd" role="group" aria-label="{{time.speed}}"></div>
       <button id="fight" type="button" hidden></button>
     </div>
     <nav id="crumbs" aria-label="{{places.trail}}">
       <button id="cg" type="button">{{places.galaxy}}</button><button id="c0" type="button" hidden></button
-      ><button id="c1" type="button" hidden></button
-      ><button id="c2" type="button" hidden></button>
+      ><button id="c1" type="button" hidden></button><button id="c2" type="button" hidden></button>
     </nav>
-    <div id="views" hidden></div>
     <section id="sel" aria-label="{{selection.panel}}" aria-live="polite" hidden>
       <p id="sname"></p>
       <p id="sline"></p>
       <p id="splan" hidden></p>
       <div id="hulls" class="hulls"></div>
-      <div id="acts" hidden></div>
+      <div id="acts" class="acts" hidden></div>
+      <div class="acts">
+        <button id="meet" type="button" hidden><kbd>↵</kbd>{{commander}}</button>
+        <button id="gate" type="button" hidden><kbd>X</kbd><span></span></button>
+      </div>
     </section>
     <div id="fleets">
       <section id="call" aria-labelledby="cwho" hidden>
@@ -55,7 +58,8 @@
       <button id="again" type="button">{{end.again}}</button>
     </section>
     <button id="ball" type="button"><span id="level"></span></button>
-    <div id="opts">
+    <button id="more" type="button" aria-label="{{page.more}}" title="{{page.more}}" aria-expanded="false" aria-controls="opts">≡</button>
+    <div id="opts" hidden>
       <button id="mock" type="button">[MOCK: fleet calls]</button
       ><button id="layers-b" type="button" aria-expanded="false" aria-controls="layers">{{layers.menu}}</button
       ><button id="colors-b" type="button" aria-expanded="false" aria-controls="colors">{{colors.menu}}</button>

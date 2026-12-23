@@ -7,15 +7,19 @@ import './ui/keys.ts';
 import './ui/layers.ts';
 import './ui/menus.ts';
 import './ui/pointer.ts';
-import './ui/views.ts';
-import { cam, type Camera, coast, detach, fly, frame, gone, lookAt, settle, spotOf } from './view/camera.ts';
+import { cam, type Camera, EDGE, coast, detach, fly, frame, gone, lookAt, settle, spotOf } from './view/camera.ts';
 import { flying } from './view/flight.ts';
 import { draw } from './view/scene.ts';
 import { cv, dirty, drawn, redraw, size } from './view/stage.ts';
 import { fresh, G, newWar, setWar, type War } from './war/fleets.ts';
 import { step } from './war/time.ts';
 
-let prev = 0,
+// how long a change that only time made can wait to be drawn, in milliseconds. From far out nothing moves far in that long
+const wait = () => (cam.d > EDGE ? 200 : cam.at.fix ? 0 : 30);
+
+let moved = false,
+  shown = 0,
+  prev = 0,
   beat = 0;
 const tick = (now: number) => {
   requestAnimationFrame(tick);
@@ -24,8 +28,9 @@ const tick = (now: number) => {
   const over = G.over;
   for (let h = (SPEED[pace()][1] / 3600) * dt; h > 0 && G.over === over; h -= 0.5) {
     step(Math.min(h, 0.5));
-    redraw();
+    moved = true;
   }
+  if (moved && now - shown >= wait()) redraw();
   if (G.over !== over) {
     speed(0);
     ended();
@@ -35,6 +40,8 @@ const tick = (now: number) => {
   coast(dt);
   if (fly) flying(dt);
   if (dirty) {
+    shown = now;
+    moved = false;
     drawn();
     if (settle(dt)) redraw();
     draw();
@@ -64,7 +71,7 @@ declare global {
 }
 
 const start = (saved?: Partial<Saved>) => {
-  if (saved?.G?.v === 5) {
+  if (saved?.G?.v === 6) {
     setWar({ ...fresh(), ...saved.G });
     if (saved.cam?.V) Object.assign(cam, saved.cam);
     ended();

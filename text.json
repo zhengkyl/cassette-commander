@@ -100,6 +100,7 @@
     "support": "[Support]",
     "stay": "[Stay]"
   },
+  "commander": "[Commander]",
   "morale": "[Morale]",
   "unwilling": {
     "bold": {
@@ -124,6 +125,7 @@
     "language": "en",
     "title": "Fleet command",
     "search": "A real-time space war game drawn in glowing vector lines on black. You command fleets shown as labelled dots and zoom without a break from a whole star cluster, to a star system, to single ships around a planet. Drag a dot to send it somewhere, double-click anything to lock the view onto it, and set how fast time runs. A small ball shows how you are tilted against the galaxy. Similar to an admiral's plotting table or a space grand strategy game.",
+    "more": "[Menu]",
     "map": "3D star map with your fleets"
   },
   "time": {
@@ -147,7 +149,20 @@
     "arms": ["[Norma Arm]", "[Scutum-Centaurus Arm]", "[Sagittarius Arm]", "[Perseus Arm]"],
     "home": "[Home sector]",
     "sector": "[Sector {n}]",
-    "ring": "[{n},000 ly]",
+    "gate": "[Gate, {a} to {b}]",
+    "gates": {
+      "working": "[Working]",
+      "down": "[Destroyed]",
+      "wreck": "[Being destroyed, {time} left]",
+      "mend": "[Being repaired, {time} left]",
+      "waiting": "[PLACEHOLDER: work on a gate stopped because no fleet is there]"
+    },
+    "work": {
+      "wreck": "[Destroy, {time}]",
+      "mend": "[Repair, {time}]",
+      "stop": "[Stop]"
+    },
+    "away": "[PLACEHOLDER: you need a fleet at one end of the gate]",
     "us": "[Yours]",
     "them": "[Enemy]",
     "mixed": "[Contested, {share}% yours]",

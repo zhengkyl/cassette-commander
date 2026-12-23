@@ -1,5 +1,6 @@
 import { add, clamp, cross, len, ramp, sub, TAU, type Vec, X, Y, Z } from '../maths.ts';
 import { C, LAY } from '../settings.ts';
+import { ballShows } from '../ui/ball.ts';
 import { gunners, hover, ordering, turning } from '../ui/drag.ts';
 import { type Anchor, cam, EDGE, eye, gone, type Here, home, MESH, onScreen, R, see, type Seen, selected, spotOf } from './camera.ts';
 import { APART, brackets, clearOf, disc, globe, ink, line, pieces, pointTo, ring, spot, SYSTEM } from './draw.ts';
@@ -14,7 +15,7 @@ import { drawCourses, drawFleetOrbits, drawFollowed, drawOrder, drawShips, gathe
 import { F, g, H, W } from './stage.ts';
 import { alive, centre, G, place, posOf, type Ship } from '../war/fleets.ts';
 import { BODY, DUST, type Planet, PLANETS, type Star, STARS, where } from '../war/galaxy.ts';
-import { nearestSector, sectorOf } from '../war/milkyway.ts';
+import { nearestSector } from '../war/milkyway.ts';
 import { chosen } from '../war/names.ts';
 
 // a ship, where it is, and where that is on screen
@@ -41,13 +42,12 @@ export const draw = () => {
     inside = cam.d < EDGE && !sector.i; // in the sector whose war is played
   clearMarks();
   g.globalAlpha = 1;
-  g.fillStyle = C.bg;
-  g.fillRect(0, 0, W, H);
+  g.clearRect(0, 0, W, H); // the background and the stars of the galaxy are behind
   g.lineJoin = 'round';
   if (LAY.infl) influence(ramp(9, 26, cam.d) * near);
   drawDust(out);
   if (LAY.sky && near) drawSky(far, near, mid);
-  if (far && near && LAY.axes) drawAxes(far * near, mid);
+  if (far && near && LAY.axes) drawAxes(far * near, mid, !!turning() || !!ordering());
   if (far && near && LAY.guides) drawTies(far * near, t);
   drawGalaxy(out, t);
   if (far && near) drawGates(sector, far * near);
@@ -80,7 +80,7 @@ export const draw = () => {
   if (cam.at.fix) drawFollowed();
   if (about) drawOrigin(about);
   labels(tags);
-  if (LAY.horizon) drawHorizon();
+  if (LAY.horizon && ballShows()) drawHorizon();
 };
 
 // choosing an enemy to fire on: a line from the guns to the pointer
@@ -130,18 +130,19 @@ const ACROSS = [
   [Y, X],
   [Z, X],
 ];
-const drawAxes = (far: number, mid: Vec) => {
+// they are only marked off while you turn the view or aim an order
+const drawAxes = (far: number, mid: Vec, marked: boolean) => {
   for (const [from, to, a] of [
     [0, 20, 1],
     [20, 38, 0.6],
     [38, 56, 0.3],
   ]) {
-    ink(C.axes, far * a, 1.3);
+    ink(C.axes, far * a * (marked ? 1 : 0.5), 1.3);
     g.beginPath();
     for (const [d, e] of ACROSS)
       for (const w of [-1, 1]) {
         line(Array.from({ length: to - from + 1 }, (_, i) => add(mid, d, w * (from + i))));
-        for (let i = from + 1; i <= to; i++) {
+        for (let i = from + 1; marked && i <= to; i++) {
           const l = i % 5 ? 0.22 : 0.6;
           const c = add(mid, d, w * i);
           line([add(c, e, -l), add(c, e, l)]);
@@ -154,7 +155,7 @@ const drawAxes = (far: number, mid: Vec) => {
 // tie the chosen thing back to the axes, so its place in depth is plain
 const drawTies = (far: number, t: number) => {
   const order = ordering(),
-    p = order ? place(order.to, t) : G.look && !sectorOf(G.look) ? where(G.look, t) : chosen().length ? centre(chosen(), t) : null;
+    p = order ? place(order.to, t) : G.look && BODY[G.look] ? where(G.look, t) : chosen().length ? centre(chosen(), t) : null;
   if (!p) return;
   const foot: Vec = [p[0], p[1], 0];
   ink(C.guides, far * 0.9, 1.2, [2, 4]);
@@ -241,7 +242,7 @@ const drawPlanet = ({ p, c, z }: World, a: number, wide: number, here: Here, t: 
   if (wide < APART) return; // too small to tell from its neighbours, so a click here means the star
   const of = { b: p.id, x: z[0], y: z[1], z: z[3], r: Math.max(6, r) };
   bodies.push(of);
-  tag(z[0], z[1], Math.max(7, r), p.name, here.p === p ? 5 : 3, { holder: G.own[p.id], of, a: ramp(APART, 300, wide) });
+  tag(z[0], z[1], Math.max(7, r), p.short, here.p === p ? 5 : 3, { holder: G.own[p.id], of, a: ramp(APART, 300, wide) });
 };
 
 const drawBattles = (t: number) => {

@@ -18,7 +18,6 @@ const OURS = FLEETS.filter((f) => f.side === 'us'),
   list = $('choices');
 let open = -1, // the fleet whose window is open
   asked = false, // whether that fleet is calling
-  shut: number[] = [], // calls that were put away unanswered
   step = 0,
   offers: Choice[] = [],
   shown = '';
@@ -44,17 +43,16 @@ const show = (fleet: number) => {
   bars[fleet].after(body);
 };
 
-// one window is open at a time. A call opens its fleet's window, unless another is open or it was put away
+// only fleets that call in are listed, each on one line, and the one you are talking to is open below its line. Nothing opens by
+// itself
 export const showFleets = () => {
   G.calls = G.calls.filter((f) => crew(f).length);
-  shut = shut.filter((f) => G.calls.includes(f));
-  const done = asked && !G.calls.includes(open);
-  let next = done || !crew(open).length ? -1 : open;
-  if (next < 0 && !G.over) next = G.calls.find((f) => !shut.includes(f)) ?? -1;
+  const done = asked && !G.calls.includes(open),
+    next = done || (open >= 0 && !crew(open).length) ? -1 : open;
   if (next !== open || asked !== G.calls.includes(open)) show(next);
   bars.forEach((b, f) => {
     const l = crew(f);
-    b.hidden = !l.length;
+    b.hidden = !l.length || (f !== open && !G.calls.includes(f));
     b.classList.toggle('calling', G.calls.includes(f));
     b.setAttribute('aria-expanded', String(f === open));
     if (l.length) put(b.querySelector('span')!, doing(l));
@@ -104,12 +102,15 @@ const reason = ({ kind, lock }: Choice) => {
   return why[kind] ?? '';
 };
 
+// open a fleet's window, or close it again
+export const talkTo = (f: number) => {
+  show(f === open ? -1 : f);
+  showFleets();
+};
+export const talking = () => open;
 for (const b of bars)
   b.onclick = () => {
-    const f = Number(b.dataset.f);
-    shut = f === open ? [...shut, f] : shut.filter((x) => x !== f);
-    show(f === open ? -1 : f);
-    showFleets();
+    talkTo(Number(b.dataset.f));
   };
 
 const offer = (e: Event) => offers[Number((e.target as Element).closest('button')?.dataset.i ?? -1)];
