@@ -12,21 +12,21 @@ A real-time space war drawn in glowing vector lines on black. You command fleets
 
 ## Work on it
 
-You need Node 22.18 or newer.
+You need Node 22.18 or newer, and [pnpm](https://pnpm.io/installation).
 
 ```sh
-npm install
-npm run dev          # play while you edit
-npm run build        # check types and write the site to dist/
-npm run preview      # serve dist/
+pnpm install
+pnpm dev              # play while you edit
+pnpm build            # check types and write the site to dist/
+pnpm preview          # serve dist/
 ```
 
 To run the tests:
 
 ```sh
-npx playwright install chromium   # once
-npm test                          # everything
-npm run test:war                  # only the war, no browser needed
+pnpm exec playwright install chromium   # once
+pnpm test                               # everything
+pnpm test:war                           # only the war, no browser needed
 ```
 
 Every push to `main` is built and tested, and goes live on GitHub Pages if the tests pass. This needs **Source** set to **GitHub Actions** in the repo's Pages settings.
