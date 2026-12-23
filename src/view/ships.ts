@@ -6,7 +6,7 @@ import { type Order, ordering } from '../ui/drag.ts';
 import { cam, see } from './camera.ts';
 import { brackets, clearOf, course, disc, ink, line, pieces, ring, spot } from './draw.ts';
 import { balls, bodies, type Group, groups, type Spot, tag } from './marks.ts';
-import { flat, lay, press } from './mesh.ts';
+import { flat, floor, lay, press } from './mesh.ts';
 import { type Live } from './scene.ts';
 import { g, redraw } from './stage.ts';
 import { alive, centre, G, hours, moving, normalFor, orbit, pathAt, place, prog, type Ship } from '../war/fleets.ts';
@@ -166,7 +166,8 @@ export const drawFleetOrbits = (s: Star, p: Planet, live: Live[], picked: Set<nu
   const c = where(p.id, t),
     b = see(c),
     a = ramp(0.6, 0.3, cam.d),
-    h = press(s, t),
+    f = floor(s),
+    h = press(s, f, t),
     rings = new Map<string, Ship>();
   if (!b) return;
   const hoop = (o: { c?: Vec; n?: Vec }, col: string, alpha: number, w: number) => {
@@ -192,8 +193,8 @@ export const drawFleetOrbits = (s: Star, p: Planet, live: Live[], picked: Set<nu
   g.beginPath();
   for (const q of groups)
     if (len(sub(q.at, c)) < 0.12) {
-      const [x, y] = flat(s, q.at);
-      line([q.at, lay(s, x, y, h(x, y))]);
+      const [x, y] = flat(f, q.at);
+      line([q.at, lay(f, x, y, h(x, y))]);
     }
   g.stroke();
 };

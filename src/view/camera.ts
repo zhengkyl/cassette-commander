@@ -129,7 +129,7 @@ export const LEVELS: Record<Level, string> = {
 };
 
 // Auto leans from the cluster's level to a system's as you come in, so it only ever moves when you do. It is done leaning
-// before the gravity mesh comes into sight, so the mesh is always level
+// before the gravity mesh comes into sight, so that the orbits lie flat on it
 const levelAt = (): Vec => {
   if (cam.level === 'Free') return cam.n;
   if (cam.level === 'Cluster') return Z;
@@ -174,13 +174,13 @@ export const roll = (a: number) => {
 };
 
 // ---------- moving
-export const turn = (dx: number, dy: number, about = origin()) => {
+export const turn = (dx: number, dy: number, about = origin(), k = 0.006) => {
   const p = gone(about) ? eye : spotOf(about),
     o = sub(p, eye),
     [x, y, z] = [dot(o, R), dot(o, U), dot(o, V)],
     pitch = Math.asin(clamp(-dot(cam.V, cam.n), -1, 1)),
-    to = clamp(pitch + dy * 0.006, -1.47, 1.47);
-  cam.V = unit(spin(spin(cam.V, R, pitch - to), cam.n, -dx * 0.006));
+    to = clamp(pitch + dy * k, -1.47, 1.47);
+  cam.V = unit(spin(spin(cam.V, R, pitch - to), cam.n, -dx * k));
   frame();
   redraw();
   if (cam.at.fix || fly) return;

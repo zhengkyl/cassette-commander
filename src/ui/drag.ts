@@ -12,7 +12,7 @@ export interface Target {
 }
 
 export interface Press {
-  kind: 'order' | 'pan' | 'turn' | 'menu';
+  kind: 'order' | 'pan' | 'turn';
   x: number;
   y: number;
   x0: number;

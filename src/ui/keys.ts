@@ -1,5 +1,5 @@
 // ---------- keys
-import { actKey, closeRing } from './actions.ts';
+import { actKey } from './actions.ts';
 import { nextLevel } from './ball.ts';
 import { speed } from './clock.ts';
 import { gunners, setDrag, setGunners } from './drag.ts';
@@ -31,7 +31,6 @@ addEventListener('keydown', (e) => {
   if (k === 'Escape') {
     setDrag(null);
     show();
-    closeRing();
     if (gunners) setGunners(null);
     else look(null);
   } else if (/^[1-5]$/.test(k)) speed(Number(k));

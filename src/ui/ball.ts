@@ -1,9 +1,10 @@
 import { $, put } from '../page.ts';
-import { cam, type Level, LEVELS, roll, setLevel } from '../view/camera.ts';
+import { cam, type Level, LEVELS, roll, setLevel, turn } from '../view/camera.ts';
 
-// drag the ball to roll the view, press it to change what the horizon follows
+// drag the ball and it turns under the pointer, and the view with it. By its edge it rolls. Press it to change the horizon
 export const ball = $<HTMLButtonElement>('ball');
-let rolling: { x: number; far: number } | null = null;
+const SIZE = 29; // its radius on screen
+let held: { x: number; y: number; far: number; edge: boolean } | null = null;
 export const showLevel = () => {
   put($('level'), cam.level);
   ball.title = 'Horizon ' + LEVELS[cam.level];
@@ -14,18 +15,28 @@ export const nextLevel = () => {
   const l = Object.keys(LEVELS) as Level[];
   setLevel(l[(l.indexOf(cam.level) + 1) % l.length]);
 };
+
+// where the pointer is from the middle of the ball
+const from = (e: MouseEvent) => {
+  const b = ball.getBoundingClientRect();
+  return { x: e.clientX - b.left - b.width / 2, y: e.clientY - b.top - 46 };
+};
 ball.addEventListener('pointerdown', (e) => {
-  rolling = { x: e.clientX, far: 0 };
+  const p = from(e);
+  held = { ...p, far: 0, edge: Math.hypot(p.x, p.y) > SIZE * 0.75 };
   ball.setPointerCapture(e.pointerId);
 });
 ball.addEventListener('pointermove', (e) => {
-  if (!rolling || !e.buttons) return;
-  const dx = e.clientX - rolling.x;
-  rolling.x = e.clientX;
-  rolling.far += Math.abs(dx);
-  if (rolling.far > 4) roll(dx * 0.012);
+  if (!held || !e.buttons) return;
+  const p = from(e),
+    [dx, dy] = [p.x - held.x, p.y - held.y],
+    a = Math.atan2(p.y, p.x) - Math.atan2(held.y, held.x);
+  held = { ...held, ...p, far: held.far + Math.hypot(dx, dy) };
+  if (held.far <= 4) return;
+  if (held.edge) roll(-Math.atan2(Math.sin(a), Math.cos(a)));
+  else turn(dx, dy, undefined, 1 / SIZE);
 });
 ball.addEventListener('click', () => {
-  if (!rolling || rolling.far <= 4) nextLevel();
-  rolling = null;
+  if (!held || held.far <= 4) nextLevel();
+  held = null;
 });

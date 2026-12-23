@@ -1,7 +1,6 @@
 // ---------- pointer. A click selects and never moves the view, a double-click goes there and follows. Drag turns, the wheel
 // zooms, right-drag moves, a right-click deselects. Dragging your own ships gives an order; the middle button turns even there
 import { add, clamp, dot, sub, unit, type Vec, Z } from '../maths.ts';
-import { closeRing, heldRing, openRing, releaseRing, ringMode } from './actions.ts';
 import { drag, gunners, type Pinch, type Press, setDrag, setGunners, setHover, type Target } from './drag.ts';
 import { panel } from './hud.ts';
 import { look, pick } from './selection.ts';
@@ -74,15 +73,6 @@ const pinched = (drag: Pinch) => {
   if (drag.twists) roll(twist(p.a - drag.p.a));
   drag.p = p;
 };
-// holding still on your own ships opens the ring of actions around them
-let hold = 0;
-const held = () => {
-  if (!drag || drag.kind !== 'order' || drag.moved) return;
-  drag.kind = 'menu';
-  pick(drag.ids);
-  openRing();
-};
-
 cv.addEventListener('pointerdown', (e) => {
   cv.setPointerCapture(e.pointerId);
   fingers.set(e.pointerId, [e.clientX, e.clientY]);
@@ -107,8 +97,6 @@ cv.addEventListener('pointerdown', (e) => {
     baseY: 0,
     about: kind === 'turn' ? origin() : undefined,
   });
-  closeRing();
-  if (own && !gunners && ringMode()) hold = window.setTimeout(held, 300);
   redraw();
 });
 cv.addEventListener('pointermove', (e) => {
@@ -125,7 +113,6 @@ cv.addEventListener('pointermove', (e) => {
     if (fingers.size === 2) pinched(drag);
     return;
   }
-  if (drag.kind === 'menu') return heldRing(x, y);
   if (!drag.moved && Math.hypot(x - drag.x0, y - drag.y0) < 5) return;
   if (!drag.moved && drag.kind === 'order') pick(drag.ids);
   const dx = x - drag.x,
@@ -140,12 +127,10 @@ const lift = (e: PointerEvent) => {
   const d = drag,
     now = performance.now();
   fingers.delete(e.pointerId);
-  clearTimeout(hold);
   setDrag(null);
   redraw();
   if (!d || d.kind === 'pinch' || e.type === 'pointercancel') return;
   const h = d.hit;
-  if (d.kind === 'menu') return releaseRing();
   if (d.moved) {
     if (d.to) give(d.ids.map((i) => G.ships[i]).filter(alive), d.to);
     return;

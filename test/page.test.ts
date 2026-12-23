@@ -198,7 +198,7 @@ test('zooming never changes the shape of the gravity mesh', async () => {
   const { page, frames } = await open();
   const depths = () =>
     page.evaluate(() => {
-      const h = game.press(game.STARS[0], game.G.t);
+      const h = game.press(game.STARS[0], game.floor(game.STARS[0]), game.G.t);
       return [h(0, 0), h(0.3, 0.1), h(1, 1)];
     });
   await page.evaluate(() => game.goTo(game.onBody('s0'), 5));
@@ -206,7 +206,46 @@ test('zooming never changes the shape of the gravity mesh', async () => {
   const far = await depths();
   await page.evaluate(() => game.goTo(game.onBody('p0-1'), 0.1));
   await frames();
-  assert.deepEqual(await depths(), far);
+  (await depths()).forEach((x, i) => assert.ok(Math.abs(x - far[i]) < 1e-6));
+});
+
+test('the gravity mesh lies level with the horizon, however it is rolled', async () => {
+  const { page, frames } = await open();
+  await page.evaluate(() => game.goTo(game.onBody('p0-1'), 0.2));
+  for (const set of [() => game.setLevel('Cluster'), () => game.roll(0.7), () => game.roll(1.4), () => game.setLevel('Auto')]) {
+    await page.evaluate(set);
+    await frames();
+    const [n, up, gap] = await page.evaluate(() => {
+      const f = game.floor(game.STARS[0]),
+        o = f.at.map((x, i) => game.eye[i] - x);
+      return [f.n, game.cam.n, o[0] * f.n[0] + o[1] * f.n[1] + o[2] * f.n[2]] as const;
+    });
+    n.forEach((x, i) => assert.ok(Math.abs(x - up[i]) < 1e-6));
+    assert.ok(Math.abs(gap) < 1e-6, 'the mesh is under the planet');
+  }
+});
+
+test('the ball follows the pointer: across it turns, by its edge it rolls', async () => {
+  const { page, frames } = await open();
+  await page.evaluate(() => game.visit('s0'));
+  await frames();
+  const box = (await page.locator('#ball').boundingBox())!,
+    [x, y] = [box.x + box.width / 2, box.y + 46];
+  // a direction in space, as the ball shows it: right and up from its middle
+  const facing = (p: number[]) => page.evaluate((p) => [game.R, game.U].map((a) => a[0] * p[0] + a[1] * p[1] + a[2] * p[2]), p),
+    drag = async (x0: number, y0: number, x1: number, y1: number) => {
+      await page.mouse.move(x + x0, y + y0);
+      await page.mouse.down();
+      await page.mouse.move(x + x1, y + y1, { steps: 8 });
+      await page.mouse.up();
+      await frames();
+    };
+  const front = await page.evaluate(() => game.V.map((v) => -v));
+  await drag(0, 0, 12, 0);
+  assert.ok((await facing(front))[0] > 0.2, 'the front of the ball goes right with the pointer');
+  const top = await page.evaluate(() => [...game.U]);
+  await drag(0, -27, 19, -19);
+  near(await facing(top), [Math.SQRT1_2, Math.SQRT1_2], 0.12, 'the top of the ball');
 });
 
 test('dragging a fleet onto a star sends it there', async () => {
@@ -319,35 +358,23 @@ test('an order can reach a world that was off screen, by zooming while dragging'
   );
 });
 
-test('actions show as a list, a line and a ring, and answer to keys', async () => {
+test('actions are listed for your own selected ships, and answer to clicks and keys', async () => {
   const { page, frames } = await open();
-  const list = () => page.$$eval('#acts button', (l) => l.filter((b) => b.checkVisibility()).map((b) => (b as HTMLElement).dataset.a));
+  const list = () => page.$$eval('#acts button', (l) => l.filter((b) => b.checkVisibility()).map((b) => (b as HTMLElement).dataset.a)),
+    on = () => page.getAttribute('[data-a=withdraw]', 'aria-pressed');
   assert.deepEqual(await list(), []);
   await page.keyboard.press('Tab');
   await frames();
   assert.deepEqual(await list(), ['stop', 'withdraw', 'gather', 'target']);
   await page.keyboard.press('w');
   await frames();
-  assert.equal(await page.getAttribute('[data-a=withdraw]', 'aria-pressed'), 'true');
-  await page.click('[data-w=line]');
+  assert.equal(await on(), 'true');
+  await page.click('[data-a=withdraw]');
   await frames();
-  assert.equal((await list()).length, 4);
-  await page.click('[data-w=ring]');
+  assert.equal(await on(), 'false');
+  await page.evaluate(() => game.pick(game.G.ships.filter((s) => s.side === 'them').map((s) => s.id)));
   await frames();
   assert.deepEqual(await list(), []);
-  // hold on the fleet, flick towards an action, let go
-  const dot = await page.evaluate(() => game.groups.find((q) => q.side === 'us' && q.x > 200 && q.x < 1000 && q.y > 200 && q.y < 650)!);
-  await page.mouse.move(dot.x, dot.y);
-  await page.mouse.down();
-  await page.waitForSelector('#acts.ring [data-a=stop]');
-  const to = (await page.locator('[data-a=withdraw]').boundingBox())!,
-    before = await page.evaluate((id) => !!game.G.ships[id].flee, dot.ids[0]);
-  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 4 });
-  await page.mouse.up();
-  await frames();
-  assert.equal(await page.evaluate((id) => !!game.G.ships[id].flee, dot.ids[0]), !before);
-  assert.deepEqual(await list(), []);
-  assert.equal(await page.evaluate(() => game.G.oid), 3);
 });
 
 test('a target is chosen by pressing T and clicking an enemy, and Escape only cancels the choosing', async () => {
