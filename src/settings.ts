@@ -6,6 +6,7 @@ export const ROLES = [
   ['planets', '#FF5A00'],
   ['orbits', '#FF5A00'],
   ['mesh', '#2443FF'],
+  ['gates', '#8CD2FF'],
   ['us', '#00F5A0'],
   ['them', '#FF1230'],
   ['orders', '#FFD92E'],
@@ -45,3 +46,6 @@ export const LAY = {
 };
 
 export type Layer = Exclude<keyof typeof LAY, 'strength'>;
+
+// TEMPORARY, for choosing how the galaxy looks: which of the ways to show its size, and which to show the war
+export const MOCK = { size: 0, war: 0 };

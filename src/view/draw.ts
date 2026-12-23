@@ -28,6 +28,9 @@ export const line = (pts: Vec[]) => {
   }
 };
 
+// a line that may run far past the camera at one end
+export const long = (a: Vec, b: Vec) => line(Array.from({ length: 33 }, (_, i) => mix(a, b, i / 32)));
+
 // draw only the stretches of a line where `shown` holds
 export const pieces = (pts: Vec[], shown: (p: Vec) => boolean) => {
   let run: Vec[] = [];

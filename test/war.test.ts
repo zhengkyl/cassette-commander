@@ -6,7 +6,7 @@ import { len, sub } from '../src/maths.ts';
 import { fill, TEXT } from '../src/text.ts';
 import { ACTIONS, actionsFor, fireOn, type Name } from '../src/war/actions.ts';
 import { FLEETS, fresh, G, GOAL, newWar, posOf, send, setWar, SQUADS } from '../src/war/fleets.ts';
-import { dispatch, freshFront, passed, wayFor } from '../src/war/front.ts';
+import { dispatch, freshFront, passed, travel, wayFor } from '../src/war/front.ts';
 import { type Side, PLANETS, STARS, where } from '../src/war/galaxy.ts';
 import { NEXT, SECTORS } from '../src/war/milkyway.ts';
 import { title } from '../src/war/names.ts';
@@ -71,6 +71,7 @@ test('every slot in text.json is one the game fills', () => {
       'selection.at': 'place',
       'selection.system': 'total yours enemy',
       'galaxy.sector': 'n',
+      'galaxy.ring': 'n',
       'galaxy.mixed': 'share',
       'galaxy.fleets': 'yours enemy',
       'order.world': 'place time',
@@ -426,7 +427,7 @@ test('a fleet calls once when it is badly losing a battle, and an answer pulls i
   );
 });
 
-test('lanes join every sector, and fleets do not pass through enemy ones', () => {
+test('gates join every sector, and fleets do not pass through enemy ones', () => {
   const seen = new Set([0]);
   for (const i of seen) for (const j of NEXT[i]) seen.add(j);
   assert.equal(seen.size, SECTORS.length);
@@ -434,30 +435,32 @@ test('lanes join every sector, and fleets do not pass through enemy ones', () =>
   for (const { i } of SECTORS) for (const j of wayFor(f, 'us', 0, i).slice(1, -1)) assert.ok(f.posts[j].theirs < 1, `${j} is the enemy's`);
 });
 
-test('a fleet sent to another sector gets there, and is counted once on the way', () => {
+test('a fleet sent to another sector is counted once on the way, and arrives on time', () => {
   const f = freshFront(),
-    from = f.posts.findIndex((p, i) => i > 0 && p.us > 0 && wayFor(f, 'us', i, 0).length > 1),
+    from = f.posts.findIndex((p, i) => i > 0 && p.us > 0 && wayFor(f, 'us', i, 0).length > 2),
+    way = wayFor(f, 'us', from, 0),
     all = () => f.posts.reduce((a, p) => a + p.us, 0) + f.trips.filter((q) => q.side === 'us').length,
-    before = all();
-  dispatch(f, 'us', from, 0, 0);
+    before = all(),
+    t = f.day * 24;
+  dispatch(f, 'us', from, 0, t);
   assert.equal(all(), before);
-  assert.equal(f.trips.length, 1);
-  passed(f, f.trips[0].t0);
-  const until = 24 * 90;
-  for (let t = 24; t <= until; t += 24) passed(f, t);
-  assert.ok(!f.trips.some((q) => q.side === 'us'));
+  const trip = f.trips.at(-1)!;
+  passed(f, t + travel(way) - 1);
+  assert.ok(f.trips.includes(trip), 'too early');
+  passed(f, t + travel(way));
+  assert.ok(!f.trips.includes(trip), 'too late');
 });
 
 test('stripping every other sector wins the home sector and loses ground elsewhere', () => {
   const ours = (strip: boolean, dice: number) => {
-    const f = { ...freshFront(), dice };
-    passed(f, 24);
-    if (strip) f.posts.forEach((p, i) => i && Array.from({ length: p.us }).forEach(() => dispatch(f, 'us', i, 0, 24)));
-    for (let d = 2; d < 200; d++) passed(f, d * 24);
+    const f = { ...freshFront(), dice },
+      start = f.day;
+    if (strip) f.posts.forEach((p, i) => i && Array.from({ length: p.us }).forEach(() => dispatch(f, 'us', i, 0, start * 24)));
+    for (let d = start; d < start + 180; d++) passed(f, d * 24);
     return { home: f.posts[0].ours, held: f.posts.filter((p) => p.ours === 1).length };
   };
-  const wars = Array.from({ length: 40 }, (_, i) => [ours(false, i * 7919), ours(true, i * 7919)]),
+  const wars = Array.from({ length: 12 }, (_, i) => [ours(false, i * 7919), ours(true, i * 7919)]),
     mean = (k: number, of: 'home' | 'held') => wars.reduce((a, w) => a + w[k][of], 0) / wars.length;
-  assert.ok(mean(1, 'home') > mean(0, 'home') + 0.2);
-  assert.ok(mean(1, 'held') < mean(0, 'held') - 2);
+  assert.ok(mean(1, 'home') > mean(0, 'home') + 0.4);
+  assert.ok(mean(1, 'held') < mean(0, 'held') - 15);
 });

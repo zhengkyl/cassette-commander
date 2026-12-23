@@ -1,10 +1,10 @@
-// ---------- the galaxy: a disc of sectors joined by lanes. The sector you play in is the first, and sits where the Sun does.
-// The arms follow the real ones, but sectors are drawn far too big, or they could not be seen from out here
+// ---------- the galaxy: a disc of sectors joined by jump gates. The sector you play in is the first, and sits where the Sun does.
+// The arms and the bar follow the real ones. Sectors are still drawn far too big, or there would be nothing between them and a star
 import { add, len, mul, sub, TAU, type Vec } from '../maths.ts';
 import { TEXT } from '../text.ts';
 import type { Side } from './galaxy.ts';
 
-export const KPC = 100, // units of length to a kiloparsec
+export const KPC = 1000, // units of length to a kiloparsec
   RIM = 15 * KPC,
   MIDDLE: Vec = [0, 8.15 * KPC, 0],
   WIDE = 20; // how far out a sector's stars are
@@ -38,23 +38,45 @@ const WINDS = [
     const [b, r0, pitch] = WINDS[arm];
     return b * DEG - Math.log(r / r0) / Math.tan(pitch * DEG);
   };
-export const ARMS = WINDS.map((_, i) => ({
-  name: TEXT.galaxy.arms[i],
-  at: disc(along(i, [12.6, 11.4, 9.6, 12.4][i]), [12.6, 11.4, 9.6, 12.4][i]),
-}));
+export const ARMS = [12.6, 11.4, 9.6, 12.4].map((r, i) => ({ name: TEXT.galaxy.arms[i], at: disc(along(i, r), r) }));
 
-// ---------- sectors, strung along the arms
-const APART = 3.1 * KPC;
-const spots: Vec[] = [[0, 0, 0]];
-for (const r of [4.2, 5.4, 6.8, 8.2, 9.6, 11, 12.4, 13.4, 3.7, 7.5, 10.3])
-  for (let arm = 0; arm < WINDS.length; arm++)
-    for (const off of [0, 0.35, -0.35]) {
-      const p = disc(along(arm, r + off) + bell() * 0.04, r + off, bell() * 0.12);
-      if (spots.every((q) => len(sub(p, q)) > APART)) spots.push(p);
-    }
+// how thick with stars the disc is at a point, 0 to 1
+export const thickness = (x: number, y: number) => {
+  const dx = x - MIDDLE[0],
+    dy = y - MIDDLE[1],
+    r = Math.hypot(dx, dy) / KPC;
+  if (r < 2 || r > 16) return 0;
+  const b = Math.atan2(-dx, -dy),
+    wide = 0.26 + 0.022 * r;
+  let sum = 0.07;
+  for (let arm = 0; arm < WINDS.length; arm++) {
+    const off = b - along(arm, r),
+      d = Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) * r * Math.sin(WINDS[arm][2] * DEG);
+    sum += Math.exp(-((d / wide) ** 2));
+  }
+  const clumps = 0.72 + 0.28 * Math.sin(x / 610 + Math.sin(y / 940) * 2) * Math.sin(y / 730 + Math.sin(x / 1130) * 2);
+  return Math.min(1, sum * clumps) * Math.min(1, (16 - r) / 5);
+};
+
+// a point somewhere in the disc, more likely where it is thick with stars
+const somewhere = (): Vec => {
+  for (;;) {
+    const p = disc(rnd() * TAU, Math.sqrt(rnd()) * 15.6, bell() * 0.13);
+    if (rnd() < thickness(p[0], p[1])) return p;
+  }
+};
+
+// ---------- sectors
+const COUNT = 170,
+  APART = 1.15 * KPC,
+  spots: Vec[] = [[0, 0, 0]];
+while (spots.length < COUNT) {
+  const p = somewhere();
+  if (len(sub(p, MIDDLE)) < 14.4 * KPC && spots.every((q) => len(sub(p, q)) > APART)) spots.push(p);
+}
 const holder = ([x, y]: Vec): Side | '' => {
-  const lean = x + 110 * Math.sin(y / 260);
-  return Math.abs(x) > 1080 ? '' : lean < 20 ? 'us' : 'them';
+  const lean = x + 1100 * Math.sin(y / 2600);
+  return Math.abs(x) > 11500 ? '' : lean < 700 ? 'us' : 'them';
 };
 export const SECTORS: Sector[] = spots.map((at, i) => ({
   id: 'g' + i,
@@ -65,65 +87,75 @@ export const SECTORS: Sector[] = spots.map((at, i) => ({
   side: holder(at),
 }));
 export const sectorOf = (id: string | null | undefined) => (id?.[0] === 'g' ? SECTORS[Number(id.slice(1))] : undefined);
-
-// two sectors are joined unless a third is nearer to both than they are to each other
-const gap = (a: number, b: number) => len(sub(SECTORS[a].at, SECTORS[b].at));
-export const LANES = SECTORS.flatMap((_, a) =>
-  SECTORS.slice(a + 1).flatMap(({ i: b }) =>
-    SECTORS.some(({ i: c }) => c !== a && c !== b && Math.max(gap(a, c), gap(b, c)) < gap(a, b)) ? [] : [[a, b] as const],
-  ),
-);
-export const NEXT = SECTORS.map((_, i) => LANES.flatMap(([a, b]) => (a === i ? [b] : b === i ? [a] : [])));
-
 export const nearestSector = (p: Vec) => SECTORS.reduce((a, b) => (len(sub(p, b.at)) < len(sub(p, a.at)) ? b : a));
 
-// the shortest way along the lanes, both ends included, through sectors that are `open`. Empty if there is none
-export const route = (from: number, to: number, open: (i: number) => boolean): number[] => {
-  const far = SECTORS.map(() => Infinity),
+// ---------- jump gates. Sectors form networks, each around a hub. Gates join neighbours inside a network, long ones join the
+// hubs, and only a few others cross from one network to the next. So there are few ways through, and they are worth holding
+export interface Link {
+  a: number;
+  b: number;
+  long: boolean;
+}
+const gap = (a: number, b: number) => len(sub(SECTORS[a].at, SECTORS[b].at));
+// joins two unless a third is nearer to both than they are to each other. Everything given ends up joined
+const join = (list: number[]) =>
+  list.flatMap((a, k) =>
+    list.slice(k + 1).flatMap((b) => {
+      const d = gap(a, b);
+      return list.some((c) => c !== a && c !== b && Math.max(gap(a, c), gap(b, c)) < d) ? [] : [[a, b]];
+    }),
+  );
+const hubs: number[] = [];
+for (const { i } of SECTORS) if (i && hubs.every((h) => gap(h, i) > 4.6 * KPC)) hubs.push(i);
+const network = SECTORS.map(({ i }) => hubs.reduce((a, b) => (gap(i, b) < gap(i, a) ? b : a))),
+  every = SECTORS.map((s) => s.i);
+export const LINKS: Link[] = [
+  ...join(every)
+    .filter(([a, b], k) => network[a] !== network[b] && (!a || k % 5 === 0))
+    .concat(hubs.flatMap((h) => join(every.filter((i) => network[i] === h))))
+    .map(([a, b]) => ({ a, b, long: false })),
+  ...join(hubs).map(([a, b]) => ({ a, b, long: true })),
+];
+export const NEXT = every.map((i) => [...new Set(LINKS.flatMap(({ a, b }) => (a === i ? [b] : b === i ? [a] : [])))]);
+
+// how many jumps away every sector is, through sectors that are `open`, and the one before it on the way
+export const reach = (from: number, open: (i: number) => boolean) => {
+  const far = every.map(() => Infinity),
     back: number[] = [],
-    left = new Set(SECTORS.keys());
+    queue = [from];
   far[from] = 0;
-  while (left.size) {
-    const i = [...left].reduce((a, b) => (far[b] < far[a] ? b : a));
-    left.delete(i);
-    if (i === to || far[i] === Infinity) break;
+  for (const i of queue) {
     if (i !== from && !open(i)) continue;
     for (const j of NEXT[i])
-      if (far[i] + gap(i, j) < far[j]) {
-        far[j] = far[i] + gap(i, j);
+      if (far[j] === Infinity) {
+        far[j] = far[i] + 1;
         back[j] = i;
+        queue.push(j);
       }
   }
+  return { far, back };
+};
+
+// the way with the fewest jumps, both ends included. Empty if there is none
+export const route = (from: number, to: number, open: (i: number) => boolean): number[] => {
+  const { far, back } = reach(from, open);
   if (far[to] === Infinity) return [];
   const way = [to];
   while (way[0] !== from) way.unshift(back[way[0]]);
   return way;
 };
-export const hop = (a: number, b: number) => gap(a, b) * 0.7; // hours
 
-// ---------- the stars of the disc. Each belongs to the sector nearest to it and takes the color of whoever holds that
-export interface Speck {
-  at: Vec;
-  sector: number;
-  lot: number; // 0 to 1: which part of the sector changes hands first
-}
-const specks: Vec[] = [];
-for (let i = 0; i < 6400; i++) {
-  const r = 2.6 + (RIM / KPC - 2.6) * rnd() ** 0.8,
-    stray = i % 6 === 0;
-  specks.push(disc(stray ? rnd() * TAU : along(i % 4, r) + (bell() * 0.95) / r, r + bell() * 0.3, bell() * 0.16));
-}
-// the spur the Sun is on
-for (let i = 0; i < 380; i++) {
-  const b = (rnd() * 74 - 22) * DEG;
-  specks.push(disc(b, 8.26 * Math.exp(-(b - 9 * DEG) * Math.tan(11.4 * DEG)) + bell() * 0.35, bell() * 0.16));
-}
-// the bar, and the bulge around it
-for (let i = 0; i < 1500; i++) {
-  const long = bell() * (i % 3 ? 3.2 : 1.7),
-    wide = bell() * (i % 3 ? 0.7 : 1.5),
-    c = Math.cos(28 * DEG),
-    s = Math.sin(28 * DEG);
-  specks.push(add(MIDDLE, [(-long * s + wide * c) * KPC, (-long * c - wide * s) * KPC, bell() * (i % 3 ? 0.35 : 0.8) * KPC]));
-}
-export const SPECKS: Speck[] = specks.map((at) => ({ at, sector: nearestSector(at).i, lot: rnd() }));
+// ---------- the stars of the disc, as x, y, z one after another
+const STARS = 26000;
+export const SPECKS = new Float32Array(
+  Array.from({ length: STARS }, (_, i): Vec => {
+    if (i % 6) return somewhere();
+    // the bar, and the bulge around it
+    const bar = i % 18,
+      long = bell() * (bar ? 3.2 : 1.8),
+      wide = bell() * (bar ? 0.75 : 1.6),
+      c = Math.cos(28 * DEG),
+      s = Math.sin(28 * DEG);
+    return add(MIDDLE, [(-long * s + wide * c) * KPC, (-long * c - wide * s) * KPC, bell() * (bar ? 0.3 : 0.7) * KPC]);
+  }).flat(),
+);

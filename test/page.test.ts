@@ -121,7 +121,13 @@ test('a drag turns around the selection, wherever it is on screen, and so does t
     () =>
       game.bodies.find(
         (q) =>
-          q.x > 250 && q.x < 1000 && q.y > 200 && q.y < 600 && Math.hypot(q.x - 640, q.y - 416) > 150 && 'b' in game.under(q.x, q.y, 1)!,
+          q.b[0] === 's' &&
+          q.x > 250 &&
+          q.x < 1000 &&
+          q.y > 200 &&
+          q.y < 600 &&
+          Math.hypot(q.x - 640, q.y - 416) > 150 &&
+          'b' in game.under(q.x, q.y, 1)!,
       )!,
   );
   await page.mouse.click(star.x, star.y);
@@ -288,7 +294,7 @@ test('F with nothing selected centers the planet, system, sector or galaxy you a
     await frames();
     const [middle, eye, d] = await page.evaluate((b) => [b ? game.where(b, game.G.t) : game.MIDDLE, game.eye, game.cam.d] as const, id);
     near(eye, middle, 1e-9, String(id));
-    assert.equal(d, id ? far[id] : 3200);
+    assert.equal(d, id ? far[id] : 32000);
   }
 });
 

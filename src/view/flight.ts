@@ -2,6 +2,7 @@
 import { clamp, len, mix, ramp, sub, unit, type Vec } from '../maths.ts';
 import { still } from '../page.ts';
 import { type Anchor, cam, eye, FAR, fly, lookAt, loose, onBody, OUT, onShips, setFlight, spotOf, stopPush } from './camera.ts';
+import { MOCK } from '../settings.ts';
 import { redraw } from './stage.ts';
 import { centre, G, posOf, type Ship } from '../war/fleets.ts';
 import { BODY, isStar } from '../war/galaxy.ts';
@@ -62,8 +63,14 @@ export const flyShips = (list: Ship[]) => {
   goTo(onShips(list.map((s) => s.id)), clamp(wide * 9, 0.05, FAR));
 };
 
-// the galaxy is flat, so it is shown from well above
+// the galaxy is flat, so it is shown from well above. MOCK: or from low over the home sector, with its rim out of sight
 export const flyOut = () => {
-  const flat = unit([cam.V[0], cam.V[1], 0]);
-  goTo({ b: null, p: MIDDLE }, OUT, false, unit([flat[0], flat[1], -1.15]));
+  const close = MOCK.size === 1,
+    flat = unit([cam.V[0], cam.V[1], 0]);
+  goTo(
+    { b: null, p: close ? mix([0, 0, 0], MIDDLE, 0.45) : MIDDLE },
+    close ? 7600 : OUT,
+    false,
+    unit(close ? [0.32, 0.95, -0.36] : [flat[0], flat[1], -1.15]),
+  );
 };

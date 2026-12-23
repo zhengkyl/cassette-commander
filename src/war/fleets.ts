@@ -170,7 +170,7 @@ export const setWar = (war: War) => {
 };
 
 export const fresh = (): War => ({
-  v: 4,
+  v: 5,
   t: 24 * 11 + 9,
   sp: 3,
   keep: 3,

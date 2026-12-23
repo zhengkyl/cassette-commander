@@ -111,6 +111,18 @@ canvas:focus-visible {
 #crumbs button.on {
   color: var(--names);
 }
+/* TEMPORARY: the switches between ways the galaxy could look */
+#views {
+  position: absolute;
+  top: 40px;
+  left: 15px;
+  color: var(--dim);
+  font-size: 14px;
+}
+#views [aria-pressed='true'] {
+  color: var(--ui);
+  font-weight: 700;
+}
 #sel {
   position: absolute;
   left: 16px;

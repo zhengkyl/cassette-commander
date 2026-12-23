@@ -3,12 +3,13 @@ import { C, LAY } from '../settings.ts';
 import { gunners, hover, ordering, turning } from '../ui/drag.ts';
 import { type Anchor, cam, EDGE, eye, gone, type Here, home, MESH, onScreen, R, see, type Seen, selected, spotOf } from './camera.ts';
 import { APART, brackets, clearOf, disc, globe, ink, line, pieces, pointTo, ring, spot, SYSTEM } from './draw.ts';
+import { drawDust } from './dust.ts';
 import { drawHorizon } from './horizon.ts';
 import { influence } from './influence.ts';
 import { labels } from './labels.ts';
 import { bodies, clearMarks, groups, isFoe, tag, tags, under } from './marks.ts';
 import { mesh } from './mesh.ts';
-import { drawDisc, drawGalaxy } from './milkyway.ts';
+import { drawGalaxy, drawGates } from './milkyway.ts';
 import { drawCourses, drawFleetOrbits, drawFollowed, drawOrder, drawShips, gather } from './ships.ts';
 import { F, g, H, W } from './stage.ts';
 import { alive, centre, G, place, posOf, type Ship } from '../war/fleets.ts';
@@ -35,19 +36,21 @@ export const draw = () => {
     far = ramp(5, 14, cam.d), // 1 out in the sector, 0 inside a system
     out = ramp(80, EDGE * 1.6, cam.d), // 1 out in the galaxy, 0 inside a sector
     near = 1 - ramp(80, EDGE, cam.d), // what belongs to one sector fades on the way out
-    { at: mid, i: sector } = nearestSector(eye),
-    inside = cam.d < EDGE && !sector; // in the sector whose war is played
+    sector = nearestSector(eye),
+    mid = sector.at,
+    inside = cam.d < EDGE && !sector.i; // in the sector whose war is played
   clearMarks();
   g.globalAlpha = 1;
   g.fillStyle = C.bg;
   g.fillRect(0, 0, W, H);
   g.lineJoin = 'round';
   if (LAY.infl) influence(ramp(9, 26, cam.d) * near);
-  drawDisc(out);
+  drawDust(out);
   if (LAY.sky && near) drawSky(far, near, mid);
   if (far && near && LAY.axes) drawAxes(far * near, mid);
   if (far && near && LAY.guides) drawTies(far * near, t);
   drawGalaxy(out, t);
+  if (far && near) drawGates(sector, far * near);
   if (inside) {
     drawSystems(here, far, t);
     drawBattles(t);

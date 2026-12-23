@@ -7,6 +7,7 @@ import './ui/keys.ts';
 import './ui/layers.ts';
 import './ui/menus.ts';
 import './ui/pointer.ts';
+import './ui/views.ts';
 import { cam, type Camera, coast, detach, fly, frame, gone, lookAt, settle, spotOf } from './view/camera.ts';
 import { flying } from './view/flight.ts';
 import { draw } from './view/scene.ts';
@@ -63,7 +64,7 @@ declare global {
 }
 
 const start = (saved?: Partial<Saved>) => {
-  if (saved?.G?.v === 4) {
+  if (saved?.G?.v === 5) {
     setWar({ ...fresh(), ...saved.G });
     if (saved.cam?.V) Object.assign(cam, saved.cam);
     ended();

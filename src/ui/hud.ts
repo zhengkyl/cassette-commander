@@ -79,6 +79,7 @@ export const hud = () => {
   showLevel();
   showFleets();
   panel();
+  $('views').hidden = !!g;
   $('c0').hidden = !g;
   $('c1').hidden = !s;
   $('c2').hidden = !p;

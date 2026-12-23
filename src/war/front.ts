@@ -1,9 +1,9 @@
 // ---------- MOCK: the war for the galaxy, so that moving fleets between sectors can be tried. It only counts fleets, and is not
 // tied to the war you play inside the first sector. The numbers come from simulated wars there: one more fleet hardly makes up for
 // having the wrong strategy, and two more do
-import { mix, type Vec } from '../maths.ts';
+import { mix, ramp, type Vec } from '../maths.ts';
 import type { Side } from './galaxy.ts';
-import { hop, NEXT, route, SECTORS } from './milkyway.ts';
+import { NEXT, reach, route, SECTORS } from './milkyway.ts';
 
 export type Fleets = Record<Side, number>;
 export interface Post extends Fleets {
@@ -26,53 +26,62 @@ export interface Front {
   trips: Trip[];
   day: number; // the last day worked out
   dice: number;
+  past: number[][]; // how each sector stood, from -1 theirs to 1 yours, a month ago and before that
 }
 
 const DAY = 24,
+  JUMP = 3 * DAY, // to cross a sector from one gate to the next. The jump itself takes no time
+  BEFORE = 150, // days of war before the game begins
   WAR = 45, // days for one fleet's advantage to take a whole sector
   EDGE = 1.5; // fleets a better strategy is worth
 
 export const freshFront = (): Front => {
-  const f: Front = { posts: [], trips: [], day: 0, dice: 77 };
+  const f: Front = { posts: [], trips: [], day: 0, dice: 77, past: [] };
   f.posts = SECTORS.map(({ i, side }) => {
     const front = !!side && NEXT[i].some((j) => SECTORS[j].side && SECTORS[j].side !== side),
-      fight = i === 0 || (front && i % 3 === 0),
+      fight = front && i % 3 === 0,
       n = front ? 2 : i % 2;
     return {
       ours: fight ? 0.5 : side === 'us' ? 1 : 0,
       theirs: fight ? 0.5 : side === 'them' ? 1 : 0,
-      us: i === 0 ? 3 : fight ? 2 + (i % 2) : side === 'us' ? n : 0,
-      them: i === 0 ? 3 : fight ? 2 + ((i >> 1) % 2) : side === 'them' ? n : 0,
-      edge: fight && i ? (i % 2 ? 1 : -1) : 0,
+      us: fight ? 2 + (i % 2) : side === 'us' ? n : 0,
+      them: fight ? 2 + ((i >> 1) % 2) : side === 'them' ? n : 0,
+      edge: fight ? (i % 2 ? 1 : -1) : 0,
     };
   });
+  const start = 11; // the day the game begins
+  f.day = start - BEFORE;
+  for (let d = f.day; d <= start; d++) passed(f, d * DAY);
+  f.posts[0] = { ours: 0.5, theirs: 0.5, us: 3, them: 3, edge: 0 };
   return f;
 };
 
 const roll = (f: Front) => (f.dice = (f.dice * 1664525 + 1013904223) >>> 0) / 4294967296;
 export const contested = (p: Post) => (p.us > 0 && (p.them > 0 || p.theirs > 0)) || (p.them > 0 && p.ours > 0);
+export const lean = (p: Post) => p.ours - p.theirs;
 export const holds = (p: Post): Side | 'mixed' | '' => (p.ours && p.theirs ? 'mixed' : p.ours ? 'us' : p.theirs ? 'them' : '');
 
 // fleets go through any sector the other side does not wholly hold
-export const wayFor = (f: Front, side: Side, from: number, to: number) =>
-  route(from, to, (i) => f.posts[i][side === 'us' ? 'theirs' : 'ours'] < 1);
-export const travel = (way: number[]) => way.slice(1).reduce((h, j, i) => h + hop(way[i], j), 0);
+const passable = (f: Front, side: Side) => (i: number) => f.posts[i][side === 'us' ? 'theirs' : 'ours'] < 1;
+export const wayFor = (f: Front, side: Side, from: number, to: number) => route(from, to, passable(f, side));
+export const travel = (way: number[]) => (way.length - 1) * JUMP;
 
 // send one fleet off
 export const dispatch = (f: Front, side: Side, from: number, to: number, t: number) => {
   const [, ...way] = wayFor(f, side, from, to);
   if (!way.length || !f.posts[from][side]) return;
   f.posts[from][side]--;
-  f.trips.push({ side, way, from, t0: t, t1: t + hop(from, way[0]) });
+  f.trips.push({ side, way, from, t0: t, t1: t + JUMP });
 };
-export const tripAt = (q: Trip, t: number): Vec => mix(SECTORS[q.from].at, SECTORS[q.way[0]].at, Math.min(1, (t - q.t0) / (q.t1 - q.t0)));
+// it crosses the sector it is in, and then it is suddenly in the next
+export const tripAt = (q: Trip, t: number): Vec => mix(SECTORS[q.from].at, SECTORS[q.way[0]].at, ramp(0.85, 1, (t - q.t0) / (q.t1 - q.t0)));
 
 const arrive = (f: Front, t: number) => {
   for (const q of f.trips)
     while (q.way.length && t >= q.t1) {
       q.from = q.way.shift()!;
       if (!q.way.length) f.posts[q.from][q.side]++;
-      else Object.assign(q, { t0: q.t1, t1: q.t1 + hop(q.from, q.way[0]) });
+      else Object.assign(q, { t0: q.t1, t1: q.t1 + JUMP });
     }
   f.trips = f.trips.filter((q) => q.way.length);
 };
@@ -97,41 +106,49 @@ const fight = (f: Front, p: Post) => {
   if (roll(f) < (p[weak === 'us' ? 'ours' : 'theirs'] ? 1 / 40 : 1 / 10)) p[weak]--;
 };
 
-// the enemy looks for ground it could take or save, nearest to falling first, and only goes with enough fleets to win there.
-// What counts most is how few of yours are in the way, so a sector you empty is the first it comes for
-const plan = (f: Front, t: number) => {
-  const coming = (i: number) => f.trips.filter((q) => q.side === 'them' && q.way.at(-1) === i).length,
+// each side's admirals look for ground they could take or save, nearest to falling first, and only go with enough fleets to win
+// there. What counts most is how few enemies are in the way, so a sector left empty is the first they come for. Yours leave the
+// home sector to you
+const plan = (f: Front, side: Side, t: number) => {
+  const foe = side === 'us' ? 'them' : 'us',
+    [mine, others] = side === 'us' ? (['ours', 'theirs'] as const) : (['theirs', 'ours'] as const),
+    coming = (i: number) => f.trips.filter((q) => q.side === side && q.way.at(-1) === i).length,
     goals = f.posts.flatMap((p, i) => {
-      const near = p.theirs > 0 || NEXT[i].some((j) => f.posts[j].theirs === 1),
-        force = p.us + 1 - p.them - coming(i);
-      return near && (p.ours || p.us) && force > 0 ? [{ i, force }] : [];
+      const near = p[mine] > 0 || NEXT[i].some((j) => f.posts[j][mine] === 1),
+        force = p[foe] + 1 - p[side] - coming(i);
+      return near && (p[others] || p[foe]) && force > 0 && (i || side === 'them') ? [{ i, force }] : [];
     });
+  let moves = 4;
   for (const { i, force } of goals.sort((a, b) => a.force - b.force)) {
-    const spare = f.posts
-      .flatMap((p, from) => {
-        const way = p.them && !contested(p) ? wayFor(f, 'them', from, i) : [];
-        return way.length > 1 ? Array.from({ length: p.them }, () => ({ from, h: travel(way) })) : [];
-      })
-      .sort((a, b) => a.h - b.h);
+    const { far } = reach(i, passable(f, side)),
+      spare = f.posts
+        .flatMap((p, from) =>
+          from === i || contested(p) || far[from] === Infinity
+            ? []
+            : Array.from({ length: from || side === 'them' ? p[side] : 0 }, () => from),
+        )
+        .sort((a, b) => far[a] - far[b]);
     if (spare.length < force) continue;
-    for (const { from } of spare.slice(0, force)) dispatch(f, 'them', from, i, t);
-    return;
+    for (const from of spare.slice(0, force)) dispatch(f, side, from, i, t);
+    if (!--moves) return;
   }
 };
 
 export const passed = (f: Front, t: number) => {
   arrive(f, t);
   const day = Math.floor(t / DAY);
-  if (!f.day) f.day = day;
   while (f.day < day) {
     f.day++;
     for (const p of f.posts) fight(f, p);
-    if (f.day % 9 === 0) plan(f, t);
-    // each side builds a new fleet every month, well behind the front
-    if (f.day % 30 === 0)
-      for (const side of ['us', 'them'] as const) {
-        const safe = f.posts.filter((p) => p[side === 'us' ? 'ours' : 'theirs'] === 1 && !contested(p));
-        if (safe.length) safe[Math.floor(roll(f) * safe.length)][side]++;
-      }
+    const turn = Math.abs(f.day % 8);
+    if (turn === 0) plan(f, 'them', t);
+    if (turn === 4) plan(f, 'us', t);
+    if (f.day % 30) continue;
+    f.past = [f.posts.map(lean), ...f.past].slice(0, 3);
+    // each side builds new fleets every month, well behind the front
+    for (const side of ['us', 'them'] as const) {
+      const safe = f.posts.filter((p) => p[side === 'us' ? 'ours' : 'theirs'] === 1 && !contested(p));
+      for (let i = 0; i < 4 && safe.length; i++) safe[Math.floor(roll(f) * safe.length)][side]++;
+    }
   }
 };

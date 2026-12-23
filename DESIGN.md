@@ -32,7 +32,7 @@ Ships and fleets are always dots with labels.
 
 ## Each zoom level has its own shape
 
-- **Galaxy:** a flat disc seen from above, its stars colored by who holds them, with lanes between sectors.
+- **Galaxy:** a flat disc seen from above, its stars in one color, with jump gates joining the sectors.
 - **Sector:** a 3D blob of stars around three axes that run both ways.
 - **System:** a flat disc of orbits over the gravity mesh.
 - **Planet:** the same mesh close up, with fleets on rings tilted in any direction.
@@ -78,13 +78,16 @@ Every fleet, yours or the enemy's, follows a strategy by itself until it is chan
 
 ## Being tried: the galaxy
 
-The levels are galaxy, sector, system and planet. What used to be the cluster is now one sector of 28. The arms are only names, not a level.
+The levels are galaxy, sector, system and planet. What used to be the cluster is now one sector of 170. The arms are only names, not a level.
 
-- `src/war/milkyway.ts` lays out the disc, the sectors and the lanes. The arms and the bar follow the real Milky Way, and the home sector sits where the Sun does. Sectors are drawn far too big, or they could not be seen.
-- `src/war/front.ts` is a MOCK. It only counts fleets, and is not tied to the war inside the home sector. Only that sector has systems to go into.
-- One dot is one fleet. Dragging from a sector with fleets of yours sends one along the lanes, which takes weeks. Fleets cannot pass through a sector the enemy wholly holds.
+- `src/war/milkyway.ts` lays out the disc, the sectors and the gates. The arms and the bar follow the real Milky Way, and the home sector sits where the Sun does.
+- **Jump gates make the network.** Sectors form networks around hubs. Short gates join neighbours, long ones join hubs, and few others cross between networks, so there are choke points. Inside a sector each gate is a pale blue ring on the side it leads to.
+- A jump takes no time, but crossing a sector from one gate to the next takes three days. Fleets cannot pass through a sector the enemy wholly holds.
+- **The galaxy's stars keep one color.** Coloring them by who holds them was dropped. `src/view/fronts.ts` has four other ways to show the war, being chosen between: a front line, lit gates, territory and posts.
+- **It has to feel vast.** From far out a sector is a point, and its fleets and name only come up closer in. Finer stars fade in as you come closer (`src/view/dust.ts`). Three framings are being chosen between: whole, low and measured.
+- `src/war/front.ts` is a MOCK. It only counts fleets, and is not tied to the war inside the home sector. Admirals on both sides move fleets by themselves, except yours leave the home sector to you.
 - In simulated wars in one sector with strategies that lose to the enemy's, 4 fleets against 3 did about as badly as 3 against 3, and 5 against 3 won most, except on Guard, which never wins however many there are.
-- The Galaxy button shows the disc from well above, since it is flat. The wheel keeps the angle you have.
+- `MOCK` in `src/settings.ts` and `src/ui/views.ts` are the switches. Remove them once a look is chosen.
 
 ## Tried and dropped
 
