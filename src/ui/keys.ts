@@ -7,6 +7,7 @@ import { meet, workGate } from './hud.ts';
 import { show } from './menus.ts';
 import { flyChosen, look, nextFleet } from './selection.ts';
 import { roll, turn, zoom } from '../view/camera.ts';
+import { flyMap } from '../view/flight.ts';
 import { remeasure } from '../view/labels.ts';
 import { cv, size } from '../view/stage.ts';
 import { G } from '../war/fleets.ts';
@@ -21,6 +22,7 @@ const KEYS: Record<string, () => void> = {
   f: flyChosen,
   h: nextLevel,
   Enter: meet,
+  m: flyMap,
   x: workGate,
   q: () => rolling(-0.12),
   e: () => rolling(0.12),

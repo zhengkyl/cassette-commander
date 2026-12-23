@@ -2,7 +2,23 @@ import { add, clamp, cross, len, ramp, sub, TAU, type Vec, X, Y, Z } from '../ma
 import { C, LAY } from '../settings.ts';
 import { ballShows } from '../ui/ball.ts';
 import { gunners, hover, ordering, turning } from '../ui/drag.ts';
-import { type Anchor, cam, EDGE, eye, gone, type Here, home, MESH, onScreen, R, see, type Seen, selected, spotOf } from './camera.ts';
+import {
+  type Anchor,
+  cam,
+  EDGE,
+  eye,
+  gone,
+  type Here,
+  home,
+  mapped,
+  MESH,
+  onScreen,
+  R,
+  see,
+  type Seen,
+  selected,
+  spotOf,
+} from './camera.ts';
 import { APART, brackets, clearOf, disc, globe, ink, line, pieces, pointTo, ring, shade, spot, SYSTEM } from './draw.ts';
 import { drawDust } from './dust.ts';
 import { drawHorizon } from './horizon.ts';
@@ -45,7 +61,7 @@ export const draw = () => {
   g.clearRect(0, 0, W, H); // the background and the stars of the galaxy are behind
   g.lineJoin = 'round';
   if (LAY.infl) influence(ramp(9, 26, cam.d) * near);
-  drawDust(out);
+  drawDust(out * (1 - mapped() * 0.55)); // the map is for reading
   if (LAY.sky && near) drawSky(far, near, mid);
   if (far && near && LAY.axes) drawAxes(far * near, mid, !!turning() || !!ordering());
   if (far && near && LAY.guides) drawTies(far * near, t);

@@ -5,8 +5,8 @@ import { ball, showLevel } from './ball.ts';
 import { showFleets, talking, talkTo } from './windows.ts';
 import { lights, speed } from './clock.ts';
 import { hulls } from './hulls.ts';
-import { home } from '../view/camera.ts';
-import { flyOut, visit } from '../view/flight.ts';
+import { home, mapped } from '../view/camera.ts';
+import { flyMap, flyOut, visit } from '../view/flight.ts';
 import { gateName } from '../view/milkyway.ts';
 import { cv, redraw } from '../view/stage.ts';
 import { alive, G, newWar } from '../war/fleets.ts';
@@ -101,6 +101,7 @@ export const panel = () => {
   if (spied) put($('splan'), TEXT.strategies[G.plans[l[0].fleet].kind]);
 };
 $('cg').onclick = flyOut;
+$('flat').onclick = flyMap;
 $('c0').onclick = () => {
   const { g } = home();
   if (g) visit(g.id);
@@ -130,6 +131,8 @@ export const hud = () => {
   $('c1').hidden = !s;
   $('c2').hidden = !p;
   $('fight').hidden = !id;
+  $('flat').hidden = !!g;
+  $('flat').setAttribute('aria-pressed', String(mapped() > 0.5));
   ball.hidden = !LAY.horizon;
   if (g) put($('c0'), '/ ' + g.name);
   if (s) put($('c1'), '/ ' + s.name);

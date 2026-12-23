@@ -1,7 +1,23 @@
 // ---------- flying: pull back, cross, and drop in. The ground covered at each moment is in proportion to how far out you are
 import { clamp, len, mix, ramp, sub, unit, type Vec } from '../maths.ts';
 import { still } from '../page.ts';
-import { type Anchor, cam, EDGE, eye, FAR, fly, lookAt, loose, onBody, OUT, onShips, setFlight, spotOf, stopPush } from './camera.ts';
+import {
+  type Anchor,
+  cam,
+  EDGE,
+  eye,
+  FAR,
+  fly,
+  lookAt,
+  loose,
+  mapped,
+  onBody,
+  OUT,
+  onShips,
+  setFlight,
+  spotOf,
+  stopPush,
+} from './camera.ts';
 import { redraw } from './stage.ts';
 import { centre, G, posOf, type Ship } from '../war/fleets.ts';
 import { BODY, isStar } from '../war/galaxy.ts';
@@ -52,9 +68,15 @@ export const flying = (dt: number) => {
   redraw();
 };
 
+const tilted = (down: number) => {
+  const [x, y] = unit([cam.V[0], cam.V[1], 0]);
+  return unit([x, y, -down]);
+};
+
 // go to a place, or go there and follow it. Stars stand still, so there is nothing to follow
 const beside = (id: string) => (sectorOf(id) ? FAR : isStar(BODY[id]) ? 4.3 : 0.2);
-export const visit = (id: string) => goTo({ b: id, p: [0, 0, 0] }, beside(id));
+// off the map, a place is seen from the side again
+export const visit = (id: string) => goTo({ b: id, p: [0, 0, 0] }, beside(id), false, mapped() ? tilted(0.45) : undefined);
 // a gate leads to the sector beyond it. From out in the galaxy that is the nearer end of the link
 const beyond = (link: number) => {
   const { a, b } = LINKS[link],
@@ -70,7 +92,6 @@ export const flyShips = (list: Ship[]) => {
 };
 
 // the galaxy is flat, so it is shown from well above
-export const flyOut = () => {
-  const flat = unit([cam.V[0], cam.V[1], 0]);
-  goTo({ b: null, p: MIDDLE }, OUT, false, unit([flat[0], flat[1], -1.15]));
-};
+export const flyOut = () => goTo({ b: null, p: MIDDLE }, OUT, false, tilted(1.15));
+// straight down on it, with the sector you play in at the bottom, or back
+export const flyMap = () => (mapped() ? flyOut() : goTo({ b: null, p: MIDDLE }, OUT, false, unit([0, 0.1, -1])));

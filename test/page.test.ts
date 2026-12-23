@@ -528,12 +528,39 @@ test('the shape of the network can be switched out in the galaxy, and only there
   const { page, errors, frames } = await open();
   assert.ok(await page.isHidden('#shapes'));
   await page.click('#cg');
-  for (const shape of ['spokes', 'rings', 'hubs', 'arms', 'web', 'networks']) {
+  for (const shape of ['spokes', 'arms', 'both']) {
     await page.click(`[data-s=${shape}]`);
     await frames();
     assert.equal(await page.getAttribute(`[data-s=${shape}]`, 'aria-pressed'), 'true');
     assert.equal(await page.evaluate(() => game.G.front.gates.length === game.LINKS.length), true);
   }
+  assert.deepEqual(errors, []);
+});
+
+test('M shows the galaxy as a flat map, where a drag moves it, and tilts it back', async () => {
+  const { page, errors, frames } = await open();
+  await page.keyboard.press('m');
+  await frames();
+  assert.equal(await page.evaluate(() => game.mapped()), 1);
+  // the first sector is below the middle
+  const [x, y] = await spotAt(page, 'g0');
+  assert.ok(Math.abs(x - 640) < 1 && y > 500, String([x, y]));
+  const at = await empty(page),
+    [V, eye] = await page.evaluate(() => [game.cam.V, game.eye]);
+  await page.mouse.move(at[0], at[1]);
+  await page.mouse.down();
+  await page.mouse.move(at[0] + 60, at[1], { steps: 4 });
+  await page.mouse.up();
+  await frames();
+  assert.deepEqual(await page.evaluate(() => game.cam.V), V);
+  assert.notDeepEqual(await page.evaluate(() => game.eye), eye);
+  await page.click('#flat');
+  assert.equal(await page.evaluate(() => game.mapped()), 0);
+  // going into a sector from the map tilts the view as well
+  await page.keyboard.press('m');
+  await page.evaluate(() => game.visit('g0'));
+  assert.ok((await page.evaluate(() => game.cam.V[2])) > -0.6);
+  await page.waitForSelector('#flat', { state: 'hidden' });
   assert.deepEqual(errors, []);
 });
 

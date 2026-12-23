@@ -73,7 +73,7 @@ declare global {
 }
 
 const start = (saved?: Partial<Saved>) => {
-  if (saved?.G?.v === 7) {
+  if (saved?.G?.v === 8) {
     setWar({ ...fresh(), ...saved.G });
     if (saved.cam?.V) Object.assign(cam, saved.cam);
     ended();

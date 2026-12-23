@@ -84,6 +84,9 @@ export const home = (): Here => {
   return { g: cam.d < EDGE ? nearestSector(eye) : null, s: cam.d < 9 && a < 2.6 ? s : null, p: cam.d < 0.6 && b < 0.16 ? p : null };
 };
 
+// the galaxy is flat, so from straight above it works as a map. 1 there, and 0 once you tilt it or go into a sector
+export const mapped = () => ramp(80, EDGE * 1.6, cam.d) * ramp(0.93, 0.985, -cam.V[2]);
+
 // ---------- following
 export const onBody = (id: string): Anchor => ({ b: id, p: [0, 0, 0], fix: true });
 export const onShips = (ids: number[]): Anchor => ({ ships: ids, p: [0, 0, 0], fix: true });

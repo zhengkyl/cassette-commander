@@ -95,16 +95,14 @@ export const nearestSector = (p: Vec) => SECTORS.reduce((a, b) => (len(sub(p, b.
 const every = spots.map((_, i) => i),
   polar = ([x, y]: Vec) => ({ r: Math.hypot(x - MIDDLE[0], y - MIDDLE[1]) / KPC, b: Math.atan2(MIDDLE[0] - x, MIDDLE[1] - y) }),
   nearestArm = (r: number, b: number) => WINDS.map((_, arm) => ({ arm, off: aside(arm, r, b) })).reduce((x, y) => (y.off < x.off ? y : x));
-// some shapes of the network keep sectors to certain places, and those are laid out anew. They crowd closer if they have to
+// each shape of the network keeps sectors to certain places. They crowd closer if they have to
 const layOut = (shape: Shape): Vec[] => {
-  const fits = PLACES[shape];
-  if (!fits) return spots;
   seed = 9;
   const list = [spots[0]];
   for (let apart = APART; list.length < COUNT; apart *= 0.9995) {
     const [r, b] = [Math.sqrt(rnd()) * 14.2, rnd() * TAU],
       p = disc(b, r, bell() * 0.13);
-    if (r > 2.2 && fits(r, b, nearestArm(r, b).off) && list.every((q) => len(sub(p, q)) > apart)) list.push(p);
+    if (r > 2.2 && PLACES[shape](r, b, nearestArm(r, b).off) && list.every((q) => len(sub(p, q)) > apart)) list.push(p);
   }
   return list;
 };

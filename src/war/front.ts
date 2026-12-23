@@ -46,9 +46,9 @@ const DAY = 24,
   EDGE = 1.5; // fleets a better strategy is worth
 
 // dice that leave the sides even, and a way open to the first sector
-const DICE: Record<Shape, number> = { networks: 90, spokes: 68, rings: 79, hubs: 106, arms: 122, web: 80 };
+const DICE: Record<Shape, number> = { both: 74, spokes: 68, arms: 122 };
 
-export const freshFront = (shape: Shape = 'networks', dice = DICE[shape]): Front => {
+export const freshFront = (shape: Shape = 'both', dice = DICE[shape]): Front => {
   setShape(shape);
   const f: Front = { shape, gates: LINKS.map(() => ({ hp: 1, down: false })), posts: [], trips: [], day: 0, dice, past: [] };
   f.posts = SECTORS.map(({ i, side }) => {

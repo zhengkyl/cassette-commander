@@ -403,6 +403,24 @@ canvas:focus-visible {
 #end button:hover {
   color: var(--names);
 }
+#flat {
+  position: absolute;
+  right: 40px;
+  bottom: 8px;
+  color: var(--dim);
+}
+#flat kbd {
+  font: inherit;
+  color: var(--ui);
+  margin-right: 8px;
+}
+#flat[aria-pressed='true'] {
+  color: var(--names);
+}
+#opts:not([hidden]) ~ #flat,
+#flat:has(~ #opts:not([hidden])) {
+  display: none;
+}
 #more {
   position: absolute;
   right: 11px;

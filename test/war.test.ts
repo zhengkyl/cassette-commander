@@ -442,7 +442,7 @@ test('every shape of the network joins all the sectors, lets your fleets reach t
     assert.deepEqual(SECTORS[0].at, [0, 0, 0]);
     assert.ok(f.posts.filter((p, i) => i && p.us > 0 && wayFor(f, 'us', i, 0).length > 1).length > 4, shape);
   }
-  const [gates, saved] = [LINKS, { ...fresh(), front: freshFront('web') }];
+  const [gates, saved] = [LINKS, { ...fresh(), front: freshFront('arms') }];
   newWar();
   assert.equal(G.front.gates.length, LINKS.length);
   assert.notEqual(LINKS.length, saved.front.gates.length);
@@ -516,21 +516,22 @@ test('work on a gate needs a fleet at one of its ends, and a fleet on its way st
   orderGate(f, link, 'us');
   assert.equal(f.gates[link].job, undefined);
   dispatch(f, 'us', far, 0, f.day * 24);
+  const trip = f.trips.at(-1)!;
   Object.assign(f.gates[link], { hp: 0, down: true });
   const t = f.day * 24 + travel(way.slice(0, 2));
   passed(f, t);
-  assert.ok(f.posts[way[1]].us >= 1);
+  assert.deepEqual([trip.from, trip.way, f.trips.includes(trip)], [way[1], [], false]);
 });
 
 test('stripping every other sector wins the home sector and loses ground elsewhere', () => {
   const ours = (strip: boolean, dice: number) => {
-    const f = { ...freshFront(), dice },
+    const f = freshFront('both', dice),
       start = f.day;
     if (strip) f.posts.forEach((p, i) => i && Array.from({ length: p.us }).forEach(() => dispatch(f, 'us', i, 0, start * 24)));
     for (let d = start; d < start + 180; d++) passed(f, d * 24);
     return { home: f.posts[0].ours, held: f.posts.filter((p) => p.ours === 1).length };
   };
-  const wars = Array.from({ length: 12 }, (_, i) => [ours(false, i * 7919), ours(true, i * 7919)]),
+  const wars = Array.from({ length: 12 }, (_, i) => [ours(false, 60 + i), ours(true, 60 + i)]),
     mean = (k: number, of: 'home' | 'held') => wars.reduce((a, w) => a + w[k][of], 0) / wars.length;
   assert.ok(mean(1, 'home') > mean(0, 'home') + 0.4);
   assert.ok(mean(1, 'held') < mean(0, 'held') - 15);

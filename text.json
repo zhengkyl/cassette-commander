@@ -149,6 +149,7 @@
     "arms": ["[Norma Arm]", "[Scutum-Centaurus Arm]", "[Sagittarius Arm]", "[Perseus Arm]"],
     "home": "[Home sector]",
     "sector": "[Sector {n}]",
+    "map": "[Map]",
     "gate": "[Gate, {a} to {b}]",
     "gates": {
       "working": "[Working]",

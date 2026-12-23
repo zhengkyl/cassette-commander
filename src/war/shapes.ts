@@ -18,16 +18,16 @@ type Pair = [number, number];
 const INNER = 5; // where the middle ends, in kiloparsecs
 const SPOKES = 8;
 
-export const SHAPES = ['networks', 'spokes', 'rings', 'hubs', 'arms', 'web'] as const;
+export const SHAPES = ['both', 'spokes', 'arms'] as const;
 export type Shape = (typeof SHAPES)[number];
 
 // where sectors may be, for the shapes that need them somewhere: how far out, how far round, and how far from an arm
-export const PLACES: Partial<Record<Shape, (r: number, b: number, arm: number) => boolean>> = {
+export const PLACES: Record<Shape, (r: number, b: number, arm: number) => boolean> = {
   spokes: (r, b) => {
     const off = ((((b / TAU) * SPOKES + 0.5) % 1) - 0.5) * (TAU / SPOKES);
     return r < INNER - 0.4 || (r > INNER + 0.4 && Math.abs(off) * r < 0.9);
   },
-  rings: (r) => r < INNER - 0.2 || (r > 7.4 && r < 12.2),
+  both: (r, _, arm) => r < INNER - 0.4 || arm < 0.35,
   arms: (r, _, arm) => r > 3 && arm < 0.35,
 };
 
@@ -39,6 +39,8 @@ export const linksFor = (shape: Shape, { at, out, round, arm }: Disc): Link[] =>
     // joins two unless a third is nearer to both than they are to each other, which leaves few ways round
     sparse = (list: number[]) =>
       pairs(list).filter(([a, b]) => !list.some((c) => c !== a && c !== b && Math.max(gap(a, c), gap(b, c)) < gap(a, b))),
+    // along an arm. Where two arms run together a road can break off, and it does not leap across the galaxy to go on
+    road = (list: number[]) => sparse(list).filter(([a, b]) => gap(a, b) < 4500),
     // joins two unless a third is between them, which leaves many
     dense = (list: number[]) =>
       pairs(list).filter(([a, b]) => !list.some((c) => c !== a && c !== b && gap(a, c) ** 2 + gap(b, c) ** 2 < gap(a, b) ** 2)),
@@ -49,19 +51,41 @@ export const linksFor = (shape: Shape, { at, out, round, arm }: Disc): Link[] =>
         if (!here.length || !to.length) return [];
         const i = here.reduce((a, b) => (gap(b, nearest(b, to)) < gap(a, nearest(a, to)) ? b : a));
         return [[i, nearest(i, to)] as Pair];
-      }).flat(),
-    spread = (apart: number) => {
-      const hubs: number[] = [];
-      for (const i of every) if (i && hubs.every((h) => gap(h, i) > apart * 1000)) hubs.push(i);
-      return { hubs, of: every.map((i) => nearest(i, hubs)) };
-    };
+      }).flat();
 
   const draw: Record<Shape, () => { short: Pair[]; long: Pair[] }> = {
-    // networks around hubs, which long gates join. Few others cross from one to the next
-    networks: () => {
-      const { hubs, of } = spread(4.6),
-        across = sparse(every).filter(([a, b], k) => of[a] !== of[b] && (!a || k % 5 === 0));
-      return { short: [...across, ...hubs.flatMap((h) => sparse(every.filter((i) => of[i] === h)))], long: sparse(hubs) };
+    // a middle where everything is joined, a road along each arm of the galaxy, and spokes that cross from arm to arm
+    both: () => {
+      const RAYS = 7,
+        middle = every.filter((i) => out[i] < INNER),
+        arms = [0, 1, 2, 3].map((k) => every.filter((i) => out[i] >= INNER && arm[i] === k)),
+        spoke = (k: number) => {
+          const aside = (i: number) => {
+              const off = round[i] - (k / RAYS) * TAU;
+              return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) * out[i] * 1000;
+            },
+            stops = [middle.reduce((a, b) => (aside(b) - out[b] * 600 < aside(a) - out[a] * 600 ? b : a))];
+          for (;;) {
+            const last = stops.at(-1)!,
+              next = every.filter((i) => out[i] > INNER && out[i] > out[last] + 0.9 && aside(i) < 1600 && gap(last, i) < 3600);
+            if (!next.length) return stops.slice(1).map((i, n): Pair => [stops[n], i]);
+            stops.push(next.reduce((a, b) => (gap(last, b) + aside(b) < gap(last, a) + aside(a) ? b : a)));
+          }
+        };
+      return {
+        short: [
+          ...dense(middle),
+          ...arms.flatMap((l) => [
+            ...road(l),
+            ...bridges(
+              l.filter((i) => out[i] < INNER + 0.8),
+              middle,
+              1,
+            ),
+          ]),
+        ],
+        long: Array.from({ length: RAYS }, (_, k) => spoke(k)).flat(),
+      };
     },
     // a middle where everything is joined, and branches outwards that only meet there
     spokes: () => {
@@ -79,24 +103,11 @@ export const linksFor = (shape: Shape, { at, out, round, arm }: Disc): Link[] =>
       const trunk = ([i]: Pair) => size[i] >= 5;
       return { short: [...dense(middle), ...inwards.filter((p) => !trunk(p))], long: inwards.filter(trunk) };
     },
-    // the inner sectors and the outer ones each go round, with few gates between them
-    rings: () => {
-      const inner = every.filter((i) => out[i] < INNER),
-        outer = every.filter((i) => out[i] >= INNER);
-      return { short: [...sparse(inner), ...sparse(outer)], long: bridges(inner, outer, 6) };
-    },
-    // many small hubs. Every sector is one jump from its own, and hubs are joined to the ones around them
-    hubs: () => {
-      const { hubs, of } = spread(3);
-      return { short: every.filter((i) => of[i] !== i).map((i): Pair => [of[i], i]), long: dense(hubs) };
-    },
     // each arm of the galaxy is a road of its own, with a few crossings
     arms: () => {
       const arms = [0, 1, 2, 3].map((k) => every.filter((i) => arm[i] === k));
-      return { short: arms.flatMap((list) => sparse(list)), long: arms.flatMap((list, k) => bridges(list, arms[(k + 1) % 4], 4)) };
+      return { short: arms.flatMap(sparse), long: arms.flatMap((list, k) => bridges(list, arms[(k + 1) % 4], 4)) };
     },
-    // everything is joined to what is around it
-    web: () => ({ short: dense(every), long: [] }),
   };
 
   const { short, long } = draw[shape](),
