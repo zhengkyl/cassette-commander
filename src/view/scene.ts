@@ -6,7 +6,7 @@ import { APART, brackets, clearOf, disc, globe, ink, line, pieces, pointTo, ring
 import { drawHorizon } from './horizon.ts';
 import { influence } from './influence.ts';
 import { labels } from './labels.ts';
-import { bodies, clearMarks, groups, tag, tags } from './marks.ts';
+import { bodies, clearMarks, groups, isFoe, tag, tags, under } from './marks.ts';
 import { mesh } from './mesh.ts';
 import { drawCourses, drawFleetOrbits, drawFollowed, drawOrder, drawShips, gather } from './ships.ts';
 import { F, g, H, W } from './stage.ts';
@@ -72,7 +72,7 @@ export const draw = () => {
 const drawAim = (guns: number[]) => {
   const from = groups.find((q) => q.ids.includes(guns[0]));
   if (!from || !hover) return;
-  const foe = groups.find((q) => q.side === 'them' && Math.hypot(q.x - hover![0], q.y - hover![1]) < 22);
+  const foe = under(...hover, 14, isFoe);
   ink(C.orders, 1, 1.6, [5, 5]);
   g.beginPath();
   g.moveTo(from.x, from.y);
@@ -183,14 +183,14 @@ const drawSystem = (s: Star, q: Seen | null, here: Here, far: number, t: number)
   if (!q) return;
   const own = worlds.map((p) => G.own[p.id]),
     who = own.every((o) => o === own[0]) ? own[0] : 'mixed';
-  tag(q[0], q[1], Math.max(7, s.r * q[2]), s.name, 4, { holder: who, z: q[3] });
+  tag(q[0], q[1], Math.max(7, s.r * q[2]), s.name, 4, { holder: who, of: bodies.find((o) => o.b === s.id) });
 };
 
 const drawStar = (s: Star, q: Seen, far: number) => {
   const px = s.r * q[2];
   if (px > 5) globe(s.at, s.r, s, C.stars);
   else spot(q[0], q[1], (2.6 + ramp(0, 5, px) * 2.4) * (1 + far * (clamp(cam.d / q[3], 0.7, 1.5) - 1)), C.stars);
-  bodies.push({ b: s.id, x: q[0], y: q[1], r: Math.max(6, px) });
+  bodies.push({ b: s.id, x: q[0], y: q[1], z: q[3], r: Math.max(6, px) });
 };
 
 const drawPlanet = ({ p, c, z }: World, a: number, wide: number, here: Here, t: number) => {
@@ -223,8 +223,9 @@ const drawPlanet = ({ p, c, z }: World, a: number, wide: number, here: Here, t: 
     globe(add(add(c, p.way.u, Math.cos(w) * p.moon), p.way.v, Math.sin(w) * p.moon), 0.0016, p.way, C.planets);
   }
   if (wide < APART) return; // too small to tell from its neighbours, so a click here means the star
-  bodies.push({ b: p.id, x: z[0], y: z[1], r: Math.max(6, r) });
-  tag(z[0], z[1], Math.max(7, r), p.name, here.p === p ? 5 : 3, { holder: G.own[p.id], a: ramp(APART, 300, wide) });
+  const of = { b: p.id, x: z[0], y: z[1], z: z[3], r: Math.max(6, r) };
+  bodies.push(of);
+  tag(z[0], z[1], Math.max(7, r), p.name, here.p === p ? 5 : 3, { holder: G.own[p.id], of, a: ramp(APART, 300, wide) });
 };
 
 const drawBattles = (t: number) => {

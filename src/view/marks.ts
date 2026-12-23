@@ -9,15 +9,21 @@ export interface Mark {
   r: number;
 }
 
+// something to point at. What is within viewing distance has its name showing, and is picked before anything behind it. Past
+// that is `far`, or `backdrop` once you are inside a system, which only an order can reach. The labels decide which
+interface Thing extends Mark {
+  z: number; // how deep it is
+  sight?: 'far' | 'backdrop';
+}
+
 // a star or planet
-export interface Spot extends Mark {
+export interface Spot extends Thing {
   b: string;
 }
 
 // ships close enough together to share a dot
-export interface Group extends Mark {
+export interface Group extends Thing {
   side: Side;
-  z: number;
   ids: number[];
   at: Vec;
   on: boolean;
@@ -28,10 +34,10 @@ export interface Tag extends Mark {
   text: string;
   pri: number; // the more important keeps its place
   a: number;
-  z?: number;
+  of?: Hit; // what it names
   col?: string; // colored text, for ships
   holder?: Side | 'mixed' | ''; // a square in this side's color, for worlds
-  box?: boolean;
+  order?: boolean; // where an order would go: always shown
 }
 
 export let balls: Seen[] = [], // globes, which hide what is behind them
@@ -48,25 +54,22 @@ export const clearMarks = () => {
 export const tag = (x: number, y: number, r: number, text: string, pri: number, more: Partial<Tag>) =>
   tags.push({ x, y, r, text, pri, a: 1, ...more });
 
-// the dot or body nearest a point on screen, within reach of it
-export const under = (x: number, y: number, reach: number, bodiesOnly?: boolean): Hit | null => {
-  let best: Hit | null = null,
-    d = reach;
-  const gap = (q: Mark) => Math.max(0, Math.hypot(q.x - x, q.y - y) - q.r);
-  if (!bodiesOnly)
-    for (const q of groups) {
-      const e = Math.max(0, gap(q) - 4);
-      if (e < d) {
-        d = e;
-        best = q;
-      }
-    }
-  for (const q of bodies) {
-    const e = gap(q);
-    if (best ? e < d - 3 : e <= d) {
-      d = e;
-      best = q;
-    }
-  }
-  return best;
+export const REACH = 20; // how near the pointer has to be, in pixels
+
+// what a click at a point on screen means, within reach of it. Ships come before the world they are at, and otherwise the
+// nearer of two things that overlap
+export const under = (x: number, y: number, reach: number, fits: (q: Hit) => boolean = (q) => q.sight !== 'backdrop'): Hit | null => {
+  const found = [...groups, ...bodies]
+    .filter((q) => fits(q))
+    .map((q) => {
+      const ship = 'ids' in q;
+      return { q, ship, gap: Math.max(0, Math.hypot(q.x - x, q.y - y) - q.r - (ship ? 4 : 0)) };
+    })
+    .filter((o) => o.gap <= reach);
+  found.sort((a, b) => Number(!!a.q.sight) - Number(!!b.q.sight) || a.gap - b.gap || Number(b.ship) - Number(a.ship) || a.q.z - b.q.z);
+  return found[0]?.q ?? null;
 };
+export const isFoe = (q: Hit) => 'ids' in q && q.side === 'them';
+
+// the same thing, though it is drawn anew each frame
+export const same = (a: Hit | null, b: Hit | null) => (a && 'ids' in a ? a.ids[0] : a?.b) === (b && 'ids' in b ? b.ids[0] : b?.b);

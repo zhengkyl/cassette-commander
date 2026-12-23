@@ -1,5 +1,5 @@
-// ---------- a window for each of your fleets, stacked at the top right: its commander on camera, its ships, and what it asks
-// when it calls in
+// ---------- a window for each of your fleets, stacked at the top right: its commander on camera, its ships, and the
+// strategies it can follow
 import { $, put } from '../page.ts';
 import { safe, TEXT } from '../text.ts';
 import { setPlan } from './drag.ts';
@@ -7,10 +7,10 @@ import { act, cast } from './face.ts';
 import { hulls } from './hulls.ts';
 import { flyShips } from '../view/flight.ts';
 import { redraw } from '../view/stage.ts';
-import { answer, call, type Choice, choices } from '../war/calls.ts';
-import { alive, FLEETS, G } from '../war/fleets.ts';
+import { FLEETS, G, type Strategy } from '../war/fleets.ts';
 import { BODY } from '../war/galaxy.ts';
 import { doing, span } from '../war/names.ts';
+import { answer, call, type Choice, choices, crew, natureOf } from '../war/strategies.ts';
 
 const OURS = FLEETS.filter((f) => f.side === 'us'),
   WAVES = '<svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1 5a9 9 0 0 1 14 0M4 8a5 5 0 0 1 8 0M7 11a2 2 0 0 1 2 0"/></svg>',
@@ -22,8 +22,7 @@ let open = -1, // the fleet whose window is open
   step = 0,
   offers: Choice[] = [],
   shown = '';
-const crew = (fleet = open) => G.ships.filter((s) => s.fleet === fleet && alive(s));
-
+put($('morale').querySelector('span')!, TEXT.morale);
 $('fleets').insertAdjacentHTML(
   'afterbegin',
   OURS.map(
@@ -50,7 +49,7 @@ export const showFleets = () => {
   G.calls = G.calls.filter((f) => crew(f).length);
   shut = shut.filter((f) => G.calls.includes(f));
   const done = asked && !G.calls.includes(open);
-  let next = done || !crew().length ? -1 : open;
+  let next = done || !crew(open).length ? -1 : open;
   if (next < 0 && !G.over) next = G.calls.find((f) => !shut.includes(f)) ?? -1;
   if (next !== open || asked !== G.calls.includes(open)) show(next);
   bars.forEach((b, f) => {
@@ -67,26 +66,42 @@ export const showFleets = () => {
 // moves at the slow pace of the rest of the interface, like a poor video link
 const fillIn = () => {
   act(step++, asked);
-  hulls($('chulls'), crew());
-  put($('cwho'), TEXT.fleets.yours[open].commander);
-  put($('csays'), asked ? TEXT.fleets.yours[open].says : '');
-  offers = asked ? choices(open) : [];
-  const key = offers.map((o) => o.kind + o.b).join();
+  const { morale, kind, why } = G.plans[open],
+    { commander, says } = TEXT.fleets.yours[open];
+  hulls($('chulls'), crew(open));
+  $('morale')
+    .querySelector('b')!
+    .style.setProperty('--h', morale + '%');
+  put($('cwho'), commander);
+  put($('csays'), asked ? says[why] : '');
+  offers = choices(open);
+  const key = offers.map((o) => o.kind + o.b + o.lock).join();
   if (key !== shown) {
     setPlan(null);
     list.innerHTML = offers
       .map(
-        (o, i) =>
-          `<button type="button" data-i="${i}"><span>${safe(TEXT.answers[o.kind] + (o.kind !== 'stay' && o.b ? ' ' + BODY[o.b].name : ''))}</span><i></i><b></b></button>`,
+        (o, i) => `<button type="button" data-i="${i}" ${o.lock ? 'disabled' : ''}><span>${safe(label(o))}</span><i></i><b></b></button>`,
       )
       .join('');
   }
   shown = key;
   offers.forEach((o, i) => {
     const b = list.children[i];
-    put(b.querySelector('i')!, o.h ? span(o.h) : '');
-    put(b.querySelector('b')!, o.foes ? String(o.foes) : '');
+    b.setAttribute('aria-pressed', String(o.kind === kind));
+    put(b.querySelector('i')!, o.lock ? reason(o) : o.h ? span(o.h) : '');
+    put(b.querySelector('b')!, o.need ? morale + '/' + o.need : o.foes ? String(o.foes) : '');
+    b.classList.toggle('foes', !o.lock && o.foes > 0);
   });
+};
+
+// a strategy, and the world or the fleet it leads to now
+const label = ({ kind, b, friend, lock }: Choice) => {
+  const to = friend !== undefined ? FLEETS[friend].name : b && BODY[b].name;
+  return TEXT.strategies[kind] + (to && !lock ? ' ' + to : '');
+};
+const reason = ({ kind, lock }: Choice) => {
+  const why: Partial<Record<Strategy, string>> = lock === 'morale' ? TEXT.unwilling[natureOf(open)] : TEXT.nothing;
+  return why[kind] ?? '';
 };
 
 for (const b of bars)
@@ -101,7 +116,7 @@ const offer = (e: Event) => offers[Number((e.target as Element).closest('button'
 // pointing at a choice shows its course on the map
 const preview = (e: Event) => {
   const o = offer(e);
-  setPlan(o?.b && o.kind !== 'stay' ? { to: { b: o.b, p: [0, 0, 0], hit: true }, ids: crew().map((s) => s.id) } : null);
+  setPlan(o?.b && !o.lock ? { to: { b: o.b, p: [0, 0, 0], hit: true }, ids: crew(open).map((s) => s.id) } : null);
   redraw();
 };
 const unpreview = () => {
@@ -119,12 +134,12 @@ list.addEventListener('click', (e) => {
   showFleets();
   redraw();
 });
-$('feed').onclick = () => flyShips(crew());
+$('feed').onclick = () => flyShips(crew(open));
 
 // TEMPORARY, for trying the call without waiting for a fleet to take a world
 $('mock').onclick = () => {
-  const f = [0, 1, 2].find((x) => !G.calls.includes(x) && G.ships.some((s) => s.fleet === x && alive(s) && !s.mv));
-  if (f !== undefined) call(f);
+  const f = OURS.find(({ id }) => !G.calls.includes(id) && crew(id).some((s) => !s.mv));
+  if (f) call(f.id, 'done');
   showFleets();
   redraw();
 };

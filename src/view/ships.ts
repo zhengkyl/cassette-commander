@@ -174,7 +174,7 @@ export const drawShips = (picked: Set<number>) => {
     }
     tag(q.x, q.y, q.r + (q.on ? 8 : 2), title(q.ids.map((i) => G.ships[i])), q.on ? 9 : q.ids.length > 1 ? 7 : 6, {
       col: C[q.side],
-      z: q.z,
+      of: q,
     });
   }
 };
@@ -234,7 +234,7 @@ export const drawOrder = ({ to, ids }: Order, t: number) => {
   }
   const time = span(hours(len(sub(end, from))));
   tag(q[0], q[1], 20, to.b ? fill(to.hit ? TEXT.order.world : TEXT.order.orbit, { place: BODY[to.b].name, time }) : time, 10, {
-    box: true,
+    order: true,
   });
 };
 

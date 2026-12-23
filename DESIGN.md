@@ -8,6 +8,7 @@ Cassette futurism, by way of old vector displays: bright flat lines on black.
 - The text font is Lekton, which is industrial and almost monospaced.
 - Boxes, buttons and toggles are plain rectangles, without cut corners.
 - Keep each 3D view mostly to one color on plain black. White text has no outline.
+- Text has no background, except inside a window with an outline.
 - Keep motion simple and rare. Lag is worse than stillness.
 
 | Color | Hex | In the game |
@@ -45,7 +46,8 @@ Ships and fleets are always dots with labels.
 - **The horizon moves only when you do.** Auto leans to each system as you fly in. It can also be locked to the cluster or left free. Auto is level with the system whenever the gravity mesh shows, so the orbits lie flat on it.
 - **The gravity mesh lies level with the horizon**, so it tilts against the orbits when the horizon does. It goes through the plane of the orbits right where you look. Its grid, depths and widths are fixed in space, and only the round window follows the view. Finer lines fade in halfway between existing ones, so nothing slides.
 - **The horizon ball follows the pointer.** Dragging across it turns the view, dragging it by its edge rolls it, and a click switches the horizon.
-- **Labels stay put.** A label keeps its side of its dot, and only changes sides while it is hidden. In the cluster only the nearest are named.
+- **Labels stay put.** A label keeps its side of its dot, and only changes sides while it is hidden. 
+- **One viewing distance for names, clicks and zooming.** In the cluster the nearest seven dots or stars are within it, and inside a system whatever is near where you look. What is within it is picked before anything behind it. Past it, a lone dot in the cluster can still be picked, but the backdrop of a system cannot, except by an order. Of two things that overlap, a ship is picked before a world and otherwise the nearer one. Whatever the pointer is on is named, so you can see what a click would pick.
 - **Courses are straight lines** until slingshots exist.
 - **Influence is worked out in 2D.** A ball's outline is a circle from any angle. Neighbouring stars on one side join, and everything else overlaps without melting together. The fill is a faint grid.
 
@@ -53,18 +55,23 @@ Ships and fleets are always dots with labels.
 
 Ships, squadrons and fleets can do more than go somewhere: stop, withdraw when badly hit, gather, fire on one target and, for squadrons and ships, burn. The rules are in `src/war/actions.ts`. They are listed under the hulls of what is selected, each with a key. An action that cannot be used now stays in its place, dimmed.
 
-## Being tried: fleets call in
+## Being tried: strategies and fleets that call in
 
-A fleet that takes a world with all its ships calls in and waits to be told what is next. The rules are in `src/war/calls.ts`.
+Each of your fleets follows a strategy by itself until you change it. The rules are in `src/war/strategies.ts`.
 
-- Time slows to the turtle's speed, unless turtle mode is off. Picking a speed overrides it for that call, as in a battle.
-- Each of your fleets has a window at the top right, stacked and always there. Closed, it is one line: the fleet and where it is or is going, with waves beside the name of one that is calling. One is open at a time.
-- A call opens its fleet's window by itself, unless you have another open. Closing the window puts the call away without answering it.
-- An open window shows the commander, black lines on orange. A click on the picture goes to the fleet. The fleet's dot has waves over it, and the view never moves by itself.
+- **Expand** takes the nearest unclaimed world, then the next, and turns to undefended enemy worlds once none is unclaimed. **Rush** goes for the nearest enemy ships. **Guard** goes to a world of yours the enemy is at or making for, and otherwise waits. **Support** goes wherever the fleet it chose goes. **Stay** is no strategy.
+- An order given on the map comes first, and the strategy goes on afterwards.
+- A fleet calls in when its strategy has nothing left to do, once when it is badly losing a battle, and, without a strategy, when it takes a world with all its ships.
+- Commanders do not disobey. Each has a nature, set in `text.json`: bold, careful or loyal. With the fleet's morale it decides which strategies are open. Each nature has one that victories open and one that defeats close. A closed one stays in its place, dimmed, with the reason and the morale it takes.
+- Morale starts at 50 of 100. A battle won adds 15 and a world taken 3, and each ship lost takes 3.
+- During a call time slows to the turtle's speed, unless turtle mode is off. Picking a speed overrides it for that call, as in a battle.
+- Each fleet has a window at the top right, stacked and always there. Closed, it is one line: the fleet and where it is or is going, with waves beside the name of one that is calling. One is open at a time. A call opens its fleet's window by itself, unless you have another open. Closing the window puts the call away without answering it.
+- An open window shows the commander, black lines on orange, then morale, ships and strategies. Each strategy shows where it leads now, how long that takes and the enemy ships there. Pointing at one shows its course on the map. A click on the picture goes to the fleet. The view never moves by itself.
 - A commander is three drawings in `faces/`: `NAME-base.svg`, `NAME-blink.svg` and `NAME-open.svg`. `face` in `text.json` says who uses which. They are 320 wide with the same top left corner, and only the eyes or the mouth change. Above 240 down only the eyes may differ, and below it only the mouth and jaw, so that both can move at once.
-- They talk for the first few seconds, nod a few pixels on some words, and blink now and then. All of it moves about six times a second.
-- The choices are the nearest world to claim, to attack and to defend, and staying. Each shows how long it takes and the enemy ships there or on their way. Pointing at one shows its course on the map. An order given on the map is an answer too.
+- They talk for the first few seconds of a call, nod a few pixels on some words, and blink now and then. All of it moves about six times a second.
 - The `[MOCK: fleet calls]` button makes a fleet call at once. Remove it when this is settled.
+
+In 40 simulated wars each, three fleets on Expand always won and never called. The enemy is too passive for the choice to matter yet.
 
 ## Tried and dropped
 

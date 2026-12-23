@@ -1,6 +1,6 @@
 import { add, clamp, cross, dot, len, mix, mul, ramp, spin, sub, unit, type Vec, Z } from '../maths.ts';
 import { still } from '../page.ts';
-import { groups, under } from './marks.ts';
+import { groups, REACH, under } from './marks.ts';
 import { cx, cy, F, H, redraw, W } from './stage.ts';
 import { alive, centre, G, place } from '../war/fleets.ts';
 import { BODY, nearest, type Planet, PLANETS, type Star, STARS, where } from '../war/galaxy.ts';
@@ -241,7 +241,7 @@ const hold = (x?: number, y?: number): Grip => {
   const now = performance.now(),
     moved = Math.hypot((x ?? 0) - (grip?.x ?? 0), (y ?? 0) - (grip?.y ?? 0)) > 30;
   if (!grip || now - grip.t > 350 || moved || gone(grip.at)) {
-    const h = x !== undefined && y !== undefined && !cam.at.fix ? under(x, y, 22) : null;
+    const h = x !== undefined && y !== undefined && !cam.at.fix ? under(x, y, REACH) : null;
     grip = { x, y, t: now, at: !h ? origin() : 'ids' in h ? onShips(h.ids) : onBody(h.b) };
   }
   grip.t = now;

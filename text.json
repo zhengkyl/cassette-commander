@@ -11,7 +11,12 @@
         "name": "First Fleet",
         "commander": "[PLACEHOLDER: name 1]",
         "face": "bald",
-        "says": "[PLACEHOLDER: what the commander says]",
+        "nature": "bold",
+        "says": {
+          "done": "[PLACEHOLDER: name 1 took a world and asks what is next]",
+          "stuck": "[PLACEHOLDER: name 1 has nothing left to do]",
+          "trouble": "[PLACEHOLDER: name 1 is losing a battle]"
+        },
         "squadrons": {
           "Ash": ["Resolute", "Dauntless", "Halcyon", "Swift"],
           "Birch": ["Argus", "Tamar", "Bellona", "Curlew"],
@@ -22,7 +27,12 @@
         "name": "Second Fleet",
         "commander": "[PLACEHOLDER: name 2]",
         "face": "bald",
-        "says": "[PLACEHOLDER: what the commander says]",
+        "nature": "careful",
+        "says": {
+          "done": "[PLACEHOLDER: name 2 took a world and asks what is next]",
+          "stuck": "[PLACEHOLDER: name 2 has nothing left to do]",
+          "trouble": "[PLACEHOLDER: name 2 is losing a battle]"
+        },
         "squadrons": {
           "Dawn": ["Alcyone", "Thunderer", "Hermes", "Orion"],
           "Ember": ["Minotaur", "Achilles", "Ajax", "Defiance"],
@@ -33,7 +43,12 @@
         "name": "Third Fleet",
         "commander": "[PLACEHOLDER: name 3]",
         "face": "bald",
-        "says": "[PLACEHOLDER: what the commander says]",
+        "nature": "loyal",
+        "says": {
+          "done": "[PLACEHOLDER: name 3 took a world and asks what is next]",
+          "stuck": "[PLACEHOLDER: name 3 has nothing left to do]",
+          "trouble": "[PLACEHOLDER: name 3 is losing a battle]"
+        },
         "squadrons": {
           "Gale": ["Audacious", "Majestic", "Theseus", "Leander"],
           "Harbour": ["Culloden", "Swiftsure", "Spartan", "Euryalus"],
@@ -75,11 +90,32 @@
     "target": "[Target]",
     "burn": "[Burn]"
   },
-  "answers": {
-    "claim": "[Claim]",
-    "attack": "[Attack]",
-    "defend": "[Defend]",
+  "strategies": {
+    "expand": "[Expand]",
+    "rush": "[Rush]",
+    "guard": "[Guard]",
+    "support": "[Support]",
     "stay": "[Stay]"
+  },
+  "morale": "[Morale]",
+  "unwilling": {
+    "bold": {
+      "guard": "[PLACEHOLDER: why the bold one won't guard]",
+      "support": "[PLACEHOLDER: why the bold one won't support]"
+    },
+    "careful": {
+      "rush": "[PLACEHOLDER: why the careful one won't rush]",
+      "expand": "[PLACEHOLDER: why the careful one won't expand]"
+    },
+    "loyal": {
+      "rush": "[PLACEHOLDER: why the loyal one won't rush]",
+      "expand": "[PLACEHOLDER: why the loyal one won't expand]"
+    }
+  },
+  "nothing": {
+    "expand": "[PLACEHOLDER: no world left to take]",
+    "rush": "[PLACEHOLDER: no enemy left to rush]",
+    "support": "[PLACEHOLDER: no fleet to support]"
   },
   "page": {
     "language": "en",

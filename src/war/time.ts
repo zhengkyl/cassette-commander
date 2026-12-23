@@ -1,8 +1,8 @@
 import { len, sub } from '../maths.ts';
 import { withdraw } from './actions.ts';
-import { call } from './calls.ts';
 import { alive, centre, FLEETS, G, GOAL, send, type Ship } from './fleets.ts';
 import { BODY, isStar, type Planet, PLANETS, type Side, where } from './galaxy.ts';
+import { follow, lost, took, won } from './strategies.ts';
 
 type Sides = Record<Side, Ship[]>;
 
@@ -39,6 +39,7 @@ export const step = (dt: number) => {
         if (s.hull <= 0) {
           s.hull = 0;
           s.mv = null;
+          lost(s.fleet);
         }
     } else {
       const side: Side = us.length ? 'us' : 'them',
@@ -54,7 +55,7 @@ export const step = (dt: number) => {
         if (h.h >= 12) {
           G.own[id] = side;
           delete G.hold[id];
-          if (side === 'us') report(id);
+          if (side === 'us') took(id);
         }
       }
     }
@@ -63,6 +64,7 @@ export const step = (dt: number) => {
   for (const id in G.fights) {
     const h = here[id];
     if (h && h.us.length && h.them.length) continue;
+    if (h?.us.length) won(id);
     delete G.fights[id];
     delete G.skip[id];
     for (const s of G.ships) s.tg = -1;
@@ -74,17 +76,10 @@ export const step = (dt: number) => {
       o = n('them');
     if (!a || !o || held('us') || held('them')) G.over = !o || held('us') ? 'won' : 'lost';
   }
+  if (Math.floor(t / 2) > Math.floor((t - dt) / 2)) follow(); // every other hour is enough
   if (t > G.ai) {
     G.ai = t + 50 + Math.random() * 50;
     enemy(here);
-  }
-};
-
-// one of your fleets that took a world with every ship it has left asks what is next
-const report = (id: string) => {
-  for (const f of FLEETS.filter((f) => f.side === 'us')) {
-    const l = G.ships.filter((s) => s.fleet === f.id && alive(s));
-    if (l.length && l.every((s) => !s.mv && s.loc.b === id)) call(f.id);
   }
 };
 

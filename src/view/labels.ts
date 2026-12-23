@@ -3,7 +3,7 @@ import { still } from '../page.ts';
 import { C, LAY } from '../settings.ts';
 import { hover, ordering } from '../ui/drag.ts';
 import { cam } from './camera.ts';
-import { groups, type Tag } from './marks.ts';
+import { groups, REACH, type Tag, under } from './marks.ts';
 import { g, H, redraw, W } from './stage.ts';
 import { BODY, STARS } from '../war/galaxy.ts';
 
@@ -24,25 +24,31 @@ export const remeasure = () => {
   redraw();
 };
 
-const nearOnly = (tags: Tag[]) => {
-  const on = tags.flatMap((l) => (l.z !== undefined && l.x > 0 && l.y > 0 && l.x < W && l.y < H ? [l.z] : [])).sort((a, b) => a - b),
+// the viewing distance. Out in the cluster only the nearest few are within it, and inside a system whatever is near where you
+// look. Names show within it, and clicks and zooming go by it too
+const sight = (tags: Tag[]) => {
+  const out = cam.d > 5,
+    on = tags.flatMap((l) => (l.of && l.x > 0 && l.y > 0 && l.x < W && l.y < H ? [l.of.z] : [])).sort((a, b) => a - b),
     cap = W < 700 ? 5 : 7,
-    lim = on.length > cap ? (on[cap - 1] + on[cap]) / 2 : 1e9;
-  for (const l of tags)
-    if (l.z !== undefined && !(l.pri >= 9 || (hover && Math.hypot(l.x - hover[0], l.y - hover[1]) < l.r + 14)))
-      l.a = l.z * (showing(l) > 0.5 ? 0.97 : 1.01) < lim ? l.a : 0;
+    lim = !out ? cam.d * 1.9 : on.length > cap ? (on[cap - 1] + on[cap]) / 2 : 1e9;
+  for (const { of, text } of tags) {
+    if (!of || ('ids' in of && of.on)) continue;
+    const slack = (memo.get(text)?.a ?? 0) > 0.5 ? 0.97 : 1.01; // so that nothing flickers at the edge
+    if (of.z * slack >= lim) of.sight = out ? 'far' : 'backdrop';
+  }
 };
 
 type Box = [left: number, top: number, right: number, bottom: number];
 export const labels = (all: Tag[]) => {
-  let tags = all;
-  if (!LAY.names) tags = tags.filter((l) => l.box || l.pri >= 9);
-  if (cam.d > 5) nearOnly(tags);
-  else tags = tags.filter((l) => l.z === undefined || l.z < cam.d * 1.9 || l.pri >= 9);
+  sight(all);
+  // what the pointer is on is named, so you can see what a click would pick
+  const on = hover && !ordering() && under(...hover, REACH);
+  let tags = all.filter((l) => l.order || l.pri >= 9 || (on ? l.of === on : false) || (LAY.names && !l.of?.sight));
   const to = ordering()?.to,
     aimed = to?.hit && to.b ? BODY[to.b] : null,
     skip = aimed ? [aimed.name, STARS[aimed.star].name] : [];
-  tags = tags.filter((l) => l.box || l.pri > 5 || !skip.includes(l.text));
+  tags = tags.filter((l) => l.order || l.pri > 5 || !skip.includes(l.text));
+  for (const l of tags) if (on && l.of === on) l.pri = Math.max(l.pri, 8.5);
   g.textBaseline = 'middle';
   g.setLineDash([]);
   g.font = "700 16px Lekton,'Lucida Console',monospace";
@@ -71,15 +77,12 @@ export const labels = (all: Tag[]) => {
       ][i];
       return [x, y - 8, x + tw, y + 8];
     };
-    if (l.box) {
-      let b = box(0);
-      if (b[2] > W - 8) b = box(1);
+    if (l.order) {
+      const b = box(0)[2] > W - 8 ? box(1) : box(0);
       g.globalAlpha = 1;
-      g.fillStyle = C.names;
-      g.fillRect(b[0] - 6, l.y - 12, tw + 12, 24);
-      g.fillStyle = C.bg;
+      g.fillStyle = C.orders;
       g.fillText(l.text, b[0], l.y + 1);
-      used.push([b[0] - 6, l.y - 12, b[2] + 6, l.y + 12]);
+      used.push(b);
       continue;
     }
     let m = memo.get(l.text);

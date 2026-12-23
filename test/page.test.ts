@@ -444,6 +444,43 @@ test('a fleet calling in slows time, shows where each choice leads, and goes whe
   assert.deepEqual(errors, []);
 });
 
+test('a strategy that is closed is dimmed with its reason, and the one being followed is marked', async () => {
+  const { page, errors } = await open();
+  await page.click('.bar[data-f="1"]');
+  const rush = page.locator('#choices button').nth(1);
+  assert.ok(await rush.isDisabled());
+  assert.ok(await rush.locator('i').textContent());
+  await page.click('#choices button:first-child');
+  assert.equal(await page.getAttribute('#choices button:first-child', 'aria-pressed'), 'true');
+  await page.evaluate(() => (game.G.plans[1].morale = 100));
+  await page.waitForSelector('#choices button:nth-child(2):enabled');
+  assert.deepEqual(errors, []);
+});
+
+test('of two things that overlap the nearer is picked, and inside a system what lies far behind it is not', async () => {
+  const { page, errors, frames } = await open();
+  const behind = await page.evaluate(() => {
+    // look along the line between two stars, so that one covers the other
+    const [a, b] = game.STARS,
+      d = b.at.map((x, i) => x - a.at[i]),
+      n = Math.hypot(...d);
+    game.cam.V = d.map((x) => x / n) as [number, number, number];
+    game.goTo({ b: a.id, p: [0, 0, 0] }, 30, true);
+    return [a.id, b.id];
+  });
+  await frames();
+  const at = () => page.evaluate(() => (game.under(640, 416, 20) as { b?: string } | null)?.b);
+  assert.equal(await at(), behind[0]);
+  await page.evaluate((id) => game.goTo({ b: id, p: [0.6, 0, 0] }, 1, true), behind[0]);
+  await frames();
+  assert.ok(
+    await page.evaluate(() =>
+      game.bodies.filter((q) => q.sight).every((q) => (game.under(q.x, q.y, 20) as { b?: string } | null)?.b !== q.b),
+    ),
+  );
+  assert.deepEqual(errors, []);
+});
+
 test('one fleet window is open at a time, and a call waits while you use another', async () => {
   const { page, errors } = await open();
   const now = () =>
@@ -459,7 +496,7 @@ test('one fleet window is open at a time, and a call waits while you use another
   assert.deepEqual(await now(), ['', '']);
   await press(1);
   assert.deepEqual(await now(), ['1', '']);
-  assert.equal(await page.locator('#choices button').count(), 0);
+  assert.equal(await page.textContent('#csays'), '');
   await call(0, 2);
   assert.deepEqual(await now(), ['1', '0,2']);
   await press(1);
@@ -476,7 +513,7 @@ test('one fleet window is open at a time, and a call waits while you use another
   await call();
   await press(1);
   await call(1);
-  await page.waitForSelector('#choices button');
+  await page.waitForFunction(() => document.getElementById('csays')!.textContent);
   assert.deepEqual(errors, []);
 });
 
