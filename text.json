@@ -138,10 +138,25 @@
   },
   "places": {
     "trail": "Where you are",
-    "cluster": "Cluster",
+    "galaxy": "[Galaxy]",
     "near": "space near {star}",
     "deep": "deep space",
     "battle": "Battle at {place}"
+  },
+  "galaxy": {
+    "arms": ["[Norma Arm]", "[Scutum-Centaurus Arm]", "[Sagittarius Arm]", "[Perseus Arm]"],
+    "home": "[Home sector]",
+    "sector": "[Sector {n}]",
+    "us": "[Yours]",
+    "them": "[Enemy]",
+    "mixed": "[Contested, {share}% yours]",
+    "free": "[Unclaimed]",
+    "fleets": "[{yours} of your fleets, {enemy} enemy]",
+    "edge": {
+      "1": "[Your strategy is ahead]",
+      "0": "[Strategies are even]",
+      "-1": "[Their strategy is ahead]"
+    }
   },
   "ships": {
     "fleets": "{count} fleets",

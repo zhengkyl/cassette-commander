@@ -1,17 +1,19 @@
-import { add, clamp, cross, len, mul, ramp, sub, TAU, type Vec, X, Y, Z } from '../maths.ts';
+import { add, clamp, cross, len, ramp, sub, TAU, type Vec, X, Y, Z } from '../maths.ts';
 import { C, LAY } from '../settings.ts';
 import { gunners, hover, ordering, turning } from '../ui/drag.ts';
-import { type Anchor, cam, eye, gone, type Here, home, MESH, onScreen, R, see, type Seen, selected, spotOf } from './camera.ts';
+import { type Anchor, cam, EDGE, eye, gone, type Here, home, MESH, onScreen, R, see, type Seen, selected, spotOf } from './camera.ts';
 import { APART, brackets, clearOf, disc, globe, ink, line, pieces, pointTo, ring, spot, SYSTEM } from './draw.ts';
 import { drawHorizon } from './horizon.ts';
 import { influence } from './influence.ts';
 import { labels } from './labels.ts';
 import { bodies, clearMarks, groups, isFoe, tag, tags, under } from './marks.ts';
 import { mesh } from './mesh.ts';
+import { drawDisc, drawGalaxy } from './milkyway.ts';
 import { drawCourses, drawFleetOrbits, drawFollowed, drawOrder, drawShips, gather } from './ships.ts';
 import { F, g, H, W } from './stage.ts';
 import { alive, centre, G, place, posOf, type Ship } from '../war/fleets.ts';
 import { BODY, DUST, type Planet, PLANETS, type Star, STARS, where } from '../war/galaxy.ts';
+import { nearestSector, sectorOf } from '../war/milkyway.ts';
 import { chosen } from '../war/names.ts';
 
 // a ship, where it is, and where that is on screen
@@ -30,23 +32,33 @@ interface World {
 export const draw = () => {
   const t = G.t,
     here = home(),
-    far = ramp(5, 14, cam.d); // 1 out in the cluster, 0 inside a system
+    far = ramp(5, 14, cam.d), // 1 out in the sector, 0 inside a system
+    out = ramp(80, EDGE * 1.6, cam.d), // 1 out in the galaxy, 0 inside a sector
+    near = 1 - ramp(80, EDGE, cam.d), // what belongs to one sector fades on the way out
+    { at: mid, i: sector } = nearestSector(eye),
+    inside = cam.d < EDGE && !sector; // in the sector whose war is played
   clearMarks();
   g.globalAlpha = 1;
   g.fillStyle = C.bg;
   g.fillRect(0, 0, W, H);
   g.lineJoin = 'round';
-  if (LAY.infl) influence(ramp(9, 26, cam.d));
-  if (LAY.sky) drawSky(far);
-  if (far && LAY.axes) drawAxes(far);
-  if (far && LAY.guides) drawTies(far, t);
-  drawSystems(here, far, t);
-  drawBattles(t);
-  const live = G.ships.filter(alive).flatMap((s): Live[] => {
-      const w = posOf(s, t),
-        q = see(w);
-      return q ? [{ s, w, q }] : [];
-    }),
+  if (LAY.infl) influence(ramp(9, 26, cam.d) * near);
+  drawDisc(out);
+  if (LAY.sky && near) drawSky(far, near, mid);
+  if (far && near && LAY.axes) drawAxes(far * near, mid);
+  if (far && near && LAY.guides) drawTies(far * near, t);
+  drawGalaxy(out, t);
+  if (inside) {
+    drawSystems(here, far, t);
+    drawBattles(t);
+  }
+  const live = G.ships
+      .filter((s) => inside && alive(s))
+      .flatMap((s): Live[] => {
+        const w = posOf(s, t),
+          q = see(w);
+        return q ? [{ s, w, q }] : [];
+      }),
     picked = new Set(G.sel);
   drawCourses(live, picked, t);
   gather(live, 'us');
@@ -87,7 +99,7 @@ const drawOrigin = (about: Anchor) => {
   const c = spotOf(about),
     q = see(c);
   if (!q) return;
-  const body = about.fix && about.b ? BODY[about.b].r * q[2] : 0,
+  const body = about.fix && about.b && BODY[about.b] ? BODY[about.b].r * q[2] : 0,
     r = (body + 26) / q[2], // outside the marks for selecting and following
     clear = clearOf(q, body),
     pole = (k: number): Vec[] => [add(c, cam.n, k * Math.max(body / q[2], r * 0.4)), add(c, cam.n, k * r * 1.25)];
@@ -99,12 +111,12 @@ const drawOrigin = (about: Anchor) => {
 };
 
 // stars nobody fights over: arms of the galaxy from outside, the night sky from inside
-const drawSky = (far: number) => {
+const drawSky = (far: number, a: number, mid: Vec) => {
   const s = far > 0.5 ? 1.5 : 1.2;
   g.fillStyle = C.sky;
-  g.globalAlpha = 0.45 + Math.abs(far - 0.5) * 0.7;
+  g.globalAlpha = a * (0.45 + Math.abs(far - 0.5) * 0.7);
   for (const p of DUST) {
-    const q = see(p);
+    const q = see(add(mid, p));
     if (q) g.fillRect(q[0], q[1], s, s);
   }
 };
@@ -115,7 +127,7 @@ const ACROSS = [
   [Y, X],
   [Z, X],
 ];
-const drawAxes = (far: number) => {
+const drawAxes = (far: number, mid: Vec) => {
   for (const [from, to, a] of [
     [0, 20, 1],
     [20, 38, 0.6],
@@ -125,10 +137,11 @@ const drawAxes = (far: number) => {
     g.beginPath();
     for (const [d, e] of ACROSS)
       for (const w of [-1, 1]) {
-        line(Array.from({ length: to - from + 1 }, (_, i) => mul(d, w * (from + i))));
+        line(Array.from({ length: to - from + 1 }, (_, i) => add(mid, d, w * (from + i))));
         for (let i = from + 1; i <= to; i++) {
           const l = i % 5 ? 0.22 : 0.6;
-          line([add(mul(d, w * i), e, -l), add(mul(d, w * i), e, l)]);
+          const c = add(mid, d, w * i);
+          line([add(c, e, -l), add(c, e, l)]);
         }
       }
     g.stroke();
@@ -138,7 +151,7 @@ const drawAxes = (far: number) => {
 // tie the chosen thing back to the axes, so its place in depth is plain
 const drawTies = (far: number, t: number) => {
   const order = ordering(),
-    p = order ? place(order.to, t) : G.look ? where(G.look, t) : chosen().length ? centre(chosen(), t) : null;
+    p = order ? place(order.to, t) : G.look && !sectorOf(G.look) ? where(G.look, t) : chosen().length ? centre(chosen(), t) : null;
   if (!p) return;
   const foot: Vec = [p[0], p[1], 0];
   ink(C.guides, far * 0.9, 1.2, [2, 4]);

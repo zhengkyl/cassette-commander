@@ -1,12 +1,13 @@
 // ---------- flying: pull back, cross, and drop in. The ground covered at each moment is in proportion to how far out you are
-import { clamp, len, mix, ramp, sub } from '../maths.ts';
+import { clamp, len, mix, ramp, sub, unit, type Vec } from '../maths.ts';
 import { still } from '../page.ts';
-import { type Anchor, cam, eye, FAR, fly, lookAt, loose, onBody, onShips, setFlight, spotOf, stopPush } from './camera.ts';
+import { type Anchor, cam, eye, FAR, fly, lookAt, loose, onBody, OUT, onShips, setFlight, spotOf, stopPush } from './camera.ts';
 import { redraw } from './stage.ts';
 import { centre, G, posOf, type Ship } from '../war/fleets.ts';
 import { BODY, isStar } from '../war/galaxy.ts';
+import { MIDDLE, sectorOf } from '../war/milkyway.ts';
 
-export const goTo = (at: Anchor, d: number, quick?: boolean) => {
+export const goTo = (at: Anchor, d: number, quick?: boolean, facing?: Vec) => {
   const from = loose(eye),
     far = len(sub(eye, spotOf(at))),
     l0 = Math.log(cam.d),
@@ -16,6 +17,7 @@ export const goTo = (at: Anchor, d: number, quick?: boolean) => {
   redraw();
   if (quick || still.matches) {
     cam.d = d;
+    if (facing) cam.V = facing;
     setFlight(null);
     return;
   }
@@ -33,6 +35,7 @@ export const goTo = (at: Anchor, d: number, quick?: boolean) => {
     l1,
     rise,
     covered: covered.map((x) => x / covered[40]),
+    turn: facing && [cam.V, facing],
   });
 };
 
@@ -43,19 +46,24 @@ export const flying = (dt: number) => {
     i = Math.min(39, Math.floor(s * 40)),
     part = fly.covered[i] + (fly.covered[i + 1] - fly.covered[i]) * (s * 40 - i);
   cam.d = Math.exp(fly.l0 + (fly.l1 - fly.l0) * s + fly.rise * 4 * s * (1 - s));
+  if (fly.turn) cam.V = unit(mix(...fly.turn, s));
   lookAt(mix(spotOf(fly.from), spotOf(cam.at), part));
   if (fly.s === 1) setFlight(null);
   redraw();
 };
 
 // go to a place, or go there and follow it. Stars stand still, so there is nothing to follow
-const beside = (id: string) => (isStar(BODY[id]) ? 4.3 : 0.2);
+const beside = (id: string) => (sectorOf(id) ? FAR : isStar(BODY[id]) ? 4.3 : 0.2);
 export const visit = (id: string) => goTo({ b: id, p: [0, 0, 0] }, beside(id));
-export const flyBody = (id: string) => (isStar(BODY[id]) ? visit(id) : goTo(onBody(id), beside(id)));
+export const flyBody = (id: string) => (sectorOf(id) || isStar(BODY[id]) ? visit(id) : goTo(onBody(id), beside(id)));
 export const flyShips = (list: Ship[]) => {
   const c = centre(list, G.t),
     wide = Math.max(...list.map((s) => len(sub(posOf(s, G.t), c))));
   goTo(onShips(list.map((s) => s.id)), clamp(wide * 9, 0.05, FAR));
 };
 
-export const flyOut = () => goTo({ b: null, p: [0, 0, 0] }, FAR);
+// the galaxy is flat, so it is shown from well above
+export const flyOut = () => {
+  const flat = unit([cam.V[0], cam.V[1], 0]);
+  goTo({ b: null, p: MIDDLE }, OUT, false, unit([flat[0], flat[1], -1.15]));
+};

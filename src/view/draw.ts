@@ -1,10 +1,11 @@
 import { add, type Axes, cross, dot, len, mix, ramp, sub, TAU, unit, type Vec } from '../maths.ts';
 import { C } from '../settings.ts';
 import { cam, eye, R, see, type Seen, U, V } from './camera.ts';
-import { balls, type Mark } from './marks.ts';
+import { balls, bodies, type Mark } from './marks.ts';
 import { cx, cy, g, H } from './stage.ts';
 import { G } from '../war/fleets.ts';
 import { BODY, STARS, where } from '../war/galaxy.ts';
+import { sectorOf } from '../war/milkyway.ts';
 
 export const ink = (c: string, a: number, w: number, dash: number[] = []) => {
   g.strokeStyle = c;
@@ -85,6 +86,7 @@ export const SYSTEM = 1.35,
 
 // where a star or planet is on screen. From too far out to tell them apart, a planet's star stands for it
 export const disc = (id: string): Mark | null => {
+  if (sectorOf(id)) return bodies.find((q) => q.b === id) ?? null;
   const star = STARS[BODY[id].star],
     s = see(star.at);
   if (s && SYSTEM * s[2] < APART) id = star.id;

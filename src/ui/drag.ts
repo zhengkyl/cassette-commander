@@ -12,7 +12,7 @@ export interface Target {
 }
 
 export interface Press {
-  kind: 'order' | 'pan' | 'turn';
+  kind: 'order' | 'lend' | 'pan' | 'turn';
   x: number;
   y: number;
   x0: number;
@@ -25,6 +25,7 @@ export interface Press {
   base?: Vec;
   baseY: number;
   about?: Anchor; // the origin, while turning
+  way?: number[]; // the sectors a fleet would go through
 }
 
 interface Fingers {
@@ -57,6 +58,9 @@ export let gunners: number[] | null = null;
 export const setGunners = (ids: number[] | null) => {
   gunners = ids;
 };
+
+// a fleet being sent to another sector
+export const lending = () => (drag?.kind === 'lend' && drag.moved && drag.way ? { x: drag.x, y: drag.y, way: drag.way } : null);
 
 export const turning = () => (drag?.kind === 'turn' ? drag.about : undefined);
 

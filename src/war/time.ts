@@ -1,5 +1,6 @@
 import { withdraw } from './actions.ts';
 import { alive, G, GOAL, type Ship } from './fleets.ts';
+import { passed } from './front.ts';
 import { BODY, isStar, PLANETS, type Side } from './galaxy.ts';
 import { follow, lost, might, think, took, won } from './strategies.ts';
 
@@ -76,6 +77,7 @@ export const step = (dt: number) => {
     if (!a || !o || held('us') || held('them')) G.over = !o || held('us') ? 'won' : 'lost';
   }
   if (Math.floor(t / 2) > Math.floor((t - dt) / 2)) follow(); // every other hour is enough
+  passed(G.front, t);
   if (t > G.ai) {
     G.ai = t + 24 * (7 + Math.random() * 7);
     think();

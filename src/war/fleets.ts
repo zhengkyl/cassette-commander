@@ -1,5 +1,6 @@
 import { add, clamp, cross, dot, len, mix, mul, ramp, spin, sub, TAU, unit, type Vec, X, Y, Z } from '../maths.ts';
 import { TEXT } from '../text.ts';
+import { type Front, freshFront } from './front.ts';
 import { BODY, isStar, L, nearest, PLANETS, type Side, STARS, where } from './galaxy.ts';
 
 // a place: beside a body, or a spot in space when b is null
@@ -72,6 +73,7 @@ export interface War {
   oid: number;
   own: Record<string, Side | ''>;
   ships: Ship[];
+  front: Front; // the war outside this sector
   over?: 'won' | 'lost';
 }
 
@@ -182,6 +184,7 @@ export const fresh = (): War => ({
   plans: FLEETS.map(() => ({ kind: 'stay', to: null, why: 'done', warned: null, morale: 50 })),
   ai: 24 * 13,
   oid: 1,
+  front: freshFront(),
   own: Object.fromEntries(PLANETS.map((p) => [p.id, STARS[p.star].side || ''])),
   ships: SHIPS.map((_, id) => {
     const fleet = Math.floor(id / 12),

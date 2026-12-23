@@ -11,6 +11,7 @@ type Game = typeof import('../src/view/camera.ts') &
   typeof import('../src/view/mesh.ts') &
   typeof import('../src/war/fleets.ts') &
   typeof import('../src/war/galaxy.ts') &
+  typeof import('../src/war/milkyway.ts') &
   typeof import('../src/settings.ts') &
   typeof import('../src/ui/clock.ts') &
   typeof import('../src/ui/drag.ts') &
@@ -25,6 +26,7 @@ const MODULES = [
   'view/mesh',
   'war/fleets',
   'war/galaxy',
+  'war/milkyway',
   'settings',
   'ui/clock',
   'ui/drag',
@@ -67,8 +69,8 @@ const near = (a: number[], b: number[], by: number, what: string) =>
 
 test('it starts, draws and logs no errors at every zoom level', async () => {
   const { page, errors, frames } = await open();
-  for (const at of [null, 's0', 'p0-1']) {
-    await page.evaluate((id) => (id ? game.goTo(game.onBody(id), id[0] === 's' ? 4.3 : 0.2) : game.flyOut()), at);
+  for (const at of [null, 'g0', 's0', 'p0-1']) {
+    await page.evaluate((id) => (id ? game.visit(id) : game.flyOut()), at);
     await frames();
     const lit = await page.evaluate(() => {
       const c = document.getElementById('map') as HTMLCanvasElement,
@@ -275,17 +277,18 @@ test('dragging a fleet onto a star sends it there', async () => {
   }
 });
 
-test('F with nothing selected centers the planet, system or cluster you are in', async () => {
+test('F with nothing selected centers the planet, system, sector or galaxy you are in', async () => {
   const { page, frames } = await open();
-  for (const id of [null, 's0', 'p0-1']) {
+  const far: Record<string, number> = { g0: 62, s0: 4.3, 'p0-1': 0.2 };
+  for (const id of [null, 'g0', 's0', 'p0-1']) {
     await page.evaluate((b) => (b ? game.visit(b) : game.flyOut()), id);
     await frames();
     await page.evaluate(() => game.pan(200, 90));
     await page.keyboard.press('f');
     await frames();
-    const [middle, eye, d] = await page.evaluate((b) => [b ? game.where(b, game.G.t) : [0, 0, 0], game.eye, game.cam.d] as const, id);
+    const [middle, eye, d] = await page.evaluate((b) => [b ? game.where(b, game.G.t) : game.MIDDLE, game.eye, game.cam.d] as const, id);
     near(eye, middle, 1e-9, String(id));
-    assert.equal(d, id ? (id === 's0' ? 4.3 : 0.2) : 62);
+    assert.equal(d, id ? far[id] : 3200);
   }
 });
 

@@ -42,10 +42,10 @@ export const nextFleet = () => {
   flyShips(l);
 };
 
-// with nothing selected, back to the middle of the planet, system or cluster you are in
+// with nothing selected, back to the middle of the planet, system, sector or galaxy you are in
 export const flyChosen = () => {
-  const { s, p } = home(),
-    here = p || s;
+  const { g, s, p } = home(),
+    here = p || s || g;
   if (G.look) flyBody(G.look);
   else if (chosen().length) flyShips(chosen());
   else if (here) visit(here.id);

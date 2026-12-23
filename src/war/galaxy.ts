@@ -1,4 +1,5 @@
 import { TEXT } from '../text.ts';
+import { sectorOf } from './milkyway.ts';
 import { type Axes, cross, len, mul, rnd, sub, TAU, unit, type Vec } from '../maths.ts';
 
 export type Side = 'us' | 'them';
@@ -30,7 +31,7 @@ export interface Planet extends Axes {
 export type Body = Star | Planet;
 export const isStar = (b: Body): b is Star => 'at' in b;
 
-// ---------- the galaxy
+// ---------- the stars of the sector you play in
 export const L = 0.006;
 // where the stars are, in the order they are listed in text.json
 const PLACES: [number, number, number, Side?][] = [
@@ -97,6 +98,8 @@ export const DUST = Array.from({ length: 620 }, (_, i) =>
 );
 
 export const where = (id: string, t: number): Vec => {
+  const sector = sectorOf(id);
+  if (sector) return sector.at;
   const b = BODY[id];
   if (isStar(b)) return b.at;
   const s = STARS[b.star],

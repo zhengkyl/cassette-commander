@@ -10,7 +10,9 @@ import { type Hit, isFoe, REACH, same, under } from '../view/marks.ts';
 import { cv, cx, cy, F, redraw } from '../view/stage.ts';
 import { fireOn } from '../war/actions.ts';
 import { alive, type Destination, G, send, nearby, type Ship } from '../war/fleets.ts';
+import { dispatch, wayFor } from '../war/front.ts';
 import { BODY, isStar, PLANETS } from '../war/galaxy.ts';
+import { type Sector, sectorOf } from '../war/milkyway.ts';
 
 let last: { t: number; x: number; y: number; hit: Hit | null } | null = null, // the click before
   over: Hit | null = null; // what the pointer is on
@@ -43,10 +45,19 @@ const busiest = (id: string) => {
 };
 
 const aim = (d: Press, e: PointerEvent) => {
-  const to = under(e.clientX, e.clientY, REACH, (q) => 'b' in q || isFoe(q)),
+  const to = under(e.clientX, e.clientY, REACH, (q) => ('b' in q && !sectorOf(q.b)) || isFoe(q)),
     b = to && ('b' in to ? to.b : G.ships[to.ids[0]].loc.b),
     lifting = e.shiftKey && !!d.base;
   d.to = b && !lifting ? { b: busiest(b), p: [0, 0, 0], hit: true } : freePoint(d, e.clientX, e.clientY, lifting);
+  redraw();
+};
+
+// one of your fleets, on its way to the sector under the pointer
+const sectorAt = (hit: Hit | null): Sector | undefined => (hit && 'b' in hit ? sectorOf(hit.b) : undefined);
+const lend = (d: Press, x: number, y: number) => {
+  const from = sectorAt(d.hit)!.i,
+    way = wayFor(G.front, 'us', from, sectorAt(under(x, y, REACH))?.i ?? from);
+  d.way = way.length ? way : [from]; // no way there
   redraw();
 };
 
@@ -83,7 +94,9 @@ cv.addEventListener('pointerdown', (e) => {
   }
   const hit = under(e.clientX, e.clientY, REACH, gunners ? isFoe : undefined),
     own = !!hit && 'ids' in hit && hit.side === 'us' && !e.button,
-    kind = own ? 'order' : e.button === 2 || e.shiftKey ? 'pan' : 'turn';
+    sector = sectorAt(hit),
+    lends = !!sector && G.front.posts[sector.i].us > 0 && !e.button && !e.shiftKey,
+    kind = own ? 'order' : lends ? 'lend' : e.button === 2 || e.shiftKey ? 'pan' : 'turn';
   setDrag({
     kind,
     x: e.clientX,
@@ -121,6 +134,7 @@ cv.addEventListener('pointermove', (e) => {
     dy = y - drag.y;
   Object.assign(drag, { moved: true, x, y });
   if (drag.kind === 'order') aim(drag, e);
+  else if (drag.kind === 'lend') lend(drag, x, y);
   else if (drag.kind === 'pan') pan(dx, dy);
   else turn(dx, dy, drag.about);
 });
@@ -134,6 +148,7 @@ const lift = (e: PointerEvent) => {
   if (!d || d.kind === 'pinch' || e.type === 'pointercancel') return;
   let h = d.hit;
   if (d.moved) {
+    if (d.way) dispatch(G.front, 'us', d.way[0], d.way.at(-1)!, G.t);
     if (d.to) give(d.ids.map((i) => G.ships[i]).filter(alive), d.to);
     return;
   }

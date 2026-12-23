@@ -32,7 +32,8 @@ Ships and fleets are always dots with labels.
 
 ## Each zoom level has its own shape
 
-- **Cluster:** a 3D blob of stars around three axes that run both ways.
+- **Galaxy:** a flat disc seen from above, its stars colored by who holds them, with lanes between sectors.
+- **Sector:** a 3D blob of stars around three axes that run both ways.
 - **System:** a flat disc of orbits over the gravity mesh.
 - **Planet:** the same mesh close up, with fleets on rings tilted in any direction.
 
@@ -74,6 +75,16 @@ Every fleet, yours or the enemy's, follows a strategy by itself until it is chan
 - A commander is three drawings in `faces/`: `NAME-base.svg`, `NAME-blink.svg` and `NAME-open.svg`. `face` in `text.json` says who uses which. They are 320 wide with the same top left corner, and only the eyes or the mouth change. Above 240 down only the eyes may differ, and below it only the mouth and jaw, so that both can move at once.
 - They talk for the first few seconds of a call, nod a few pixels on some words, and blink now and then. All of it moves about six times a second.
 - The `[MOCK: fleet calls]` button makes a fleet call at once. Remove it when this is settled.
+
+## Being tried: the galaxy
+
+The levels are galaxy, sector, system and planet. What used to be the cluster is now one sector of 28. The arms are only names, not a level.
+
+- `src/war/milkyway.ts` lays out the disc, the sectors and the lanes. The arms and the bar follow the real Milky Way, and the home sector sits where the Sun does. Sectors are drawn far too big, or they could not be seen.
+- `src/war/front.ts` is a MOCK. It only counts fleets, and is not tied to the war inside the home sector. Only that sector has systems to go into.
+- One dot is one fleet. Dragging from a sector with fleets of yours sends one along the lanes, which takes weeks. Fleets cannot pass through a sector the enemy wholly holds.
+- In simulated wars in one sector with strategies that lose to the enemy's, 4 fleets against 3 did about as badly as 3 against 3, and 5 against 3 won most, except on Guard, which never wins however many there are.
+- The Galaxy button shows the disc from well above, since it is flat. The wheel keeps the angle you have.
 
 ## Tried and dropped
 

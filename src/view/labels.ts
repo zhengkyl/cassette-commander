@@ -2,7 +2,7 @@
 import { still } from '../page.ts';
 import { C, LAY } from '../settings.ts';
 import { hover, ordering } from '../ui/drag.ts';
-import { cam } from './camera.ts';
+import { cam, EDGE } from './camera.ts';
 import { groups, REACH, type Tag, under } from './marks.ts';
 import { g, H, redraw, W } from './stage.ts';
 import { BODY, STARS } from '../war/galaxy.ts';
@@ -27,6 +27,7 @@ export const remeasure = () => {
 // the viewing distance. Out in the cluster only the nearest few are within it, and inside a system whatever is near where you
 // look. Names show within it, and clicks and zooming go by it too
 const sight = (tags: Tag[]) => {
+  if (cam.d > EDGE) return; // sectors decide for themselves
   const out = cam.d > 5,
     on = tags.flatMap((l) => (l.of && l.x > 0 && l.y > 0 && l.x < W && l.y < H ? [l.of.z] : [])).sort((a, b) => a - b),
     cap = W < 700 ? 5 : 7,
