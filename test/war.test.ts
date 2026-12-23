@@ -1,10 +1,11 @@
 // The war itself, run without a browser: orders, orbits, battles, capturing and winning
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import NAMES from '../names.json' with { type: 'json' };
 import { len, sub } from '../src/maths.ts';
 import { ACTIONS, actionsFor, fireOn, type Name } from '../src/war/actions.ts';
 import { answer, choices } from '../src/war/calls.ts';
-import { fresh, G, GOAL, newWar, posOf, send, setWar } from '../src/war/fleets.ts';
+import { fresh, G, GOAL, newWar, posOf, send, setWar, SQUADS } from '../src/war/fleets.ts';
 import { type Side, PLANETS, STARS, where } from '../src/war/galaxy.ts';
 import { title } from '../src/war/names.ts';
 import { step } from '../src/war/time.ts';
@@ -23,6 +24,28 @@ const run = (hours: number, until: () => unknown = () => false) => {
 const calm = () => {
   G.ai = Infinity;
 };
+
+test('names.json names every star, fleet, squadron and ship once', () => {
+  const { stars, planets, fleets } = NAMES,
+    all = [...fleets.yours, ...fleets.enemy];
+  assert.deepEqual([stars.yours.length, stars.unclaimed.length, stars.enemy.length, planets.length], [3, 8, 3, 5]);
+  assert.deepEqual([fleets.yours.length, fleets.enemy.length], [3, 3]);
+  for (const f of all)
+    assert.deepEqual(
+      Object.values(f.squadrons).map((l) => l.length),
+      [4, 4, 4],
+      f.name,
+    );
+  const names = [
+    ...Object.values(stars).flat(),
+    ...all.flatMap((f) => [f.name, ...Object.keys(f.squadrons), ...Object.values(f.squadrons).flat()]),
+  ];
+  assert.deepEqual(
+    names.filter((n, i) => !n || names.indexOf(n) !== i),
+    [],
+    'missing or used twice',
+  );
+});
 
 test('the cluster is the same every time', () => {
   assert.equal(STARS.length, 14);
@@ -46,7 +69,7 @@ test('ordered ships leave from where they are and arrive on time', () => {
   const list = fleet(0),
     before = list.map((s) => posOf(s, G.t)),
     takes = send(list, { b: 'p4-1' })!;
-  list.forEach((s, i) => assert.ok(len(sub(posOf(s, G.t), before[i])) < 1e-9, s.name + ' jumped'));
+  list.forEach((s, i) => assert.ok(len(sub(posOf(s, G.t), before[i])) < 1e-9, s.id + ' jumped'));
   run(takes + 1);
   for (const s of list) {
     assert.equal(s.mv, null);
@@ -60,7 +83,7 @@ test('a squadron can be sent off alone, and redirected on the way', () => {
   const squad = fleet(0).slice(0, 4),
     rest = fleet(0).slice(4);
   send(squad, { b: 'p4-1' });
-  assert.equal(title(squad), 'Ash Squadron');
+  assert.equal(title(squad), SQUADS[0] + ' Squadron');
   run(20);
   const before = posOf(squad[0], G.t);
   send(squad, { b: 'p5-0' });
@@ -73,7 +96,7 @@ test('ships at a planet stay on their ring as it turns', () => {
   for (const s of G.ships) {
     const far = (t: number) => len(sub(posOf(s, t), where(s.loc.b!, t))),
       r = far(G.t);
-    for (const later of [7, 100, 5000]) assert.ok(Math.abs(far(G.t + later) - r) < 1e-9, s.name + ' left its ring');
+    for (const later of [7, 100, 5000]) assert.ok(Math.abs(far(G.t + later) - r) < 1e-9, s.id + ' left its ring');
   }
 });
 

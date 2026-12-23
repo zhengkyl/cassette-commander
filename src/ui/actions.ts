@@ -1,18 +1,12 @@
 // ---------- what you can tell the selected ships to do, listed under their hulls. Each has a key
+import NAMES from '../../names.json' with { type: 'json' };
 import { $ } from '../page.ts';
 import { gunners, setGunners } from './drag.ts';
 import { redraw } from '../view/stage.ts';
 import { type Action, ACTIONS, actionsFor, type Name } from '../war/actions.ts';
 import { chosen } from '../war/names.ts';
 
-// PLACEHOLDER names, for the owner to write
-const TEXT: Record<Name, [key: string, name: string]> = {
-  stop: ['s', '[Stop]'],
-  withdraw: ['w', '[Withdraw]'],
-  gather: ['g', '[Gather]'],
-  target: ['t', '[Target]'],
-  burn: ['b', '[Burn]'],
-};
+const KEYS: Record<Name, string> = { stop: 's', withdraw: 'w', gather: 'g', target: 't', burn: 'b' };
 
 const box = $('acts');
 const ours = () => (chosen()[0]?.side === 'us' ? chosen() : []);
@@ -27,7 +21,7 @@ const act = (name: Name) => {
 };
 
 export const actKey = (key: string) => {
-  const name = (Object.keys(TEXT) as Name[]).find((n) => TEXT[n][0] === key);
+  const name = (Object.keys(KEYS) as Name[]).find((n) => KEYS[n] === key);
   if (name) act(name);
 };
 
@@ -39,7 +33,7 @@ export const showActions = () => {
   box.hidden = !l.length || !!gunners;
   if (key !== shown)
     box.innerHTML = list
-      .map(([n]) => `<button type="button" data-a="${n}"><kbd>${TEXT[n][0].toUpperCase()}</kbd>${TEXT[n][1]}</button>`)
+      .map(([n]) => `<button type="button" data-a="${n}"><kbd>${KEYS[n].toUpperCase()}</kbd>${NAMES.actions[n]}</button>`)
       .join('');
   shown = key;
   for (const [n, a] of list) {

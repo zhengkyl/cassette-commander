@@ -1,14 +1,14 @@
 // ---------- names for whatever a dot stands for
-import { alive, FLEETS, G, type Loc, type Ship, SQUADS } from './fleets.ts';
+import { alive, FLEETS, G, type Loc, type Ship, SHIPS, SQUADS } from './fleets.ts';
 import { BODY, nearest, STARS } from './galaxy.ts';
 
 export const title = (list: Ship[]) => {
   const fl = [...new Set(list.map((s) => s.fleet))];
   if (fl.length > 2) return fl.length + ' fleets';
-  if (fl.length === 2) return fl.map((f) => FLEETS[f].name.replace(' Fleet', '')).join(' and ') + (list[0].side === 'us' ? ' Fleets' : '');
+  if (fl.length === 2) return fl.map((f) => FLEETS[f].name).join(' and ');
   const all = G.ships.filter((s) => s.fleet === fl[0] && alive(s));
   if (all.length === list.length && list.length) return FLEETS[fl[0]].name;
-  if (list.length === 1) return list[0].name;
+  if (list.length === 1) return SHIPS[list[0].id];
   const sq = [...new Set(list.map((s) => s.squad))];
   if (sq.length === 1 && G.ships.filter((s) => s.squad === sq[0] && alive(s)).length === list.length) return SQUADS[sq[0]] + ' Squadron';
   return FLEETS[fl[0]].name + ', ' + list.length + ' ships';

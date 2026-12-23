@@ -1,4 +1,5 @@
 // ---------- a fleet's commander on camera, asking what to do next
+import NAMES from '../../names.json' with { type: 'json' };
 import { $, put, still } from '../page.ts';
 import { setPlan } from './drag.ts';
 import { drawFace, LOOKS } from './face.ts';
@@ -9,10 +10,7 @@ import { alive, FLEETS, G } from '../war/fleets.ts';
 import { BODY } from '../war/galaxy.ts';
 import { span } from '../war/names.ts';
 
-// PLACEHOLDER text, for the owner to write
-const TEXT: Record<Kind, string> = { claim: '[Claim]', attack: '[Attack]', defend: '[Defend]', stay: '[Stay]' };
-const NAMES = ['[PLACEHOLDER: name 1]', '[PLACEHOLDER: name 2]', '[PLACEHOLDER: name 3]'];
-const LINE = '[PLACEHOLDER: what the commander says]';
+const TEXT: Record<Kind, string> = NAMES.answers;
 
 const cam = $<HTMLCanvasElement>('cam'),
   list = $('choices'),
@@ -57,8 +55,8 @@ export const showCall = () => {
   if (fleet < 0) return;
   film();
   put($('cname'), FLEETS[fleet].name);
-  put($('cwho'), NAMES[fleet]);
-  put($('csays'), LINE);
+  put($('cwho'), NAMES.fleets.yours[fleet].commander);
+  put($('csays'), NAMES.fleets.yours[fleet].says);
   offers = choices(fleet);
   const key = offers.map((o) => o.kind + o.b).join();
   if (key !== shown) {

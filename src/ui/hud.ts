@@ -6,7 +6,7 @@ import { lights, speed } from './clock.ts';
 import { home } from '../view/camera.ts';
 import { flyOut, visit } from '../view/flight.ts';
 import { cv } from '../view/stage.ts';
-import { alive, G, moving, newWar, type Ship, SQUADS } from '../war/fleets.ts';
+import { alive, G, moving, newWar, type Ship, SHIPS, SQUADS } from '../war/fleets.ts';
 import { type Body, BODY, isStar, PLANETS, type Side } from '../war/galaxy.ts';
 import { chosen, placeName, span, stamp, title } from '../war/names.ts';
 
@@ -39,7 +39,7 @@ export const panel = () => {
     rows =
       squads.length > 1
         ? squads.map((q): Row => [SQUADS[q], l.filter((s) => s.squad === q)])
-        : l.map((s): Row => [l.length > 1 ? s.name : 'Hull', [s]]);
+        : l.map((s): Row => [l.length > 1 ? SHIPS[s.id] : 'Hull', [s]]);
   const key = rows.map(([n, m]) => n + m.map((s) => s.id)).join();
   if (key !== shown) $('hulls').innerHTML = rows.map(([n, m]) => `<span>${n}</span><i>${'<b></b>'.repeat(m.length)}</i>`).join('');
   shown = key;

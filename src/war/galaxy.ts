@@ -1,3 +1,4 @@
+import NAMES from '../../names.json' with { type: 'json' };
 import { type Axes, cross, len, mul, rnd, sub, TAU, unit, type Vec } from '../maths.ts';
 
 export type Side = 'us' | 'them';
@@ -29,28 +30,29 @@ export type Body = Star | Planet;
 export const isStar = (b: Body): b is Star => 'at' in b;
 
 // ---------- the galaxy
-export const L = 0.006,
-  ROMAN = ['I', 'II', 'III', 'IV', 'V'];
-const PLACES: [string, number, number, number, Side?][] = [
-  ['Kestrel', -8.0, 7.0, -11.6, 'us'],
-  ['Halden', -12.1, 8.2, 8.0, 'us'],
-  ['Tansy', -6.4, 13.1, -0.7, 'us'],
-  ['Marrow', -6.1, -12.7, -0.1],
-  ['Ophir', 1.7, 13.5, -8.8],
-  ['Quill', -2.5, 0.6, -3.8],
-  ['Lumen', 2.7, 3.3, -14.0],
-  ['Anser', -4.0, -5.7, 8.8],
-  ['Corvane', 2.0, -7.9, -10.1],
-  ['Vesper', -1.7, 2.9, 16.6],
-  ['Sable', 2.7, 15.4, 5.9],
-  ['Ironwood', 2.7, 3.5, 6.1, 'them'],
-  ['Cinder', 6.6, -7.2, 3.3, 'them'],
-  ['Thole', 11.2, -1.2, -7.7, 'them'],
+export const L = 0.006;
+// where the stars are, in the order they are listed in names.json
+const PLACES: [number, number, number, Side?][] = [
+  [-8.0, 7.0, -11.6, 'us'],
+  [-12.1, 8.2, 8.0, 'us'],
+  [-6.4, 13.1, -0.7, 'us'],
+  [-6.1, -12.7, -0.1],
+  [1.7, 13.5, -8.8],
+  [-2.5, 0.6, -3.8],
+  [2.7, 3.3, -14.0],
+  [-4.0, -5.7, 8.8],
+  [2.0, -7.9, -10.1],
+  [-1.7, 2.9, 16.6],
+  [2.7, 15.4, 5.9],
+  [2.7, 3.5, 6.1, 'them'],
+  [6.6, -7.2, 3.3, 'them'],
+  [11.2, -1.2, -7.7, 'them'],
 ];
-export const STARS: Star[] = PLACES.map(([name, x, y, z, side], i) => {
+const CALLED = [...NAMES.stars.yours, ...NAMES.stars.unclaimed, ...NAMES.stars.enemy];
+export const STARS: Star[] = PLACES.map(([x, y, z, side], i) => {
   const n = unit([(rnd() - 0.5) * 0.6, (rnd() - 0.5) * 0.6, 1]),
     u = unit(cross(n, [0.2, 1, 0.1]));
-  return { id: 's' + i, name, at: [x, y, z], r: 0.03 + rnd() * 0.012, n, u, v: cross(n, u), side, star: i };
+  return { id: 's' + i, name: CALLED[i], at: [x, y, z], r: 0.03 + rnd() * 0.012, n, u, v: cross(n, u), side, star: i };
 });
 
 // a random direction, and three directions square to each other built on it
@@ -69,7 +71,7 @@ export const PLANETS: Planet[] = STARS.flatMap((s, i) =>
     const R = (0.2 + k * 0.2 + rnd() * 0.08) * (1 + k * 0.08);
     return {
       id: 'p' + i + '-' + k,
-      name: s.name + ' ' + ROMAN[k],
+      name: s.name + ' ' + NAMES.planets[k],
       star: i,
       R,
       a: rnd() * TAU,

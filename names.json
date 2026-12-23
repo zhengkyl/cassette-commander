@@ -1,0 +1,81 @@
+{
+  "stars": {
+    "yours": ["Kestrel", "Halden", "Tansy"],
+    "unclaimed": ["Marrow", "Ophir", "Quill", "Lumen", "Anser", "Corvane", "Vesper", "Sable"],
+    "enemy": ["Ironwood", "Cinder", "Thole"]
+  },
+  "planets": ["I", "II", "III", "IV", "V"],
+  "fleets": {
+    "yours": [
+      {
+        "name": "First Fleet",
+        "commander": "[PLACEHOLDER: name 1]",
+        "says": "[PLACEHOLDER: what the commander says]",
+        "squadrons": {
+          "Ash": ["Resolute", "Dauntless", "Halcyon", "Swift"],
+          "Birch": ["Argus", "Tamar", "Bellona", "Curlew"],
+          "Cedar": ["Merlin", "Osprey", "Petrel", "Sandpiper"]
+        }
+      },
+      {
+        "name": "Second Fleet",
+        "commander": "[PLACEHOLDER: name 2]",
+        "says": "[PLACEHOLDER: what the commander says]",
+        "squadrons": {
+          "Dawn": ["Alcyone", "Thunderer", "Hermes", "Orion"],
+          "Ember": ["Minotaur", "Achilles", "Ajax", "Defiance"],
+          "Frost": ["Prudent", "Vanguard", "Zealous", "Goliath"]
+        }
+      },
+      {
+        "name": "Third Fleet",
+        "commander": "[PLACEHOLDER: name 3]",
+        "says": "[PLACEHOLDER: what the commander says]",
+        "squadrons": {
+          "Gale": ["Audacious", "Majestic", "Theseus", "Leander"],
+          "Harbour": ["Culloden", "Swiftsure", "Spartan", "Euryalus"],
+          "Isle": ["Naiad", "Phoebe", "Sirius", "Pickle"]
+        }
+      }
+    ],
+    "enemy": [
+      {
+        "name": "Hammer",
+        "squadrons": {
+          "Slag": ["Adder", "Badger", "Cutter", "Drover"],
+          "Flint": ["Edge", "Furnace", "Grapnel", "Hatchet"],
+          "Coke": ["Ingot", "Jackal", "Kiln", "Lathe"]
+        }
+      },
+      {
+        "name": "Anvil",
+        "squadrons": {
+          "Rivet": ["Mallet", "Nail", "Ore", "Pike"],
+          "Forge": ["Quench", "Rasp", "Spike", "Tack"],
+          "Bellows": ["Umber", "Vise", "Welder", "Axle"]
+        }
+      },
+      {
+        "name": "Tongs",
+        "squadrons": {
+          "Tine": ["Bolt", "Clamp", "Drill", "Etcher"],
+          "Wedge": ["File", "Gouge", "Hasp", "Iron"],
+          "Burr": ["Jig", "Knurl", "Latch", "Mortar"]
+        }
+      }
+    ]
+  },
+  "actions": {
+    "stop": "[Stop]",
+    "withdraw": "[Withdraw]",
+    "gather": "[Gather]",
+    "target": "[Target]",
+    "burn": "[Burn]"
+  },
+  "answers": {
+    "claim": "[Claim]",
+    "attack": "[Attack]",
+    "defend": "[Defend]",
+    "stay": "[Stay]"
+  }
+}

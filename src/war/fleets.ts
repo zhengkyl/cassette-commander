@@ -1,4 +1,5 @@
 import { add, clamp, cross, dot, len, mix, mul, ramp, spin, sub, TAU, unit, type Vec, X, Y, Z } from '../maths.ts';
+import NAMES from '../../names.json' with { type: 'json' };
 import { BODY, isStar, L, nearest, PLANETS, type Side, STARS, where } from './galaxy.ts';
 
 // a place: beside a body, or a spot in space when b is null
@@ -24,7 +25,6 @@ export interface Move {
 
 export interface Ship {
   id: number;
-  name: string;
   fleet: number;
   squad: number;
   side: Side;
@@ -60,40 +60,17 @@ export interface War {
   over?: 'won' | 'lost';
 }
 
-// ---------- the fleets: 3 a side, each 3 squadrons of 4 ships
-const HOMES: [string, Side, string][] = [
-  ['First Fleet', 'us', 'p0-1'],
-  ['Second Fleet', 'us', 'p1-0'],
-  ['Third Fleet', 'us', 'p2-1'],
-  ['Hammer', 'them', 'p11-1'],
-  ['Anvil', 'them', 'p12-1'],
-  ['Tongs', 'them', 'p13-0'],
-];
-export const FLEETS = HOMES.map(([name, side, at], id) => ({ id, name, side, at }));
-export const SQUADS = [
-  'Ash',
-  'Birch',
-  'Cedar',
-  'Dawn',
-  'Ember',
-  'Frost',
-  'Gale',
-  'Harbour',
-  'Isle',
-  'Slag',
-  'Flint',
-  'Coke',
-  'Rivet',
-  'Forge',
-  'Bellows',
-  'Tine',
-  'Wedge',
-  'Burr',
-];
-const NAMES =
-  'Resolute Dauntless Halcyon Swift Argus Tamar Bellona Curlew Merlin Osprey Petrel Sandpiper Alcyone Thunderer Hermes Orion Minotaur Achilles Ajax Defiance Prudent Vanguard Zealous Goliath Audacious Majestic Theseus Leander Culloden Swiftsure Spartan Euryalus Naiad Phoebe Sirius Pickle Adder Badger Cutter Drover Edge Furnace Grapnel Hatchet Ingot Jackal Kiln Lathe Mallet Nail Ore Pike Quench Rasp Spike Tack Umber Vise Welder Axle Bolt Clamp Drill Etcher File Gouge Hasp Iron Jig Knurl Latch Mortar'.split(
-    ' ',
-  );
+// ---------- the fleets: 3 a side, each 3 squadrons of 4 ships. What they are called is in names.json
+const HOMES = ['p0-1', 'p1-0', 'p2-1', 'p11-1', 'p12-1', 'p13-0'];
+export const FLEETS = [...NAMES.fleets.yours, ...NAMES.fleets.enemy].map(({ name, squadrons }, id) => ({
+  id,
+  name,
+  squadrons,
+  side: (id < NAMES.fleets.yours.length ? 'us' : 'them') as Side,
+  at: HOMES[id],
+}));
+export const SQUADS = FLEETS.flatMap((f) => Object.keys(f.squadrons));
+export const SHIPS = FLEETS.flatMap((f) => Object.values(f.squadrons).flat());
 const SPOT: Vec[] = [
     [0.42, 0, 0],
     [0, 0.42, 0.12],
@@ -189,11 +166,11 @@ export const fresh = (): War => ({
   ai: 24 * 13,
   oid: 1,
   own: Object.fromEntries(PLANETS.map((p) => [p.id, STARS[p.star].side || ''])),
-  ships: NAMES.slice(0, 72).map((name, id) => {
+  ships: SHIPS.map((_, id) => {
     const fleet = Math.floor(id / 12),
       squad = Math.floor(id / 4),
       f = FLEETS[fleet],
-      s: Ship = { id, name, fleet, squad, side: f.side, hull: 100, mv: null, tg: -1, loc: { b: null, p: [0, 0, 0] } };
+      s: Ship = { id, fleet, squad, side: f.side, hull: 100, mv: null, tg: -1, loc: { b: null, p: [0, 0, 0] } };
     s.loc = berths([s], { b: f.at }, 273, 0)[0];
     return s;
   }),
