@@ -1,9 +1,9 @@
 // ---------- names for whatever a dot stands for
 import { fill, TEXT } from '../text.ts';
-import { alive, FLEETS, G, type Loc, type Ship, SHIPS, SQUADS } from './fleets.ts';
+import { alive, FLEETS, G, type Loc, moving, type Ship, SHIPS, SQUADS } from './fleets.ts';
 import { BODY, nearest, STARS } from './galaxy.ts';
 
-const { ships, time, places } = TEXT;
+const { ships, time, places, selection } = TEXT;
 export const title = (list: Ship[]) => {
   const fl = [...new Set(list.map((s) => s.fleet))];
   if (fl.length > 2) return fill(ships.fleets, { count: fl.length });
@@ -38,4 +38,12 @@ export const placeName = (loc: Loc) => {
   if (loc.b) return BODY[loc.b].name;
   const [s, d] = nearest(STARS, loc.p, 0);
   return d < 2.5 ? fill(places.near, { star: s.name }) : places.deep;
+};
+
+// where they are, or are going
+export const doing = (l: Ship[]) => {
+  const m = l.find(moving),
+    { loc } = m ?? l[0],
+    say = m ? selection.going : loc.b && G.fights[loc.b] ? selection.fighting : selection.at;
+  return fill(say, { place: placeName(loc), time: m ? span(m.mv.t1 - G.t) : '' });
 };

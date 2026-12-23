@@ -58,11 +58,12 @@ Ships, squadrons and fleets can do more than go somewhere: stop, withdraw when b
 A fleet that takes a world with all its ships calls in and waits to be told what is next. The rules are in `src/war/calls.ts`.
 
 - Time slows to the turtle's speed, unless turtle mode is off. Picking a speed overrides it for that call, as in a battle.
-- The commander appears in a panel at the top right, black lines on orange. A click on the picture goes to the fleet. The fleet's dot has waves over it, and the view never moves by itself.
+- Each of your fleets has a window at the top right, stacked and always there. Closed, it is one line: the fleet and where it is or is going, with waves beside the name of one that is calling. One is open at a time.
+- A call opens its fleet's window by itself, unless you have another open. Closing the window puts the call away without answering it.
+- An open window shows the commander, black lines on orange. A click on the picture goes to the fleet. The fleet's dot has waves over it, and the view never moves by itself.
 - A commander is three drawings in `faces/`: `NAME-base.svg`, `NAME-blink.svg` and `NAME-open.svg`. `face` in `text.json` says who uses which. They are 320 wide with the same top left corner, and only the eyes or the mouth change. Above 240 down only the eyes may differ, and below it only the mouth and jaw, so that both can move at once.
 - They talk for the first few seconds, nod a few pixels on some words, and blink now and then. All of it moves about six times a second.
 - The choices are the nearest world to claim, to attack and to defend, and staying. Each shows how long it takes and the enemy ships there or on their way. Pointing at one shows its course on the map. An order given on the map is an answer too.
-- Several fleets wait their turn.
 - The `[MOCK: fleet calls]` button makes a fleet call at once. Remove it when this is settled.
 
 ## Tried and dropped

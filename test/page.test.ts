@@ -418,7 +418,7 @@ test('a fleet calling in slows time, shows where each choice leads, and goes whe
     page.evaluate(async () => {
       const show = new Set<string>();
       for (let n = 0; n < 40; n++) {
-        game.act(n);
+        game.act(n, true);
         const on = [...document.querySelectorAll<HTMLImageElement>('#head img:not([hidden])')];
         await Promise.all(on.map((i) => i.decode()));
         show.add(on.map((i) => i.id).join('+'));
@@ -441,6 +441,42 @@ test('a fleet calling in slows time, shows where each choice leads, and goes whe
   await page.waitForSelector('#call:not([hidden])');
   await page.evaluate(() => game.speed(4));
   assert.equal(await page.evaluate(() => game.pace()), 4);
+  assert.deepEqual(errors, []);
+});
+
+test('one fleet window is open at a time, and a call waits while you use another', async () => {
+  const { page, errors } = await open();
+  const now = () =>
+      page.evaluate(() => [
+        document.querySelector<HTMLElement>('.bar[aria-expanded=true]')?.dataset.f ?? '',
+        [...document.querySelectorAll<HTMLElement>('.bar.calling')].map((b) => b.dataset.f).join(),
+      ]),
+    call = async (...fleets: number[]) => {
+      await page.evaluate((f) => (game.G.calls = f), fleets);
+      await page.waitForFunction((n) => document.querySelectorAll('.bar.calling').length === n, fleets.length);
+    },
+    press = (f: number) => page.click(`.bar[data-f="${f}"]`);
+  assert.deepEqual(await now(), ['', '']);
+  await press(1);
+  assert.deepEqual(await now(), ['1', '']);
+  assert.equal(await page.locator('#choices button').count(), 0);
+  await call(0, 2);
+  assert.deepEqual(await now(), ['1', '0,2']);
+  await press(1);
+  assert.deepEqual(await now(), ['0', '0,2']);
+  // putting a call away moves on to the next, and it can still be opened again
+  await press(0);
+  assert.deepEqual(await now(), ['2', '0,2']);
+  await press(2);
+  assert.deepEqual(await now(), ['', '0,2']);
+  await press(0);
+  await page.click('#choices button:last-child');
+  assert.deepEqual(await now(), ['', '2']);
+  // a window that is open when its own fleet calls shows the choices
+  await call();
+  await press(1);
+  await call(1);
+  await page.waitForSelector('#choices button');
   assert.deepEqual(errors, []);
 });
 

@@ -18,9 +18,9 @@ export const cast = (who: string) => {
   img('open').src = file(who, 'open');
 };
 
-export const act = (step: number) => {
+export const act = (step: number, talking: boolean) => {
   const n = still.matches ? 0 : step,
-    says = n > 0 && n < TALK,
+    says = talking && n > 0 && n < TALK,
     shut = n % BLINK === BLINK - 1,
     open = says && !!MOUTH[n % MOUTH.length];
   img('up').hidden = shut;

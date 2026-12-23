@@ -2,26 +2,19 @@ import { $, put } from '../page.ts';
 import { C, LAY } from '../settings.ts';
 import { fill, TEXT } from '../text.ts';
 import { ball, showLevel } from './ball.ts';
-import { showCall } from './call.ts';
+import { showFleets } from './windows.ts';
 import { lights, speed } from './clock.ts';
 import { hulls } from './hulls.ts';
 import { home } from '../view/camera.ts';
 import { flyOut, visit } from '../view/flight.ts';
 import { cv } from '../view/stage.ts';
-import { alive, G, moving, newWar, type Ship } from '../war/fleets.ts';
+import { alive, G, newWar } from '../war/fleets.ts';
 import { type Body, BODY, isStar, PLANETS, type Side } from '../war/galaxy.ts';
-import { chosen, placeName, span, stamp, title } from '../war/names.ts';
+import { chosen, doing, stamp, title } from '../war/names.ts';
 
 const { selection, places, end } = TEXT;
 
 // what is selected, bottom left
-const doing = (l: Ship[]) => {
-  const m = l.find(moving),
-    { loc } = m ?? l[0],
-    say = m ? selection.going : loc.b && G.fights[loc.b] ? selection.fighting : selection.at;
-  return fill(say, { place: placeName(loc), time: m ? span(m.mv.t1 - G.t) : '' });
-};
-
 const holding = (b: Body) => {
   if (!isStar(b)) return { us: selection.yours, them: selection.enemy, '': selection.unclaimed }[G.own[b.id]];
   const w = PLANETS.filter((p) => p.star === b.star),
@@ -59,7 +52,7 @@ export const hud = () => {
   put($('time'), stamp(G.t));
   lights();
   showLevel();
-  showCall();
+  showFleets();
   panel();
   $('c1').hidden = !s;
   $('c2').hidden = !p;
