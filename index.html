@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fleet command</title>
+    <meta
+      name="claude:search"
+      content="A real-time space war game drawn in glowing vector lines on black. You command fleets shown as labelled dots and zoom without a break from a whole star cluster, to a star system, to single ships around a planet. Drag a dot to send it somewhere, double-click anything to lock the view onto it, and set how fast time runs. A small ball shows how you are tilted against the galaxy. Similar to an admiral's plotting table or a space grand strategy game."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap" />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <canvas id="map" tabindex="0" aria-label="3D star map with your fleets"></canvas>
+    <div id="top">
+      <div id="time"></div>
+      <div id="spd" role="group" aria-label="Speed of time"></div>
+      <button id="fight" type="button" hidden></button>
+    </div>
+    <nav id="crumbs" aria-label="Where you are">
+      <button id="c0" type="button">Cluster</button><button id="c1" type="button" hidden></button
+      ><button id="c2" type="button" hidden></button>
+    </nav>
+    <section id="sel" aria-label="Selection" aria-live="polite" hidden>
+      <p id="sname"></p>
+      <p id="sline"></p>
+      <div id="hulls"></div>
+    </section>
+    <section id="end" role="alertdialog" aria-labelledby="eh" hidden>
+      <h2 id="eh"></h2>
+      <p id="ep"></p>
+      <button id="again" type="button">Start a new war</button>
+    </section>
+    <button id="ball" type="button"><span id="level"></span></button>
+    <div id="opts">
+      <button id="layers-b" type="button" aria-expanded="false" aria-controls="layers">Layers</button
+      ><button id="colors-b" type="button" aria-expanded="false" aria-controls="colors">Colors</button>
+    </div>
+    <section id="layers" aria-label="Layers" hidden></section>
+    <section id="colors" aria-label="Colors" hidden></section>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

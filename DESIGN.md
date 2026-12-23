@@ -21,7 +21,7 @@ Cassette futurism, by way of old vector displays: bright flat lines on black.
 | Pale blue | `#8CD2FF` | Spare |
 | Dark blue | `#1C38E8` | Spare |
 
-The defaults live in `ROLES` in `src/core.js`. Players can change them in the Colors panel.
+The defaults live in `ROLES` in `src/settings.ts`. Players can change them in the Colors panel.
 
 ## The screen
 
@@ -57,4 +57,3 @@ Ships and fleets are always dots with labels.
 4. **Supply:** fleets weaken far from worlds they hold, so routes and choke points matter.
 5. The enemy only takes the nearest world where it is not outnumbered.
 6. The goal of two thirds of the worlds is not shown until the war ends.
-7. Move to TypeScript and modules, with the war separate from the drawing.

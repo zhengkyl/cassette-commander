@@ -1,14 +1,41 @@
+import { clamp, len, sub } from '../maths.ts';
+import { still } from '../page.ts';
+import { C, LAY } from '../settings.ts';
+import { see, type Seen } from './camera.ts';
+import { ink } from './draw.ts';
+import { g, H, redraw, W } from './stage.ts';
+import { G } from '../war/fleets.ts';
+import { PLANETS, type Side, STARS } from '../war/galaxy.ts';
+
+type Points = (Seen | null)[]; // the stars on screen
+interface Shape {
+  side: Side;
+  r: number[];
+  stars: number[];
+  joins: [number, number, number][];
+  z: number;
+  k: number;
+}
+
+interface Grid {
+  x0: number;
+  y0: number;
+  nx: number;
+  ny: number;
+}
+
 // ---------- influence: how far each side's hold on a star reaches. A ball looks like a circle from anywhere, so this is
 // worked out flat on the screen. Near neighbours melt into one shape; shapes that are not neighbours overlap, nearest on top
 const reach = { us: STARS.map(() => 0), them: STARS.map(() => 0) };
-const PAIRS = STARS.flatMap((a, i) => STARS.slice(i + 1).map((b, k) => [i, i + 1 + k, len(sub(a.at, b.at))])).filter((p) => p[2] < 14.5);
+const PAIRS = STARS.flatMap((a, i) =>
+  STARS.slice(i + 1).map((b, k): [number, number, number] => [i, i + 1 + k, len(sub(a.at, b.at))]),
+).filter((p) => p[2] < 14.5);
 const CELL = 9; // screen pixels between samples
 let settled = false,
   depth = new Float32Array(0);
-
 const spread = () => {
-  for (const side of ['us', 'them'])
-    STARS.forEach((s, i) => {
+  for (const side of ['us', 'them'] as const)
+    STARS.forEach((_, i) => {
       const worlds = PLANETS.filter((p) => p.star === i),
         n = worlds.filter((p) => G.own[p.id] === side).length / worlds.length;
       const now = reach[side][i],
@@ -16,18 +43,19 @@ const spread = () => {
       if (!settled || still.matches || Math.abs(to - now) < 0.01) reach[side][i] = to;
       else {
         reach[side][i] += (to - now) * 0.08;
-        dirty = true;
+        redraw();
       }
     });
   settled = true;
 };
+
 // stars of one side, gathered with the neighbours they reach
-const shapesOf = (side, at) => {
+const shapesOf = (side: Side, at: Points): Shape[] => {
   const r = reach[side],
     root = STARS.map((_, i) => i),
-    find = (i) => (root[i] === i ? i : find(root[i]));
+    find = (i: number): number => (root[i] === i ? i : find(root[i]));
   const joins = PAIRS.filter(([i, j]) => r[i] >= 1 && r[j] >= 1 && at[i] && at[j]),
-    sets = new Map();
+    sets = new Map<number, number[]>();
   for (const [i, j] of joins) root[find(i)] = find(j);
   STARS.forEach((_, i) => {
     if (r[i] > 0.05 && at[i]) sets.set(find(i), [...(sets.get(find(i)) || []), i]);
@@ -37,20 +65,21 @@ const shapesOf = (side, at) => {
     r,
     stars,
     joins: joins.filter(([i]) => stars.includes(i)),
-    z: stars.reduce((q, i) => q + at[i][3], 0) / stars.length,
-    k: stars.reduce((q, i) => q + at[i][2], 0) / stars.length,
+    z: stars.reduce((q, i) => q + at[i]![3], 0) / stars.length,
+    k: stars.reduce((q, i) => q + at[i]![2], 0) / stars.length,
   }));
 };
+
 // how deep each point of a coarse grid lies inside a shape, in pixels. Returns the grid, or null if it is off screen
-const sound = ({ r, stars, joins, k }, at) => {
+const sound = ({ r, stars, joins, k }: Shape, at: Points): Grid | null => {
   const melt = 1.15 * k,
     lim = melt * 7,
     soft = (1.6 * k) ** 2,
     pad = melt * 2 + CELL * 2;
-  const discs = stars.map((i) => [at[i][0], at[i][1], r[i] * at[i][2]]);
+  const discs = stars.map((i) => [at[i]![0], at[i]![1], r[i] * at[i]![2]]);
   const necks = joins.map(([i, j, D]) => {
-    const p = at[i],
-      q = at[j],
+    const p = at[i]!,
+      q = at[j]!,
       dx = q[0] - p[0],
       dy = q[1] - p[1],
       a = r[i] * p[2] * 0.8,
@@ -93,12 +122,15 @@ const sound = ({ r, stars, joins, k }, at) => {
     }
   return { x0, y0, nx, ny };
 };
+
+type Cut = [number, number, number];
+
 // the silhouette, traced between samples as closed loops
-const outline = ({ x0, y0, nx, ny }) => {
-  const next = new Map(),
+const outline = ({ x0, y0, nx, ny }: Grid) => {
+  const next = new Map<number, Cut>(),
     path = new Path2D();
   // where the edge crosses between two samples that sit side by side. Each crossing has its own number
-  const cut = (n, m) => {
+  const cut = (n: number, m: number): Cut => {
     const t = depth[n] / (depth[n] - depth[m]),
       i = n % nx,
       j = (n - i) / nx,
@@ -111,8 +143,8 @@ const outline = ({ x0, y0, nx, ny }) => {
       const n = j * nx + i,
         q = [n, n + 1, n + nx + 1, n + nx],
         inside = q.map((m) => depth[m] > 0),
-        out = [],
-        back = [];
+        out: Cut[] = [],
+        back: Cut[] = [];
       q.forEach((m, e) => {
         const f = (e + 1) % 4;
         if (inside[e] !== inside[f]) (inside[e] ? out : back).push(cut(m, q[f]));
@@ -121,9 +153,9 @@ const outline = ({ x0, y0, nx, ny }) => {
       out.forEach((o, e) => next.set(o[0], [o[1], o[2], back[e][0]]));
     }
   while (next.size) {
-    let k = next.keys().next().value,
+    let k = next.keys().next().value!,
       first = true;
-    for (let o; (o = next.get(k)); k = o[2]) {
+    for (let o: Cut | undefined; (o = next.get(k)); k = o[2]) {
       next.delete(k);
       if (first) path.moveTo(o[0], o[1]);
       else path.lineTo(o[0], o[1]);
@@ -133,19 +165,29 @@ const outline = ({ x0, y0, nx, ny }) => {
   }
   return path;
 };
+
 // squares that halve at each step inwards. They belong to the shape and grow with it, and new lines fade in between the old
-const squares = ({ x0, y0, nx, ny }, { side, r, stars, k }, at, a) => {
+const squares = ({ x0, y0, nx, ny }: Grid, { side, r, stars, k }: Shape, at: Points, a: number) => {
   const unitPx = 1.21 * k,
     n = Math.floor(Math.log2(unitPx / 20)),
     gap = unitPx / 2 ** n,
     fade = gap / 20 - 1;
-  const mx = stars.reduce((q, i) => q + at[i][0], 0) / stars.length,
-    my = stars.reduce((q, i) => q + at[i][1], 0) / stars.length;
+  const mx = stars.reduce((q, i) => q + at[i]![0], 0) / stars.length,
+    my = stars.reduce((q, i) => q + at[i]![1], 0) / stars.length;
   // a step is a height on a ball, so steps crowd together near the edge the way a globe falls away
   const deep = Math.max(...stars.map((i) => r[i])) * k,
     [low, high] = [0.55, 0.85].map((h) => deep * (1 - Math.sqrt(1 - h * h)));
   // walk the samples beside a line and hand over each stretch deeper than `level`
-  const walk = (count, from, stride, frac, side2, start, level, seg) => {
+  const walk = (
+    count: number,
+    from: number,
+    stride: number,
+    frac: number,
+    side2: number,
+    start: number,
+    level: number,
+    seg: (p: number, q: number) => void,
+  ) => {
     let on = false,
       open = 0,
       was = 0;
@@ -161,11 +203,11 @@ const squares = ({ x0, y0, nx, ny }, { side, r, stars, k }, at, a) => {
       was = v;
     }
   };
-  const rule = (step, shift, alpha, level) => {
+  const rule = (step: number, shift: number, alpha: number, level: number) => {
     if (alpha < 0.02) return;
     ink(C[side], a * alpha, 1);
     g.beginPath();
-    const each = (mid, start, count, size, draw) => {
+    const each = (mid: number, start: number, count: number, size: number, draw: (p: number, e: number, frac: number) => void) => {
       for (
         let i = Math.ceil((Math.max(start, -2) - mid - shift) / step), p;
         (p = mid + shift + i * step) < Math.min(start + count * CELL, size + 2);
@@ -197,12 +239,13 @@ const squares = ({ x0, y0, nx, ny }, { side, r, stars, k }, at, a) => {
   rule(gap / 2, gap / 4, 1 - fade, high);
   rule(gap / 4, gap / 8, fade, high);
 };
-const influence = (a) => {
+
+export const influence = (a: number) => {
   spread();
   if (a < 0.02) return;
   const at = STARS.map((s) => see(s.at)),
     strong = LAY.strength / 100;
-  for (const shape of ['us', 'them'].flatMap((side) => shapesOf(side, at)).sort((p, q) => q.z - p.z)) {
+  for (const shape of (['us', 'them'] as const).flatMap((side) => shapesOf(side, at)).sort((p, q) => q.z - p.z)) {
     const grid = sound(shape, at);
     if (!grid) continue;
     const edge = outline(grid);

@@ -1,0 +1,81 @@
+// ---------- one loop. Nothing is redrawn while time is paused and nothing moves
+import { pace, speed, SPEED } from './ui/clock.ts';
+import './ui/colors.ts';
+import { ended, hud } from './ui/hud.ts';
+import './ui/keys.ts';
+import './ui/layers.ts';
+import './ui/menus.ts';
+import './ui/pointer.ts';
+import { cam, type Camera, coast, crew, detach, fly, frame, lookAt, settle, spotOf } from './view/camera.ts';
+import { flying } from './view/flight.ts';
+import { draw } from './view/scene.ts';
+import { cv, dirty, drawn, redraw, size } from './view/stage.ts';
+import { G, newWar, setWar, type War } from './war/fleets.ts';
+import { step } from './war/time.ts';
+
+let prev = 0,
+  beat = 0;
+const tick = (now: number) => {
+  requestAnimationFrame(tick);
+  const dt = Math.min(0.1, (now - prev) / 1000 || 0);
+  prev = now;
+  const over = G.over;
+  for (let h = (SPEED[pace()][1] / 3600) * dt; h > 0 && G.over === over; h -= 0.5) {
+    step(Math.min(h, 0.5));
+    redraw();
+  }
+  if (G.over !== over) {
+    speed(0);
+    ended();
+  }
+  if (cam.at.ships && !crew(cam.at).length) detach();
+  if (!fly) lookAt(spotOf(cam.at));
+  coast(dt);
+  if (fly) flying(dt);
+  if (dirty) {
+    drawn();
+    if (settle(dt)) redraw();
+    draw();
+  }
+  if (now - beat > 160) {
+    beat = now;
+    hud();
+  }
+};
+
+// when the page runs as a Claude artifact, the war carries over to a new version of it
+interface Saved {
+  G: War;
+  cam: Camera;
+}
+
+interface Hot {
+  data?: Saved;
+  snapshot?: (take: () => Saved) => void;
+  ready?: (start: (saved?: Saved) => void) => void;
+}
+declare global {
+  interface Window {
+    claude?: { hot?: Hot };
+  }
+}
+
+const start = (saved?: Saved) => {
+  if (saved?.G.v === 3) {
+    setWar(saved.G);
+    if (saved.cam.V) Object.assign(cam, saved.cam);
+    ended();
+  } else newWar();
+  lookAt(spotOf(cam.at));
+  size();
+  frame();
+  speed(G.sp);
+  hud();
+  cv.focus({ preventScroll: true });
+  requestAnimationFrame(tick);
+};
+
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ G, cam }));
+if (hot?.ready) hot.ready(start);
+else start(hot?.data);

@@ -1,16 +1,17 @@
-// ---------- drawing tools
-let balls = [],
-  bodies = [],
-  groups = [],
-  tags = [],
-  hover = null;
-const ink = (c, a, w, dash = []) => {
+import { add, type Axes, cross, dot, len, mix, ramp, sub, TAU, unit, type Vec } from '../maths.ts';
+import { C } from '../settings.ts';
+import { cam, eye, see, type Seen, V } from './camera.ts';
+import { balls } from './marks.ts';
+import { g } from './stage.ts';
+
+export const ink = (c: string, a: number, w: number, dash: number[] = []) => {
   g.strokeStyle = c;
   g.globalAlpha = a;
   g.lineWidth = w;
   g.setLineDash(dash);
 };
-const line = (pts) => {
+
+export const line = (pts: Vec[]) => {
   let on = false;
   for (const p of pts) {
     const q = see(p);
@@ -23,9 +24,10 @@ const line = (pts) => {
     on = true;
   }
 };
+
 // draw only the stretches of a line where `shown` holds
-const pieces = (pts, shown) => {
-  let run = [];
+export const pieces = (pts: Vec[], shown: (p: Vec) => boolean) => {
+  let run: Vec[] = [];
   for (const p of pts)
     if (shown(p)) run.push(p);
     else {
@@ -34,14 +36,17 @@ const pieces = (pts, shown) => {
     }
   line(run);
 };
-const ring = (c, u, v, r, n = 72) =>
+
+export const ring = (c: Vec, u: Vec, v: Vec, r: number, n = 72) =>
   Array.from({ length: n + 1 }, (_, i) => add(add(c, u, Math.cos((i / n) * TAU) * r), v, Math.sin((i / n) * TAU) * r));
+
 // not hidden by the ball drawn at screen position b with a radius of r pixels
-const clearOf = (b, r) => (p) => {
+export const clearOf = (b: Seen, r: number) => (p: Vec) => {
   const e = see(p);
   return !(e && e[3] > b[3] && Math.hypot(e[0] - b[0], e[1] - b[1]) < r);
 };
-const spot = (x, y, r, c, hollow) => {
+
+export const spot = (x: number, y: number, r: number, c: string, hollow?: boolean) => {
   g.beginPath();
   g.arc(x, y, r, 0, TAU);
   ink(c, 0.22, 5);
@@ -54,7 +59,8 @@ const spot = (x, y, r, c, hollow) => {
     g.stroke();
   }
 };
-const brackets = (x, y, r) => {
+
+export const brackets = (x: number, y: number, r: number) => {
   const c = r * 0.55;
   ink(C.names, 1, 2.2);
   g.beginPath();
@@ -70,10 +76,9 @@ const brackets = (x, y, r) => {
   }
   g.stroke();
 };
-const tag = (x, y, r, text, col, pri, more) => tags.push({ x, y, r, text, col, pri, a: 1, ...more });
 
 // a wireframe globe with only its near side drawn
-const globe = (c, r, axes, col) => {
+export const globe = (c: Vec, r: number, axes: Axes, col: string) => {
   const q = see(c);
   if (!q) return;
   const px = r * q[2],
@@ -91,8 +96,8 @@ const globe = (c, r, axes, col) => {
   if (px < 9) return;
   const n = px > 60 ? 48 : 24,
     step = ((px > 90 ? 15 : 30) / 360) * TAU,
-    near = (p) => dot(sub(p, c), out) / r > edge;
-  const at = (la, lo) =>
+    near = (p: Vec) => dot(sub(p, c), out) / r > edge;
+  const at = (la: number, lo: number) =>
     add(add(add(c, axes.u, r * Math.cos(la) * Math.cos(lo)), axes.v, r * Math.cos(la) * Math.sin(lo)), axes.n, r * Math.sin(la));
   ink(col, ramp(9, 24, px) * 0.85, 1.1);
   g.beginPath();
@@ -108,8 +113,9 @@ const globe = (c, r, axes, col) => {
     );
   g.stroke();
 };
+
 // a straight course with a flat tip lying level at its end
-const course = (from, to, n, col, full) => {
+export const course = (from: Vec, to: Vec, n: Vec, col: string, full: boolean) => {
   const q = see(to),
     all = len(sub(to, from)),
     d = unit(sub(to, from));

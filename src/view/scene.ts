@@ -1,24 +1,37 @@
-// ---------- the scene
-const LAY = {
-  strength: 35,
-  infl: true,
-  axes: true,
-  sky: true,
-  names: true,
-  horizon: true,
-  mesh: true,
-  orbits: true,
-  rings: true,
-  courses: true,
-  guides: true,
-};
-const draw = () => {
+import { add, clamp, len, mul, ramp, sub, TAU, type Vec, X, Y, Z } from '../maths.ts';
+import { C, LAY } from '../settings.ts';
+import { ordering } from '../ui/drag.ts';
+import { cam, eye, type Here, home, see, type Seen } from './camera.ts';
+import { clearOf, globe, ink, line, pieces, ring, spot } from './draw.ts';
+import { drawHorizon } from './horizon.ts';
+import { influence } from './influence.ts';
+import { labels } from './labels.ts';
+import { bodies, clearMarks, tag, tags } from './marks.ts';
+import { mesh } from './mesh.ts';
+import { drawAttached, drawCourses, drawFleetOrbits, drawOrder, drawShips, gather } from './ships.ts';
+import { F, g, H, W } from './stage.ts';
+import { alive, centre, G, place, posOf, type Ship } from '../war/fleets.ts';
+import { BODY, DUST, type Planet, PLANETS, type Star, STARS, where } from '../war/galaxy.ts';
+import { chosen } from '../war/names.ts';
+
+// a ship, where it is, and where that is on screen
+export interface Live {
+  s: Ship;
+  w: Vec;
+  q: Seen;
+}
+
+interface World {
+  p: Planet;
+  c: Vec;
+  z: Seen;
+}
+
+export const draw = () => {
   const t = G.t,
     here = home(),
     far = ramp(5, 14, cam.d); // 1 out in the cluster, 0 inside a system
-  balls = [];
-  bodies = [];
-  tags = [];
+  clearMarks();
   g.globalAlpha = 1;
   g.fillStyle = C.bg;
   g.fillRect(0, 0, W, H);
@@ -29,30 +42,27 @@ const draw = () => {
   if (far && LAY.guides) drawTies(far, t);
   drawSystems(here, far, t);
   drawBattles(t);
-  const live = G.ships
-      .filter(alive)
-      .map((s) => {
-        const w = posOf(s, t);
-        return { s, w, q: see(w) };
-      })
-      .filter((o) => o.q),
+  const live = G.ships.filter(alive).flatMap((s): Live[] => {
+      const w = posOf(s, t),
+        q = see(w);
+      return q ? [{ s, w, q }] : [];
+    }),
     picked = new Set(G.sel);
   drawCourses(live, picked, t);
-  groups = [];
   gather(live, 'us');
   gather(live, 'them');
-  if (here.p) drawFleetOrbits(here, live, picked, t);
+  if (here.s && here.p) drawFleetOrbits(here.s, here.p, live, picked, t);
   if (cam.d < 0.5) drawFire(live, t);
   drawShips(picked);
-  if (ordering()) drawOrder(t);
+  const order = ordering();
+  if (order) drawOrder(order, t);
   if (cam.at.fix) drawAttached();
-  labels();
+  labels(tags);
   if (LAY.horizon) drawHorizon();
 };
-const ordering = () => drag && drag.kind === 'order' && drag.moved && drag.to;
 
 // stars nobody fights over: arms of the galaxy from outside, the night sky from inside
-const drawSky = (far) => {
+const drawSky = (far: number) => {
   const s = far > 0.5 ? 1.5 : 1.2;
   g.fillStyle = C.sky;
   g.globalAlpha = 0.45 + Math.abs(far - 0.5) * 0.7;
@@ -61,7 +71,14 @@ const drawSky = (far) => {
     if (q) g.fillRect(q[0], q[1], s, s);
   }
 };
-const drawAxes = (far) => {
+
+// each axis, and the way its ticks point
+const ACROSS = [
+  [X, Y],
+  [Y, X],
+  [Z, X],
+];
+const drawAxes = (far: number) => {
   for (const [from, to, a] of [
     [0, 20, 1],
     [20, 38, 0.6],
@@ -69,11 +86,7 @@ const drawAxes = (far) => {
   ]) {
     ink(C.axes, far * a, 1.3);
     g.beginPath();
-    for (const [d, e] of [
-      [X, Y],
-      [Y, X],
-      [Z, X],
-    ])
+    for (const [d, e] of ACROSS)
       for (const w of [-1, 1]) {
         line(Array.from({ length: to - from + 1 }, (_, i) => mul(d, w * (from + i))));
         for (let i = from + 1; i <= to; i++) {
@@ -84,11 +97,13 @@ const drawAxes = (far) => {
     g.stroke();
   }
 };
+
 // tie the chosen thing back to the axes, so its place in depth is plain
-const drawTies = (far, t) => {
-  const p = ordering() ? place(drag.to, t) : G.look ? where(G.look, t) : chosen().length ? centre(chosen(), t) : null;
+const drawTies = (far: number, t: number) => {
+  const order = ordering(),
+    p = order ? place(order.to, t) : G.look ? where(G.look, t) : chosen().length ? centre(chosen(), t) : null;
   if (!p) return;
-  const foot = [p[0], p[1], 0];
+  const foot: Vec = [p[0], p[1], 0];
   ink(C.guides, far * 0.9, 1.2, [2, 4]);
   g.beginPath();
   line([p, foot, [p[0], 0, 0]]);
@@ -97,15 +112,16 @@ const drawTies = (far, t) => {
   g.stroke();
 };
 
-const drawSystems = (here, far, t) => {
+const drawSystems = (here: Here, far: number, t: number) => {
   if (here.s && LAY.mesh) mesh(here.s, t, ramp(8.6, 5.5, cam.d) * ramp(2.55, 1.9, len(sub(eye, here.s.at))));
   const list = STARS.map((s) => ({ s, q: see(s.at) })).filter((o) => o.q || o.s === here.s);
   for (const { s, q } of list.sort((a, b) => (b.q?.[3] ?? -1) - (a.q?.[3] ?? -1))) drawSystem(s, q, here, far, t);
 };
-const drawSystem = (s, q, here, far, t) => {
+
+const drawSystem = (s: Star, q: Seen | null, here: Here, far: number, t: number) => {
   const mine = s === here.s,
     wide = 1.35 * (q ? q[2] : F / cam.d); // the system's size on screen
-  if (!mine && (q[0] < -wide - 60 || q[0] > W + wide + 60 || q[1] < -wide - 60 || q[1] > H + wide + 60)) return;
+  if (!mine && q && (q[0] < -wide - 60 || q[0] > W + wide + 60 || q[1] < -wide - 60 || q[1] > H + wide + 60)) return;
   const a = ramp(16, 80, wide) * (here.s && !mine ? ramp(5, 9, cam.d) : 1),
     worlds = PLANETS.filter((p) => p.star === s.star);
   if (a > 0) {
@@ -117,28 +133,30 @@ const drawSystem = (s, q, here, far, t) => {
     }
     // far worlds, then the star, then near worlds
     const seen = worlds
-      .map((p) => {
-        const c = where(p.id, t);
-        return { p, c, z: see(c) };
+      .flatMap((p): World[] => {
+        const c = where(p.id, t),
+          z = see(c);
+        return z ? [{ p, c, z }] : [];
       })
-      .filter((o) => o.z)
       .sort((x, y) => y.z[3] - x.z[3]);
-    for (const o of seen) if (!q || o.z[3] >= q[3]) drawPlanet(o, s, a, wide, here, t);
+    for (const o of seen) if (!q || o.z[3] >= q[3]) drawPlanet(o, a, wide, here, t);
     if (q) drawStar(s, q, far);
-    for (const o of seen) if (q && o.z[3] < q[3]) drawPlanet(o, s, a, wide, here, t);
-  } else drawStar(s, q, far);
+    for (const o of seen) if (q && o.z[3] < q[3]) drawPlanet(o, a, wide, here, t);
+  } else if (q) drawStar(s, q, far);
   if (!q) return;
   const own = worlds.map((p) => G.own[p.id]),
     who = own.every((o) => o === own[0]) ? own[0] : 'mixed';
-  tag(q[0], q[1], Math.max(7, s.r * q[2]), s.name, who, 4, { z: q[3] });
+  tag(q[0], q[1], Math.max(7, s.r * q[2]), s.name, 4, { holder: who, z: q[3] });
 };
-const drawStar = (s, q, far) => {
+
+const drawStar = (s: Star, q: Seen, far: number) => {
   const px = s.r * q[2];
   if (px > 5) globe(s.at, s.r, s, C.stars);
   else spot(q[0], q[1], (2.6 + ramp(0, 5, px) * 2.4) * (1 + far * (clamp(cam.d / q[3], 0.7, 1.5) - 1)), C.stars);
   bodies.push({ b: s.id, x: q[0], y: q[1], r: Math.max(6, px) });
 };
-const drawPlanet = ({ p, c, z }, s, a, wide, here, t) => {
+
+const drawPlanet = ({ p, c, z }: World, a: number, wide: number, here: Here, t: number) => {
   const r = p.r * z[2],
     moon = ramp(60, 260, 0.06 * z[2]);
   if (r < 200 && (z[0] < -200 || z[0] > W + 200 || z[1] < -200 || z[1] > H + 200)) return;
@@ -169,9 +187,10 @@ const drawPlanet = ({ p, c, z }, s, a, wide, here, t) => {
   }
   if (wide < 170) return; // too small to tell from its neighbours, so a click here means the star
   bodies.push({ b: p.id, x: z[0], y: z[1], r: Math.max(6, r) });
-  tag(z[0], z[1], Math.max(7, r), p.name, G.own[p.id], here.p === p ? 5 : 3, { a: ramp(170, 300, wide) });
+  tag(z[0], z[1], Math.max(7, r), p.name, here.p === p ? 5 : 3, { holder: G.own[p.id], a: ramp(170, 300, wide) });
 };
-const drawBattles = (t) => {
+
+const drawBattles = (t: number) => {
   for (const id in G.fights) {
     const q = see(where(id, t));
     if (!q) continue;
@@ -188,12 +207,13 @@ const drawBattles = (t) => {
     g.stroke();
   }
 };
-const drawFire = (live, t) => {
-  for (const side of ['us', 'them']) {
+
+const drawFire = (live: Live[], t: number) => {
+  for (const side of ['us', 'them'] as const) {
     ink(C[side], 0.9, 1.2);
     g.beginPath();
     for (const { s, q } of live)
-      if (s.side === side && s.tg >= 0 && G.fights[s.loc.b] && (Math.floor(t * 9) + s.id * 7) % 4 === 0) {
+      if (s.side === side && s.tg >= 0 && s.loc.b && G.fights[s.loc.b] && (Math.floor(t * 9) + s.id * 7) % 4 === 0) {
         const e = see(posOf(G.ships[s.tg], t));
         if (e) {
           g.moveTo(q[0], q[1]);

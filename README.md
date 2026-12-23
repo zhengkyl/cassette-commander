@@ -8,22 +8,28 @@ A real-time space war drawn in glowing vector lines on black. You command fleets
 |---|---|
 | ![Orbits over the gravity mesh](docs/system.png) | ![A fleet's ring around a planet](docs/planet.png) |
 
-## Run it
+**Play it:** https://zhengkyl.github.io/cassette-commander/
 
-You need Node 20 or newer. The build has no dependencies.
+## Work on it
+
+You need Node 22.18 or newer.
 
 ```sh
-npm run build        # writes dist/index.html, then open that file in a browser
+npm install
+npm run dev          # play while you edit
+npm run build        # check types and write the site to dist/
+npm run preview      # serve dist/
 ```
 
 To run the tests:
 
 ```sh
-npm install
-npx playwright install chromium
-npm test             # everything
-npm run test:war     # only the war, no browser needed
+npx playwright install chromium   # once
+npm test                          # everything
+npm run test:war                  # only the war, no browser needed
 ```
+
+Every push to `main` is built and tested, and goes live on GitHub Pages if the tests pass. This needs **Source** set to **GitHub Actions** in the repo's Pages settings.
 
 ## Play
 
@@ -47,11 +53,12 @@ Drag a dot onto a star, a planet or empty space to send it there. You command wh
 
 | Path | Holds |
 |---|---|
-| `src/` | The game, in small files. `scripts/build.mjs` lists them in order with a note on each |
-| `test/war.test.mjs` | The war without a browser: orders, orbits, battles, winning |
-| `test/page.test.mjs` | The page in Chromium: camera rules, dragging orders, saved settings |
+| `src/war/` | The war: stars, fleets, orders, battles, the enemy. It knows nothing about the page |
+| `src/view/` | The camera and everything drawn on the canvas |
+| `src/ui/` | Mouse, touch, keys and the panels around the canvas |
+| `src/main.ts` | Starts the game and runs the loop |
+| `src/settings.ts` | Colors and layers |
+| `test/war.test.ts` | The war without a browser: orders, orbits, battles, winning |
+| `test/page.test.ts` | The page in Chromium: camera rules, dragging orders, saved settings, the built site |
 | `DESIGN.md` | The look, the rules that came out of trying things, and open ideas |
 | `design/canvas/` | The "Vector phosphor UI" design boards. See the note there |
-
-The source files share one scope instead of using modules. The build only joins them.
-`dist/index.html` can be published as a Claude artifact unchanged. The `window.claude` lines at the end of `src/loop.js` carry the war across updates there and do nothing elsewhere.

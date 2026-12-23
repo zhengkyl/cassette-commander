@@ -1,5 +1,16 @@
 // ---------- keys
-const KEYS = {
+import { nextLevel } from './ball.ts';
+import { speed } from './clock.ts';
+import { setDrag } from './drag.ts';
+import { show } from './menus.ts';
+import { flyChosen, look, nextFleet } from './selection.ts';
+import { roll, turn, zoom } from '../view/camera.ts';
+import { back } from '../view/flight.ts';
+import { remeasure } from '../view/labels.ts';
+import { cv, size } from '../view/stage.ts';
+import { G } from '../war/fleets.ts';
+
+const KEYS: Record<string, () => void> = {
   ' ': () => speed(G.sp ? 0 : G.keep),
   Tab: nextFleet,
   f: flyChosen,
@@ -19,10 +30,10 @@ addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (k === 'Escape') {
-    drag = null;
+    setDrag(null);
     show();
     look(null);
-  } else if (/^[1-5]$/.test(k)) speed(+k);
+  } else if (/^[1-5]$/.test(k)) speed(Number(k));
   else if (k === 'l') show('layers');
   else if (k === 'c') show('colors');
   // the rest belong to the map, so that buttons and Shift+Tab still work as they do everywhere
@@ -31,12 +42,11 @@ addEventListener('keydown', (e) => {
     KEYS[k]();
   }
 });
+
 // after a mouse click on a button the keys go back to the map
 addEventListener('click', (e) => {
-  if (e.detail && e.target.closest('button') && !e.target.closest('#layers, #colors')) cv.focus();
+  const on = e.target as Element;
+  if (e.detail && on.closest('button') && !on.closest('#layers, #colors')) cv.focus();
 });
 addEventListener('resize', size);
-document.fonts?.ready.then(() => {
-  widths.clear();
-  dirty = true;
-});
+document.fonts?.ready.then(remeasure);

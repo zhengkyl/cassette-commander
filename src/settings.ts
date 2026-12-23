@@ -1,9 +1,5 @@
-'use strict';
-const $ = (i) => document.getElementById(i),
-  TAU = Math.PI * 2,
-  still = matchMedia('(prefers-reduced-motion:reduce)');
 // every color on the page, by what it is for. The panel at the bottom right changes them
-const ROLES = [
+export const ROLES = [
   ['axes', 'Axes', '#FF5A00'],
   ['sky', 'Background stars', '#FF5A00'],
   ['stars', 'Stars', '#FFFFFF'],
@@ -17,8 +13,10 @@ const ROLES = [
   ['guides', 'Guide lines', '#FFFFFF'],
   ['ui', 'Controls', '#FF5A00'],
   ['bg', 'Background', '#000000'],
-];
-const SWATCH = [
+] as const;
+
+export type Role = (typeof ROLES)[number][0];
+export const SWATCH: [string, string][] = [
   ['Orange', '#FF5A00'],
   ['Yellow', '#FFD92E'],
   ['Red', '#FF1230'],
@@ -29,4 +27,21 @@ const SWATCH = [
   ['White', '#FFFFFF'],
   ['Black', '#000000'],
 ];
-const C = Object.fromEntries(ROLES.map(([k, , c]) => [k, c]));
+export const C = Object.fromEntries(ROLES.map(([k, , c]) => [k, c])) as Record<Role, string>;
+
+// what is drawn, and how strongly influence is
+export const LAY = {
+  strength: 35,
+  infl: true,
+  axes: true,
+  sky: true,
+  names: true,
+  horizon: true,
+  mesh: true,
+  orbits: true,
+  rings: true,
+  courses: true,
+  guides: true,
+};
+
+export type Layer = Exclude<keyof typeof LAY, 'strength'>;
