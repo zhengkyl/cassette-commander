@@ -1,4 +1,5 @@
 // ---------- one loop. Nothing is redrawn while time is paused and nothing moves
+import { showActions } from './ui/actions.ts';
 import { pace, speed, SPEED } from './ui/clock.ts';
 import './ui/colors.ts';
 import { ended, hud } from './ui/hud.ts';
@@ -36,6 +37,7 @@ const tick = (now: number) => {
     drawn();
     if (settle(dt)) redraw();
     draw();
+    showActions();
   }
   if (now - beat > 160) {
     beat = now;

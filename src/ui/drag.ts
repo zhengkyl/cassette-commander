@@ -12,7 +12,7 @@ export interface Target {
 }
 
 export interface Press {
-  kind: 'order' | 'pan' | 'turn';
+  kind: 'order' | 'pan' | 'turn' | 'menu';
   x: number;
   y: number;
   x0: number;
@@ -50,6 +50,12 @@ export const setDrag = (d: Press | Pinch | null) => {
 export let hover: [number, number] | null = null;
 export const setHover = (at: [number, number] | null) => {
   hover = at;
+};
+
+// ships waiting to be shown which enemy to fire on
+export let gunners: number[] | null = null;
+export const setGunners = (ids: number[] | null) => {
+  gunners = ids;
 };
 
 export const turning = () => (drag?.kind === 'turn' ? drag.about : undefined);

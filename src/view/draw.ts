@@ -62,9 +62,9 @@ export const spot = (x: number, y: number, r: number, c: string, hollow?: boolea
   }
 };
 
-export const brackets = (x: number, y: number, r: number) => {
+export const brackets = (x: number, y: number, r: number, col = C.names) => {
   const c = r * 0.55;
-  ink(C.names, 1, 2.2);
+  ink(col, 1, 2.2);
   g.beginPath();
   for (const [i, j] of [
     [-1, -1],

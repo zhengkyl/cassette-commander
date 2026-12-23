@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { len, sub } from '../src/maths.ts';
+import { ACTIONS, actionsFor, fireOn, type Name } from '../src/war/actions.ts';
 import { fresh, G, GOAL, newWar, posOf, send, setWar } from '../src/war/fleets.ts';
 import { type Side, PLANETS, STARS, where } from '../src/war/galaxy.ts';
 import { title } from '../src/war/names.ts';
@@ -141,4 +142,68 @@ test('if you never act, the enemy spreads', () => {
     assert.ok(held() > start + 5, `seed ${seed}: ${start} to ${held()}`);
     for (const s of G.ships) assert.ok(posOf(s, G.t).every(Number.isFinite));
   }
+});
+
+const names = (l: typeof G.ships) => actionsFor(l).map(([n]) => n);
+test('only squadrons and ships can burn', () => {
+  war();
+  const all: Name[] = ['stop', 'withdraw', 'gather', 'target'];
+  assert.deepEqual(names(fleet(0)), all);
+  assert.deepEqual(names(fleet(0).slice(0, 4)), [...all, 'burn']);
+  assert.deepEqual(names(fleet(0).slice(0, 1)), [...all, 'burn']);
+});
+
+test('stopping holds ships where they are, and gathering brings a squadron back to its fleet', () => {
+  war();
+  calm();
+  const squad = fleet(0).slice(0, 4);
+  assert.ok(!ACTIONS.stop.can(squad) && !ACTIONS.gather.can(squad));
+  send(squad, { b: 'p4-1' });
+  run(20);
+  const at = posOf(squad[0], G.t);
+  ACTIONS.stop.run(squad);
+  run(20);
+  assert.ok(len(sub(posOf(squad[0], G.t), at)) < 1e-9);
+  assert.ok(ACTIONS.gather.can(squad) && ACTIONS.gather.can(fleet(0)));
+  ACTIONS.gather.run(fleet(0));
+  run(500, () => squad.every((s) => !s.mv));
+  assert.ok(squad.every((s) => s.loc.b === 'p0-1' && !s.mv));
+  assert.ok(!ACTIONS.gather.can(fleet(0)));
+});
+
+test('burning halves the time left once, without a jump, and costs hull', () => {
+  war();
+  calm();
+  const [ship] = fleet(0),
+    takes = send([ship], { b: 'p4-1' })!;
+  run(20);
+  const at = posOf(ship, G.t),
+    left = ship.mv!.t1 - G.t;
+  assert.ok(ACTIONS.burn.can([ship]) && left < takes);
+  ACTIONS.burn.run([ship]);
+  assert.ok(len(sub(posOf(ship, G.t), at)) < 1e-9);
+  assert.ok(Math.abs(ship.mv!.t1 - G.t - left / 2) < 1e-9);
+  assert.equal(ship.hull, 75);
+  assert.ok(!ACTIONS.burn.can([ship]));
+});
+
+test('ships fire on the enemy they are told to, and withdraw when badly hit', () => {
+  war();
+  calm();
+  const l = fleet(0),
+    foe = fleet(3)[5];
+  send(l, { b: 'p11-1' });
+  run(2000, () => G.fights['p11-1']);
+  fireOn(l, [foe.id]);
+  run(1);
+  assert.ok(l.every((s) => s.tg === foe.id));
+  assert.ok(foe.hull < 100);
+  run(2000, () => foe.hull === 0);
+  run(1);
+  assert.ok(l.every((s) => s.tg !== foe.id));
+  ACTIONS.withdraw.run(l);
+  assert.ok(ACTIONS.withdraw.on(l));
+  run(2000, () => l.some((s) => s.hull > 0 && s.mv));
+  const gone = l.filter((s) => s.mv);
+  assert.ok(gone.length && gone.every((s) => s.hull < 40 && G.own[s.loc.b!] === 'us'));
 });

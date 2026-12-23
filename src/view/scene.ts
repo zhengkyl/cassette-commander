@@ -1,12 +1,12 @@
 import { add, clamp, cross, len, mul, ramp, sub, TAU, type Vec, X, Y, Z } from '../maths.ts';
 import { C, LAY } from '../settings.ts';
-import { ordering, turning } from '../ui/drag.ts';
-import { type Anchor, cam, eye, gone, type Here, home, onScreen, R, see, type Seen, selected, spotOf } from './camera.ts';
+import { gunners, hover, ordering, turning } from '../ui/drag.ts';
+import { type Anchor, cam, eye, gone, type Here, home, MESH, onScreen, R, see, type Seen, selected, spotOf } from './camera.ts';
 import { APART, brackets, clearOf, disc, globe, ink, line, pieces, pointTo, ring, spot, SYSTEM } from './draw.ts';
 import { drawHorizon } from './horizon.ts';
 import { influence } from './influence.ts';
 import { labels } from './labels.ts';
-import { bodies, clearMarks, tag, tags } from './marks.ts';
+import { bodies, clearMarks, groups, tag, tags } from './marks.ts';
 import { mesh } from './mesh.ts';
 import { drawCourses, drawFleetOrbits, drawFollowed, drawOrder, drawShips, gather } from './ships.ts';
 import { F, g, H, W } from './stage.ts';
@@ -56,6 +56,7 @@ export const draw = () => {
   drawShips(picked);
   const order = ordering();
   if (order) drawOrder(order, t);
+  if (gunners) drawAim(gunners);
   const body = G.look && disc(G.look),
     pick = selected(),
     about = turning();
@@ -65,6 +66,19 @@ export const draw = () => {
   if (about) drawOrigin(about);
   labels(tags);
   if (LAY.horizon) drawHorizon();
+};
+
+// choosing an enemy to fire on: a line from the guns to the pointer
+const drawAim = (guns: number[]) => {
+  const from = groups.find((q) => q.ids.includes(guns[0]));
+  if (!from || !hover) return;
+  const foe = groups.find((q) => q.side === 'them' && Math.hypot(q.x - hover![0], q.y - hover![1]) < 22);
+  ink(C.orders, 1, 1.6, [5, 5]);
+  g.beginPath();
+  g.moveTo(from.x, from.y);
+  g.lineTo(...(foe ? ([foe.x, foe.y] as const) : hover));
+  g.stroke();
+  if (foe) brackets(foe.x, foe.y, foe.r + 7, C.orders);
 };
 
 // a ring lying level around the origin, on the axis the view turns around
@@ -136,7 +150,7 @@ const drawTies = (far: number, t: number) => {
 };
 
 const drawSystems = (here: Here, far: number, t: number) => {
-  if (here.s && LAY.mesh) mesh(here.s, t, ramp(8.6, 5.5, cam.d) * ramp(2.55, 1.9, len(sub(eye, here.s.at))));
+  if (here.s && LAY.mesh) mesh(here.s, t, ramp(MESH.d, 5.5, cam.d) * ramp(MESH.a, 1.9, len(sub(eye, here.s.at))));
   const list = STARS.map((s) => ({ s, q: see(s.at) })).filter((o) => o.q || o.s === here.s);
   for (const { s, q } of list.sort((a, b) => (b.q?.[3] ?? -1) - (a.q?.[3] ?? -1))) drawSystem(s, q, here, far, t);
 };

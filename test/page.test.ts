@@ -12,11 +12,22 @@ type Game = typeof import('../src/view/camera.ts') &
   typeof import('../src/war/fleets.ts') &
   typeof import('../src/war/galaxy.ts') &
   typeof import('../src/settings.ts') &
-  typeof import('../src/ui/clock.ts');
+  typeof import('../src/ui/clock.ts') &
+  typeof import('../src/ui/selection.ts') &
+  typeof import('../src/war/time.ts');
 declare const game: Game;
-const MODULES = ['view/camera', 'view/flight', 'view/marks', 'view/mesh', 'war/fleets', 'war/galaxy', 'settings', 'ui/clock'].map(
-  (m) => `/src/${m}.ts`,
-);
+const MODULES = [
+  'view/camera',
+  'view/flight',
+  'view/marks',
+  'view/mesh',
+  'war/fleets',
+  'war/galaxy',
+  'settings',
+  'ui/clock',
+  'ui/selection',
+  'war/time',
+].map((m) => `/src/${m}.ts`);
 
 let browser: Browser, server: ViteDevServer, site: PreviewServer;
 before(async () => {
@@ -306,6 +317,61 @@ test('an order can reach a world that was off screen, by zooming while dragging'
     bound.every((b) => b === goal),
     String(bound),
   );
+});
+
+test('actions show as a list, a line and a ring, and answer to keys', async () => {
+  const { page, frames } = await open();
+  const list = () => page.$$eval('#acts button', (l) => l.filter((b) => b.checkVisibility()).map((b) => (b as HTMLElement).dataset.a));
+  assert.deepEqual(await list(), []);
+  await page.keyboard.press('Tab');
+  await frames();
+  assert.deepEqual(await list(), ['stop', 'withdraw', 'gather', 'target']);
+  await page.keyboard.press('w');
+  await frames();
+  assert.equal(await page.getAttribute('[data-a=withdraw]', 'aria-pressed'), 'true');
+  await page.click('[data-w=line]');
+  await frames();
+  assert.equal((await list()).length, 4);
+  await page.click('[data-w=ring]');
+  await frames();
+  assert.deepEqual(await list(), []);
+  // hold on the fleet, flick towards an action, let go
+  const dot = await page.evaluate(() => game.groups.find((q) => q.side === 'us' && q.x > 200 && q.x < 1000 && q.y > 200 && q.y < 650)!);
+  await page.mouse.move(dot.x, dot.y);
+  await page.mouse.down();
+  await page.waitForSelector('#acts.ring [data-a=stop]');
+  const to = (await page.locator('[data-a=withdraw]').boundingBox())!,
+    before = await page.evaluate((id) => !!game.G.ships[id].flee, dot.ids[0]);
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await frames();
+  assert.equal(await page.evaluate((id) => !!game.G.ships[id].flee, dot.ids[0]), !before);
+  assert.deepEqual(await list(), []);
+  assert.equal(await page.evaluate(() => game.G.oid), 3);
+});
+
+test('a target is chosen by pressing T and clicking an enemy, and Escape only cancels the choosing', async () => {
+  const { page, frames } = await open();
+  const plan = await page.evaluate(() => {
+    const l = game.G.ships.filter((s) => s.fleet === 0);
+    game.G.ai = Infinity;
+    game.send(l, { b: 'p11-1' });
+    for (let i = 0; i < 4000 && !game.G.fights['p11-1']; i++) game.step(0.5);
+    game.pick(l.map((s) => s.id));
+    game.visit('p11-1');
+    return l.map((s) => s.id);
+  });
+  await frames();
+  const foe = await page.evaluate(() => game.groups.find((q) => q.side === 'them' && game.G.ships[q.ids[0]].loc.b === 'p11-1')!),
+    aims = () => page.evaluate((l) => l.map((i) => game.G.ships[i].aim), plan);
+  await page.keyboard.press('t');
+  await page.keyboard.press('Escape');
+  await page.mouse.move(foe.x, foe.y);
+  await page.keyboard.press('t');
+  await page.mouse.click(foe.x, foe.y);
+  await frames();
+  for (const a of await aims()) assert.deepEqual(a, foe.ids);
+  assert.deepEqual(await page.evaluate(() => game.G.sel), plan);
 });
 
 test('layers and colors are remembered', async () => {

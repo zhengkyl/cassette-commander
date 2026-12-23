@@ -42,11 +42,15 @@ Ships and fleets are always dots with labels.
 - **Three marks.** Brackets are the selection, a broken circle is what you follow, and a level ring on an axis is the origin, shown while turning. An arrow near the edge of the screen points to a selection that is out of sight.
 - **Zooming never slides the view.** What you follow keeps its place on screen. Otherwise what is under the pointer does, or over nothing, the origin. Zooming in and out follow the same rule, so one undoes the other.
 - **The middle button always turns the view**, even from your own ships, where the left button gives an order. **The right button is for the camera, never for orders:** a drag moves the view and a click deselects.
-- **The horizon moves only when you do.** Auto leans to each system as you fly in. It can also be locked to the cluster or left free.
+- **The horizon moves only when you do.** Auto leans to each system as you fly in. It can also be locked to the cluster or left free. Auto is level with the system whenever the gravity mesh shows.
 - **The gravity mesh belongs to the system.** Its grid, depths and widths are fixed in space. Only the round window follows the view. Finer lines fade in halfway between existing ones, so nothing slides.
 - **Labels stay put.** A label keeps its side of its dot, and only changes sides while it is hidden. In the cluster only the nearest are named.
 - **Courses are straight lines** until slingshots exist.
 - **Influence is worked out in 2D.** A ball's outline is a circle from any angle. Neighbouring stars on one side join, and everything else overlaps without melting together. The fill is a faint grid.
+
+## Being tried: actions
+
+Ships, squadrons and fleets can do more than go somewhere: stop, withdraw when badly hit, gather, fire on one target and, for squadrons and ships, burn. The rules are in `src/war/actions.ts`. `src/ui/actions.ts` shows them in three ways, switched at the top right: a list in the selection panel, a line beside the dot, and a ring opened by holding on the dot. Keep one and remove the switch and the other two. The names in brackets are placeholders.
 
 ## Tried and dropped
 

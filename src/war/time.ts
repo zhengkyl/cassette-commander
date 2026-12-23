@@ -1,4 +1,5 @@
 import { len, sub } from '../maths.ts';
+import { withdraw } from './actions.ts';
 import { alive, centre, FLEETS, G, GOAL, send, type Ship } from './fleets.ts';
 import { BODY, isStar, type Planet, PLANETS, type Side, where } from './galaxy.ts';
 
@@ -24,9 +25,11 @@ export const step = (dt: number) => {
         [them, us],
       ])
         for (const s of a) {
+          const told = o.filter((x) => s.aim?.includes(x.id) && alive(x)),
+            from = told.length ? told : o;
           let q = G.ships[s.tg];
-          if (!q || !alive(q) || q.mv || q.loc.b !== id) {
-            q = o[Math.floor(Math.random() * o.length)];
+          if (!q || !alive(q) || !from.includes(q)) {
+            q = from[Math.floor(Math.random() * from.length)];
             s.tg = q.id;
           }
           q.hull -= dt * (1 + Math.random() * 4);
@@ -54,6 +57,7 @@ export const step = (dt: number) => {
       }
     }
   }
+  withdraw();
   for (const id in G.fights) {
     const h = here[id];
     if (h && h.us.length && h.them.length) continue;

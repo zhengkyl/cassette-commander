@@ -1,7 +1,7 @@
 // ---------- flying: pull back, cross, and drop in. The ground covered at each moment is in proportion to how far out you are
 import { clamp, len, mix, ramp, sub } from '../maths.ts';
 import { still } from '../page.ts';
-import { type Anchor, cam, eye, FAR, fly, home, lookAt, loose, onBody, onShips, setFlight, spotOf, stopPush } from './camera.ts';
+import { type Anchor, cam, eye, FAR, fly, lookAt, loose, onBody, onShips, setFlight, spotOf, stopPush } from './camera.ts';
 import { redraw } from './stage.ts';
 import { centre, G, posOf, type Ship } from '../war/fleets.ts';
 import { BODY, isStar } from '../war/galaxy.ts';
@@ -59,10 +59,3 @@ export const flyShips = (list: Ship[]) => {
 };
 
 export const flyOut = () => goTo({ b: null, p: [0, 0, 0] }, FAR);
-
-// from a planet or a fleet to its system, and from a system to the cluster
-export const back = () => {
-  const h = home();
-  if (h.s && cam.d < 2) visit(h.s.id);
-  else flyOut();
-};

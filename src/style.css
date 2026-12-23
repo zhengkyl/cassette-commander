@@ -145,6 +145,82 @@ canvas:focus-visible {
   height: 4px;
   background: linear-gradient(90deg, currentColor var(--h), #3a3a3a var(--h));
 }
+#acts button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  color: var(--names);
+  background: var(--bg);
+  pointer-events: auto;
+  white-space: nowrap;
+}
+#acts kbd {
+  font: inherit;
+  color: var(--ui);
+}
+#acts button:hover,
+#acts .hot {
+  color: var(--ui);
+}
+#acts button:disabled,
+#acts button:disabled kbd {
+  color: color-mix(in srgb, var(--names) 38%, var(--bg));
+  cursor: default;
+}
+/* a standing order, and whether it is given */
+#acts [aria-pressed]::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid currentColor;
+}
+#acts [aria-pressed='true']::after {
+  background: var(--ui);
+  border-color: var(--ui);
+}
+#acts.list {
+  margin-top: 8px;
+  font-size: 14px;
+}
+#over {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+#over #acts {
+  position: absolute;
+  font-size: 14px;
+}
+#acts.line {
+  display: flex;
+  gap: 14px;
+  left: 0;
+  top: 22px;
+}
+#acts.ring::before {
+  content: '';
+  position: absolute;
+  width: 100px;
+  height: 100px;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid var(--ui);
+  border-radius: 50%;
+}
+#acts.ring button {
+  position: absolute;
+  padding: 3px 5px;
+}
+#ways {
+  position: absolute;
+  top: 4px;
+  right: 10px;
+  color: var(--dim);
+}
+#ways [aria-pressed='true'] {
+  color: var(--ui);
+}
 #end {
   position: absolute;
   left: 50%;
@@ -301,6 +377,10 @@ canvas:focus-visible {
   #crumbs {
     top: 66px;
     left: 6px;
+  }
+  #ways {
+    top: 88px;
+    right: 6px;
   }
   #colors {
     left: 10px;

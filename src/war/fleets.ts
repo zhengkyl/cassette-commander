@@ -19,6 +19,7 @@ export interface Move {
   t1: number;
   n: Vec;
   o: number; // ships sent together share a number
+  fast?: boolean; // it has already burned
 }
 
 export interface Ship {
@@ -31,6 +32,8 @@ export interface Ship {
   mv: Move | null;
   loc: Loc; // where it is, or where it is going
   tg: number; // the ship it is firing at, or -1
+  aim?: number[]; // the ships it was told to fire on
+  flee?: boolean; // it withdraws when badly hit
 }
 
 export type Moving = Ship & { mv: Move };
@@ -235,6 +238,7 @@ export const send = (list: Ship[], to: Destination) => {
     s.mv = { from: s.mv ? nearby(posOf(s, t), t) : s.loc, t0: t, t1: t + T, n, o: id };
     s.loc = spots[i];
     s.tg = -1;
+    s.aim = undefined;
   });
   return T;
 };

@@ -142,6 +142,7 @@ const dotFor = (m: Live[], side: Side): Group => {
 };
 
 export const drawShips = (picked: Set<number>) => {
+  const aims = new Set([...picked].flatMap((i) => G.ships[i].aim || []));
   for (const q of groups) {
     q.on = q.ids.some((i) => picked.has(i));
     if (balls.some((b) => q.z > b[3] && Math.hypot(b[0] - q.x, b[1] - q.y) < b[2])) {
@@ -152,6 +153,7 @@ export const drawShips = (picked: Set<number>) => {
     } // behind a world
     else spot(q.x, q.y, q.r, C[q.side], q.side === 'them');
     if (q.on) brackets(q.x, q.y, q.r + 7);
+    else if (q.ids.some((i) => aims.has(i))) brackets(q.x, q.y, q.r + 7, C.orders); // what the selection was told to fire on
     tag(q.x, q.y, q.r + (q.on ? 8 : 2), title(q.ids.map((i) => G.ships[i])), q.on ? 9 : q.ids.length > 1 ? 7 : 6, {
       col: C[q.side],
       z: q.z,

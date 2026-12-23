@@ -6,7 +6,8 @@ import { alive, centre, G, place } from '../war/fleets.ts';
 import { BODY, nearest, type Planet, PLANETS, type Star, STARS, where } from '../war/galaxy.ts';
 import { chosen } from '../war/names.ts';
 
-export const FAR = 62;
+export const FAR = 62,
+  MESH = { d: 8.6, a: 2.55 }; // the gravity mesh shows within this distance of the camera, and of its star
 
 // a place the view can hold on to: beside a body, on some ships, or a spot in space. With `fix` the view follows it
 export interface Anchor {
@@ -127,12 +128,13 @@ export const LEVELS: Record<Level, string> = {
   Free: 'stays as you leave it',
 };
 
-// Auto leans from the cluster's level to a system's as you come in, so it only ever moves when you do
+// Auto leans from the cluster's level to a system's as you come in, so it only ever moves when you do. It is done leaning
+// before the gravity mesh comes into sight, so the mesh is always level
 const levelAt = (): Vec => {
   if (cam.level === 'Free') return cam.n;
   if (cam.level === 'Cluster') return Z;
   const [s, a] = nearest(STARS, eye, G.t);
-  return unit(mix(Z, s.n, ramp(16, 6, cam.d) * ramp(3, 1.5, a)));
+  return unit(mix(Z, s.n, ramp(18, MESH.d, cam.d) * ramp(4.6, MESH.a, a)));
 };
 
 // lean the whole view over with the horizon, so what you look at keeps its angle to it
