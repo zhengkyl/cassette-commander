@@ -7,3 +7,4 @@ Read `DESIGN.md` before changing how anything looks or how the camera behaves. I
 - Keep the code clean and simple. Replace old approaches instead of layering fixes on them.
 - After a visual change, look at a screenshot at all three zoom levels: cluster, system and planet.
 - `design/canvas/` is reference only.
+- Never write user-facing prose, such as text in the game or the readme. The owner writes it. Where text is needed, put in an obvious placeholder, like `[PLACEHOLDER: battle won]`, and tell them where it is.
