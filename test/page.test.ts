@@ -209,6 +209,20 @@ test('dragging a fleet onto a star sends it there', async () => {
   }
 });
 
+test('F with nothing selected centers the planet, system or cluster you are in', async () => {
+  const { page, frames } = await open();
+  for (const id of [null, 's0', 'p0-1']) {
+    await page.evaluate((b) => (b ? game.visit(b) : game.flyOut()), id);
+    await frames();
+    await page.evaluate(() => game.pan(200, 90));
+    await page.keyboard.press('f');
+    await frames();
+    const [middle, eye, d] = await page.evaluate((b) => [b ? game.where(b, game.G.t) : [0, 0, 0], game.eye, game.cam.d] as const, id);
+    near(eye, middle, 1e-9, String(id));
+    assert.equal(d, id ? (id === 's0' ? 4.3 : 0.2) : 62);
+  }
+});
+
 test('a click never moves the view, but selecting something else ends following', async () => {
   const { page, frames } = await open();
   await page.evaluate(() => game.flyBody('p0-1'));

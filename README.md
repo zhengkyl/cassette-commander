@@ -47,7 +47,7 @@ Drag a dot onto a star, a planet or empty space to send it there. You command wh
 | Right-click | [PLACEHOLDER: right-click deselects and stops following] |
 | Space, 1 to 5 | Pause, speed |
 | Tab | Next fleet |
-| F / Backspace | [PLACEHOLDER: go to the selection and follow it / back out one level] |
+| F / Backspace | [PLACEHOLDER: go to the selection and follow it, or center where you are / back out one level] |
 | H, Q / E | Switch the horizon, roll |
 | L / C | Layers / colors |
 
