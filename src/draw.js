@@ -1,0 +1,136 @@
+// ---------- drawing tools
+let balls = [],
+  bodies = [],
+  groups = [],
+  tags = [],
+  hover = null;
+const ink = (c, a, w, dash = []) => {
+  g.strokeStyle = c;
+  g.globalAlpha = a;
+  g.lineWidth = w;
+  g.setLineDash(dash);
+};
+const line = (pts) => {
+  let on = false;
+  for (const p of pts) {
+    const q = see(p);
+    if (!q || Math.abs(q[0]) > 3e4 || Math.abs(q[1]) > 3e4) {
+      on = false;
+      continue;
+    }
+    if (on) g.lineTo(q[0], q[1]);
+    else g.moveTo(q[0], q[1]);
+    on = true;
+  }
+};
+// draw only the stretches of a line where `shown` holds
+const pieces = (pts, shown) => {
+  let run = [];
+  for (const p of pts)
+    if (shown(p)) run.push(p);
+    else {
+      line(run);
+      run = [];
+    }
+  line(run);
+};
+const ring = (c, u, v, r, n = 72) =>
+  Array.from({ length: n + 1 }, (_, i) => add(add(c, u, Math.cos((i / n) * TAU) * r), v, Math.sin((i / n) * TAU) * r));
+// not hidden by the ball drawn at screen position b with a radius of r pixels
+const clearOf = (b, r) => (p) => {
+  const e = see(p);
+  return !(e && e[3] > b[3] && Math.hypot(e[0] - b[0], e[1] - b[1]) < r);
+};
+const spot = (x, y, r, c, hollow) => {
+  g.beginPath();
+  g.arc(x, y, r, 0, TAU);
+  ink(c, 0.22, 5);
+  g.stroke();
+  g.globalAlpha = 1;
+  g.fillStyle = hollow ? C.bg : c;
+  g.fill();
+  if (hollow) {
+    g.lineWidth = 2.2;
+    g.stroke();
+  }
+};
+const brackets = (x, y, r) => {
+  const c = r * 0.55;
+  ink(C.names, 1, 2.2);
+  g.beginPath();
+  for (const [i, j] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ]) {
+    g.moveTo(x + i * (r - c), y + j * r);
+    g.lineTo(x + i * r, y + j * r);
+    g.lineTo(x + i * r, y + j * (r - c));
+  }
+  g.stroke();
+};
+const tag = (x, y, r, text, col, pri, more) => tags.push({ x, y, r, text, col, pri, a: 1, ...more });
+
+// a wireframe globe with only its near side drawn
+const globe = (c, r, axes, col) => {
+  const q = see(c);
+  if (!q) return;
+  const px = r * q[2],
+    cap = add(eye, V, -cam.d),
+    out = unit(sub(cap, c)),
+    edge = r / Math.max(r * 1.01, len(sub(cap, c)));
+  balls.push([q[0], q[1], px, q[3]]);
+  g.fillStyle = C.bg;
+  g.globalAlpha = 1;
+  g.beginPath();
+  g.arc(q[0], q[1], px, 0, TAU);
+  g.fill();
+  ink(col, 1, 1.6);
+  g.stroke();
+  if (px < 9) return;
+  const n = px > 60 ? 48 : 24,
+    step = ((px > 90 ? 15 : 30) / 360) * TAU,
+    near = (p) => dot(sub(p, c), out) / r > edge;
+  const at = (la, lo) =>
+    add(add(add(c, axes.u, r * Math.cos(la) * Math.cos(lo)), axes.v, r * Math.cos(la) * Math.sin(lo)), axes.n, r * Math.sin(la));
+  ink(col, ramp(9, 24, px) * 0.85, 1.1);
+  g.beginPath();
+  for (let la = step - TAU / 4; la < TAU / 4 - 0.01; la += step)
+    pieces(
+      Array.from({ length: n * 2 + 1 }, (_, i) => at(la, (i / n) * Math.PI)),
+      near,
+    );
+  for (let lo = 0; lo < TAU - 0.01; lo += step)
+    pieces(
+      Array.from({ length: n + 1 }, (_, i) => at((i / n - 0.5) * Math.PI, lo)),
+      near,
+    );
+  g.stroke();
+};
+// a straight course with a flat tip lying level at its end
+const course = (from, to, n, col, full) => {
+  const q = see(to),
+    all = len(sub(to, from)),
+    d = unit(sub(to, from));
+  ink(col, full ? 1 : 0.6, full ? 2 : 1.2);
+  g.beginPath();
+  line([0, 0.25, 0.5, 0.75, 1].map((k) => mix(from, to, k)));
+  g.stroke();
+  if (!q) return;
+  const s = Math.min((full ? 20 : 11) / q[2], all * 0.5),
+    b = add(to, d, -s),
+    w = unit(cross(d, n)),
+    l = see(add(b, w, s * 0.42)),
+    r = see(add(b, w, -s * 0.42));
+  if (!l || !r) return;
+  ink(col, 1, 1.4);
+  g.fillStyle = col;
+  g.beginPath();
+  g.moveTo(l[0], l[1]);
+  g.lineTo(q[0], q[1]);
+  g.lineTo(r[0], r[1]);
+  g.closePath();
+  g.fill();
+  g.stroke();
+};

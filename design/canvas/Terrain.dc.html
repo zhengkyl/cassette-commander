@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Terrain from above</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#000}
+.tb{font:700 18px Lekton,'Lucida Console','Courier New',monospace;height:44px;padding:0 18px;border-radius:0;cursor:pointer}
+.tb:focus-visible{outline:2px solid #fff;outline-offset:2px}
+</style>
+</helmet>
+<div style="position: relative; width: {{w}}px; height: {{h}}px; overflow: hidden; background: #000000; color: {{ ink }}; font-family: Lekton, 'Lucida Console', 'Courier New', monospace">
+<svg role="img" aria-label="Contour lines seen from directly above, with some areas shaded by vertical lines" width="{{ w }}" height="{{ h }}" viewBox="{{ box }}" style="position: absolute; left: 0; top: 0; display: block">
+<path d="{{ hatch }}" fill="none" stroke="{{ ink }}" stroke-width="1.5" stroke-opacity="0.85"></path>
+<path d="{{ thin }}" fill="none" stroke="{{ ink }}" stroke-width="1" stroke-opacity="0.6"></path>
+<path d="{{ bold }}" fill="none" stroke="{{ ink }}" stroke-width="2.2"></path>
+<path d="{{ marks }}" fill="none" stroke="{{ ink }}" stroke-width="1.2" stroke-opacity="0.55"></path>
+<path d="{{ track }}" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-dasharray="7 7"></path>
+<path d="{{ spots }}" fill="#FFFFFF"></path>
+</svg>
+<sc-for list="{{ names }}" as="n" hint-placeholder-count="3"><div style="position: absolute; left: {{ n.x }}px; top: {{ n.y }}px; background: {{ ink }}; color: #000000; font-weight: 700; font-size: 17px; line-height: 1; padding: 5px 8px; white-space: nowrap">{{ n.t }}</div></sc-for>
+<sc-if value="{{ controls }}" hint-placeholder-val="{{ true }}">
+<div role="group" aria-label="Shade" style="position: absolute; left: 0; bottom: 0; display: flex; background: #000000">
+<sc-for list="{{ modes }}" as="m" hint-placeholder-count="3"><button class="tb" type="button" aria-pressed="{{ m.on }}" onClick="{{ m.pick }}" style="background: {{ m.bg }}; color: {{ m.fg }}; border: 2px solid {{ ink }}">{{ m.t }}</button></sc-for>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"shade":{"editor":"enum","options":["slopes","peaks","basins"],"default":"slopes"},"tone":{"editor":"enum","options":["orange","green","blue","yellow","white","red"],"default":"orange"},"controls":{"editor":"boolean","default":true},"w":{"editor":"int","default":920,"min":320,"max":1600,"step":40},"h":{"editor":"int","default":640,"min":200,"max":1200,"step":40},"$preview":{"width":920,"height":640}}'>
+const INK = { orange: '#FF5A00', green: '#00F5A0', blue: '#8CD2FF', yellow: '#FFD92E', white: '#FFFFFF', red: '#FF1A24' };
+const HILLS = [[0.24, 0.34, 0.13, 1], [0.38, 0.22, 0.1, 0.6], [0.7, 0.62, 0.15, 0.95], [0.86, 0.4, 0.1, 0.7], [0.55, 0.85, 0.12, 0.5], [0.1, 0.8, 0.14, 0.62], [0.52, 0.42, 0.09, -0.42], [0.62, 0.14, 0.12, 0.4], [0.33, 0.66, 0.12, -0.34], [1, 0.9, 0.14, 0.5], [0.96, 0.05, 0.12, -0.3]];
+const field = (x, y) => {
+  const a = x + 0.03 * Math.sin(y * 13), b = y + 0.035 * Math.sin(x * 11 + 1);
+  let v = 0.12;
+  for (const [p, q, s, k] of HILLS) v += k * Math.exp(-((a - p) ** 2 + ((b - q) * 0.72) ** 2) / (2 * s * s));
+  return v + 0.045 * Math.sin(x * 21 + y * 9) + 0.035 * Math.sin(y * 27 - x * 8);
+};
+const NX = 132, NY = 92, STEP = 0.085;
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { mode: null };
+    this.picks = ['slopes', 'peaks', 'basins'].map((m) => () => this.setState({ mode: m }));
+  }
+  map(w, h) {
+    const key = w + '/' + h;
+    if (this.key === key) return this.cache;
+    this.key = key;
+    const H = [], f = (n) => n.toFixed(1);
+    for (let j = 0; j <= NY; j++) { H.push([]); for (let i = 0; i <= NX; i++) H[j].push(field(i / NX, j / NY)); }
+    let thin = '', bold = '';
+    for (let l = -3; l < 17; l++) {
+      const z = l * STEP, links = new Map(), segs = [];
+      for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+        const v = [H[j][i], H[j][i + 1], H[j + 1][i + 1], H[j + 1][i]], c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], hit = [];
+        for (let e = 0; e < 4; e++) { const a = v[e], b = v[(e + 1) % 4], p = c[e], q = c[(e + 1) % 4]; if ((a < z) !== (b < z)) { const k = (z - a) / (b - a); hit.push(f((p[0] + (q[0] - p[0]) * k) / NX * w) + ' ' + f((p[1] + (q[1] - p[1]) * k) / NY * h)); } }
+        for (let n = 0; n + 1 < hit.length; n += 2) if (hit[n] !== hit[n + 1]) segs.push([hit[n], hit[n + 1]]);
+      }
+      segs.forEach((s, i) => s.forEach((k) => { if (!links.has(k)) links.set(k, []); links.get(k).push(i); }));
+      const used = new Uint8Array(segs.length);
+      const walk = (i, from) => { let out = '', k = from; while (i !== undefined && !used[i]) { used[i] = 1; k = segs[i][0] === k ? segs[i][1] : segs[i][0]; out += 'L' + k; i = links.get(k).find((n) => !used[n]); } return out; };
+      let d = '';
+      segs.forEach((s, i) => { if (!used[i] && s.some((k) => links.get(k).length === 1)) { const k = links.get(s[0]).length === 1 ? s[0] : s[1]; d += 'M' + k + walk(i, k); } });
+      segs.forEach((s, i) => { if (!used[i]) d += 'M' + s[0] + walk(i, s[0]); });
+      l % 4 === 0 ? (bold += d) : (thin += d);
+    }
+    return (this.cache = { thin, bold });
+  }
+  renderVals() {
+    const p = this.props, w = +(p.w ?? 920), h = +(p.h ?? 640), ink = INK[p.tone] || INK.orange, mode = this.state.mode ?? p.shade ?? 'slopes', { thin, bold } = this.map(w, h);
+    const hk = mode + w + '/' + h;
+    if (this.hk !== hk) {
+      this.hk = hk;
+      const test = { slopes: (x, y) => field(x + 0.012, y) - field(x - 0.012, y) < -0.062, peaks: (x, y) => field(x, y) > 8 * STEP, basins: (x, y) => field(x, y) < STEP * 0.9 }[mode];
+      let d = '';
+      for (let x = 3; x < w; x += 6) { let from = -1; for (let y = 0; y <= h + 3; y += 3) { const on = y <= h && test(x / w, y / h); if (on && from < 0) from = y; if (!on && from >= 0) { if (y - from > 6) d += 'M' + x + ' ' + from + 'V' + Math.min(h, y - 2); from = -1; } } }
+      this.hatch = d;
+    }
+    let marks = '';
+    for (let x = 80; x < w; x += 80) for (let y = 80; y < h; y += 80) marks += 'M' + (x - 5) + ' ' + y + 'h10M' + x + ' ' + (y - 5) + 'v10';
+    const P = [[0.24, 0.34, 'Mount Keld'], [0.52, 0.43, 'Landing 2'], [0.7, 0.62, 'Array ridge'], [0.33, 0.68, 'Low basin']], px = ([x, y]) => (x * w).toFixed(0) + ' ' + (y * h).toFixed(0);
+    return {
+      w, h, box: '0 0 ' + w + ' ' + h, ink, thin, bold, hatch: this.hatch, marks,
+      track: 'M' + px(P[1]) + 'L' + px([0.6, 0.5]) + 'L' + px([0.61, 0.58]) + 'L' + px(P[2]), spots: P.map(([x, y]) => 'M' + (x * w - 5).toFixed(0) + ' ' + (y * h - 5).toFixed(0) + 'h10v10h-10z').join(''),
+      names: P.map(([x, y, t]) => ({ x: Math.round(x * w + 12), y: Math.round(y * h - 13), t })),
+      controls: p.controls !== false && p.controls !== 'false', modes: ['Slopes', 'Peaks', 'Basins'].map((t, i) => { const on = mode === t.toLowerCase(); return { t, on, pick: this.picks[i], bg: on ? ink : '#000000', fg: on ? '#000000' : '#FFFFFF' }; })
+    };
+  }
+}
+</script>
+</body>
+</html>

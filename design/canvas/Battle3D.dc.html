@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Card attack in 3D</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&amp;display=swap">
+<style>
+body{margin:0;background:#000}
+.db{font:700 18px Lekton,'Lucida Console','Courier New',monospace;height:44px;border-radius:0;cursor:pointer;padding:0 8px}
+.db:hover,.db:focus-visible{background:#fff !important;color:#000 !important;border-color:#fff !important;outline:0}
+.dc{position:absolute;display:block;padding:0;border:0;background:transparent;border-radius:0}
+.dc:focus-visible{outline:3px solid #fff;outline-offset:4px}
+.dv{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;margin:0;cursor:pointer;color:#FF5A00}
+.dv::-webkit-slider-runnable-track{height:2px;background:currentColor}
+.dv::-moz-range-track{height:2px;background:currentColor}
+.dv::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:28px;margin-top:-13px;background:#fff;border:0;border-radius:0}
+.dv::-moz-range-thumb{width:12px;height:28px;background:#fff;border:0;border-radius:0}
+.dv:focus-visible{outline:2px solid #fff}
+</style>
+</helmet>
+<div ref="{{ root }}" onPointerDown="{{ down }}" onPointerMove="{{ move }}" onPointerUp="{{ up }}" onPointerCancel="{{ cancel }}" style="position: relative; width: 1440px; height: 900px; background: #000000; color: #FFFFFF; font: 18px/1.3 Lekton, 'Lucida Console', 'Courier New', monospace; overflow: hidden; user-select: none; touch-action: none">
+<svg aria-hidden="true" width="1440" height="900" viewBox="0 0 1440 900" style="position: absolute; left: 0; top: 0; display: block"><path d="{{ grid }}" fill="none" stroke="#2443FF" stroke-width="1" stroke-opacity="0.55"></path><path d="{{ rim }}" fill="none" stroke="#FF5A00" stroke-width="1.6"></path><path d="{{ slots }}" fill="none" stroke="#FF5A00" stroke-width="1.4" stroke-opacity="0.7" stroke-dasharray="6 6"></path></svg>
+<div style="position: absolute; left: 0; top: 0; width: 1160px; height: 900px; perspective: 1200px; perspective-origin: 580px 480px">
+<div style="position: absolute; left: 580px; top: 480px; width: 0; height: 0; transform-style: preserve-3d; transform: rotateX({{ tilt }}deg)">
+<sc-for list="{{ cards }}" as="c" hint-placeholder-count="8"><button class="dc" type="button" aria-label="{{ c.label }}" onClick="{{ c.tap }}" style="left: {{ c.x }}px; top: {{ c.y }}px; width: 160px; height: 224px; opacity: {{ c.fade }}; cursor: {{ c.cursor }}; transform: translateZ({{ c.lift }}px)"><dc-import name="Card" rank="{{ c.rank }}" suit="{{ c.suit }}" look="{{ c.look }}" w="{{ 160 }}" hint-size="160px,224px"></dc-import></button></sc-for>
+</div>
+</div>
+<svg aria-hidden="true" width="1440" height="900" viewBox="0 0 1440 900" style="position: absolute; left: 0; top: 0; display: block; pointer-events: none">
+<sc-for list="{{ arrows }}" as="a" hint-placeholder-count="2"><g>
+<path d="{{ a.shadow }}" fill="none" stroke="{{ a.ink }}" stroke-width="2" stroke-opacity="0.8" stroke-dasharray="4 7"></path>
+<path d="{{ a.curtain }}" fill="none" stroke="{{ a.ink }}" stroke-width="1.4" stroke-opacity="0.8"></path>
+<path d="{{ a.band }}" fill="{{ a.ink }}" stroke="{{ a.ink }}" stroke-width="1.5" stroke-linejoin="round"></path>
+<path d="{{ a.tip }}" fill="{{ a.ink }}" stroke="{{ a.ink }}" stroke-width="1.5" stroke-linejoin="round"></path>
+<path d="{{ a.lock }}" fill="none" stroke="{{ a.lockInk }}" stroke-width="3.5"></path>
+</g></sc-for>
+</svg>
+<sc-if value="{{ tag }}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: {{ tagX }}px; top: {{ tagY }}px; pointer-events: none; background: {{ tagBg }}; color: #000000; font-weight: 700; font-size: 20px; line-height: 1; padding: 9px 12px; white-space: nowrap">{{ tag }}</div></sc-if>
+<div style="position: absolute; left: 1184px; top: 40px; width: 216px; display: flex; flex-direction: column; gap: 14px">
+<h1 style="margin: 0; font-size: 30px; line-height: 1.1; font-weight: 700">Card attack</h1>
+<p role="status" style="margin: 0; min-height: 94px; box-sizing: border-box; border-top: 2px solid #FF5A00; border-bottom: 2px solid #FF5A00; padding: 12px 0">{{ note }}</p>
+<div style="padding-top: 4px"><div style="display: flex; justify-content: space-between"><label for="table-tilt">Table tilt</label><strong>{{ tilt }}</strong></div><input id="table-tilt" class="dv" type="range" min="0" max="40" value="{{ tilt }}" onInput="{{ setTilt }}" onChange="{{ setTilt }}"></div>
+<button class="db" type="button" onClick="{{ reset }}" style="background: #FF5A00; color: #000000; border: 2px solid #FF5A00">Deal again</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"cards":{"editor":"enum","options":["full","simple"],"default":"full"},"$preview":{"width":1440,"height":900}}'>
+const DECK = [['7', 'spade'], ['J', 'club'], ['9', 'spade'], ['K', 'club'], ['10', 'heart'], ['Q', 'diamond'], ['4', 'heart'], ['A', 'diamond']];
+const WORTH = { J: 11, Q: 12, K: 13, A: 14 }, worth = (i) => WORTH[DECK[i][0]] ?? +DECK[i][0], W = 160, H = 224, OX = 580, OY = 480, EYE = 1200, LIFT = 26;
+// table coordinates: x to the right, y towards the viewer, z straight up off the table
+const spot = (i) => [-437 + (i % 4) * 238, i < 4 ? -336 : 112];
+const mid = (i) => [spot(i)[0] + W / 2, spot(i)[1] + H / 2];
+const HINT = 'Drag one of your near cards onto a far one. Equal or higher wins.', f = (n) => (Math.round(n * 10) / 10).toString();
+const LONG = 88, WIDE = 38, THIN = 6, TUBE = 4.5, P2 = (p, shut) => 'M' + p.map((q) => f(q[0]) + ' ' + f(q[1])).join('L') + (shut ? 'Z' : '');
+// the arrow is one flat strip bent along the arc, lying square across the arc's upright plane like a road over a bridge:
+// its width is always level and at right angles to the hatching, while its length follows the curve
+const across = (P, long, wide, thin, see) => {
+  const a = P[0], end = P[P.length - 1], l = Math.hypot(end[0] - a[0], end[1] - a[1]) || 1, u = [-(end[1] - a[1]) / l, (end[0] - a[0]) / l], out = (p, w) => see([p[0] + u[0] * w, p[1] + u[1] * w, p[2]]), gap = (p) => Math.hypot(p[0] - end[0], p[1] - end[1], p[2] - end[2]);
+  let S = P, tip = '';
+  if (long) {
+    let i = P.length - 2; while (i > 0 && gap(P[i]) < long) i--;
+    const g0 = gap(P[i]), g1 = gap(P[i + 1]), t = Math.max(0, Math.min(1, (g0 - long) / (g0 - g1 || 1))), b = P[i].map((v, n) => v + (P[i + 1][n] - v) * t);
+    S = [...P.slice(0, i + 1), b]; tip = P2([out(b, -wide), out(end, 0), out(b, wide)], 1);
+  }
+  return { band: P2([...S.map((p) => out(p, -thin)), ...S.map((p) => out(p, thin)).reverse()], 1), tip };
+};
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.demo = [{ src: 4, to: 2 }, { src: 7, to: 3 }];
+    const start = () => ({ gone: [], used: [], src: null, x: 0, y: 0, show: true, note: HINT });
+    this.state = { ...start(), tilt: 32 };
+    this.root = (el) => { this.el = el; };
+    this.reset = () => this.setState(start());
+    this.setTilt = (e) => this.setState({ tilt: +e.target.value });
+    const at = (e) => { const r = this.el.getBoundingClientRect(), k = r.width / 1440; return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; };
+    this.down = (e) => {
+      if (e.button > 0) return;
+      const [X, Y] = at(e);
+      if (X > 1165) return;
+      const [x, y] = this.table(X, Y), i = this.over(x, y);
+      if (i >= 4 && !this.state.used.includes(i)) { this.drag = true; try { this.el.setPointerCapture(e.pointerId); } catch (z) {} this.setState({ src: i, x, y, show: false, note: HINT }); } else this.setState({ src: null, show: false });
+    };
+    this.move = (e) => { if (!this.drag) return; const [x, y] = this.table(...at(e)); this.setState({ x, y }); };
+    this.up = (e) => { if (!this.drag) return; this.drag = false; this.hit(this.state.src, this.over(...this.table(...at(e)))); };
+    this.cancel = () => { this.drag = false; this.setState({ src: null }); };
+    this.taps = DECK.map((_, i) => (e) => { if (e.detail !== 0) return; const s = this.state; if (i >= 4) { if (!s.used.includes(i)) this.setState({ src: i, x: mid(i)[0], y: -60, show: false, note: 'Now choose a far card.' }); } else if (s.src !== null) this.hit(s.src, i); });
+  }
+  view(p) { const a = this.state.tilt * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), z = p[2] || 0, k = EYE / (EYE - (p[1] * s + z * c)); return [OX + p[0] * k, OY + (p[1] * c - z * s) * k, k]; }
+  table(X, Y) { const a = this.state.tilt * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), v = Y - OY, y = v * EYE / (c * EYE + v * s), k = EYE / (EYE - y * s); return [(X - OX) / k, y]; }
+  path(p, shut) { return 'M' + p.map((q) => { const [x, y] = this.view(q); return f(x) + ' ' + f(y); }).join('L') + (shut ? 'Z' : ''); }
+  over(x, y) { return DECK.findIndex((_, i) => { const [a, b] = spot(i); return !this.state.gone.includes(i) && x > a - 14 && x < a + W + 14 && y > b - 14 && y < b + H + 14; }); }
+  beats(a, b) { return b >= 0 && b < 4 && worth(a) >= worth(b); }
+  hit(a, b) {
+    if (a === null || b < 0 || b >= 4) return this.setState({ src: null });
+    if (!this.beats(a, b)) return this.setState({ src: null, note: DECK[a][0] + ' is too low to beat ' + DECK[b][0] + '. Try a higher card.' });
+    this.setState((s) => { const gone = [...s.gone, b], used = [...s.used, a]; return { gone, used, src: null, note: gone.length === 4 ? 'Every far card is down. You win.' : DECK[a][0] + ' takes ' + DECK[b][0] + '. ' + (4 - gone.length) + ' left.' }; });
+  }
+  arrow(src, to, state) {
+    const o = { shadow: '', curtain: '', band: '', tip: '', lock: '', lockInk: '#FFFFFF' }, a = mid(src), l = Math.hypot(to[0] - a[0], to[1] - a[1]);
+    if (l > 90) {
+      // shots across the table climb higher; none lands so steeply that the tip turns edge-on to the viewer
+      const nx = Math.abs(to[0] - a[0]) / l, high = 6 + l * (0.09 + 0.13 * nx * nx), P = Array.from({ length: 65 }, (_, i) => { const t = i / 64; return [a[0] + (to[0] - a[0]) * t, a[1] + (to[1] - a[1]) * t, LIFT * (1 - t) + 2 * t + 4 * high * t * (1 - t)]; });
+      o.shadow = this.path([[...a, 0], [...to, 0]]);
+      Object.assign(o, across(P, Math.min(LONG, l * 0.4), WIDE * Math.min(1, l * 0.4 / LONG), THIN, (p) => this.view(p)));
+      for (let i = 2; i < 64; i += 2) o.curtain += this.path([[P[i][0], P[i][1], 0], P[i]]);
+    }
+    const t = this.over(...to);
+    if (state !== 'free' && t >= 0) {
+      const [x, y] = [spot(t)[0] - 9, spot(t)[1] - 9], w = W + 18, h = H + 18, c = 30;
+      if (state === 'lock') for (const [u, v, i, j] of [[x, y, 1, 1], [x + w, y, -1, 1], [x + w, y + h, -1, -1], [x, y + h, 1, -1]]) o.lock += this.path([[u + i * c, v], [u, v], [u, v + j * c]]);
+      else { const [m, n] = mid(t); o.lock = this.path([[m - 50, n - 50], [m + 50, n + 50]]) + this.path([[m + 50, n - 50], [m - 50, n + 50]]); o.lockInk = '#FF1230'; }
+    }
+    return o;
+  }
+  renderVals() {
+    const s = this.state, tone = (i) => (DECK[i][1] === 'diamond' ? '#FFD92E' : '#FF5A00');
+    let list = [], tag = '', tagX = 0, tagY = 0, tagBg = '#FFFFFF';
+    if (s.src !== null) {
+      const t = this.over(s.x, s.y), aim = t === s.src ? -1 : t, ok = this.beats(s.src, aim), bad = aim >= 0 && !ok, to = aim >= 0 ? mid(aim) : [Math.max(-540, Math.min(540, s.x)), Math.max(-440, Math.min(400, s.y))];
+      list = [{ ...this.arrow(s.src, to, ok ? 'lock' : bad ? 'bad' : 'free'), ink: bad ? '#FF1230' : tone(s.src) }];
+      if (aim >= 0) { tag = ok ? DECK[s.src][0] + ' beats ' + DECK[aim][0] : aim >= 4 ? 'Your own card' : DECK[s.src][0] + ' is too low'; const [x, y] = this.view([spot(aim)[0], spot(aim)[1] - 14, 0]); tagX = Math.round(x); tagY = Math.round(Math.max(8, y - 52)); tagBg = ok ? '#FFFFFF' : '#FF1230'; }
+    } else if (s.show) list = this.demo.map((d) => ({ ...this.arrow(d.src, mid(d.to), 'lock'), ink: tone(d.src) }));
+    if (this.at !== s.tilt) {
+      this.at = s.tilt; let g = ''; const x = 470, y0 = -364, y1 = 364;
+      for (let i = -11; i <= 11; i++) g += this.path([[i * 40, y0], [i * 40, y1]]); for (let j = 1; j < 18; j++) g += this.path([[-x, y0 + j * 40.44], [x, y0 + j * 40.44]]);
+      let r = this.path([[-x, y0], [x, y0], [x, y1], [-x, y1]], 1); for (let i = 0; i <= 94; i++) { const l = i % 10 ? 7 : 16; for (const [y, d] of [[y0, -1], [y1, 1]]) r += this.path([[-x + i * 10, y], [-x + i * 10, y + d * l]]); }
+      this.grid = g; this.rim = r; this.slots = DECK.map((_, i) => { const [a, b] = spot(i); return this.path([[a, b], [a + W, b], [a + W, b + H], [a, b + H]], 1); }).join('');
+    }
+    return {
+      root: this.root, down: this.down, move: this.move, up: this.up, cancel: this.cancel, reset: this.reset, setTilt: this.setTilt, tilt: s.tilt, grid: this.grid, rim: this.rim, slots: this.slots, note: s.note, tag, tagX, tagY, tagBg, arrows: list,
+      cards: DECK.map(([rank, suit], i) => ({ i, rank, suit, look: this.props.cards ?? 'full', x: spot(i)[0], y: spot(i)[1], lift: s.src === i || (s.show && this.demo.some((d) => d.src === i)) ? LIFT : 0, fade: s.used.includes(i) ? 0.3 : 1, cursor: i >= 4 && !s.used.includes(i) ? 'grab' : 'default', label: rank + ' of ' + suit + 's' + (i < 4 ? ', target' : ', yours'), tap: this.taps[i] })).filter((c) => !s.gone.includes(c.i))
+    };
+  }
+}
+</script>
+</body>
+</html>

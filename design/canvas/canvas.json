@@ -1,0 +1,307 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-22T17:10:00Z"
+ },
+ "title": "Vector phosphor UI",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 6148,
+   "title": "Moodpage",
+   "is_interactive": true
+  },
+  "Cross.dc.html": {
+   "x": 1720,
+   "y": 0,
+   "w": 920,
+   "h": 640,
+   "title": "Axes through the centre",
+   "is_interactive": true
+  },
+  "Sphere.dc.html": {
+   "x": 2720,
+   "y": 0,
+   "w": 920,
+   "h": 640,
+   "title": "Wire sphere, all orange",
+   "is_interactive": true
+  },
+  "SphereFront.dc.html": {
+   "x": 3720,
+   "y": 0,
+   "w": 920,
+   "h": 640,
+   "title": "Wire sphere, front only",
+   "is_interactive": true
+  },
+  "AxisColors.dc.html": {
+   "x": 1720,
+   "y": 760,
+   "w": 1620,
+   "h": 1080,
+   "title": "Axis colours",
+   "is_interactive": true
+  },
+  "Terrain.dc.html": {
+   "x": 3460,
+   "y": 760,
+   "w": 920,
+   "h": 640,
+   "title": "Terrain from above",
+   "is_interactive": true
+  },
+  "Slab.dc.html": {
+   "x": 3460,
+   "y": 1520,
+   "w": 640,
+   "h": 96,
+   "title": "Block lettering part"
+  },
+  "Controls.dc.html": {
+   "x": 1720,
+   "y": 1960,
+   "w": 1600,
+   "h": 1080,
+   "title": "Controls, dense",
+   "is_interactive": true
+  },
+  "PlotSheet.dc.html": {
+   "x": 3440,
+   "y": 1960,
+   "w": 1360,
+   "h": 726,
+   "title": "Graph and grid set"
+  },
+  "Plot.dc.html": {
+   "x": 3440,
+   "y": 2806,
+   "w": 480,
+   "h": 280,
+   "title": "2D graph part"
+  },
+  "Scene.dc.html": {
+   "x": 1720,
+   "y": 3206,
+   "w": 920,
+   "h": 640,
+   "title": "3D graph",
+   "is_interactive": true
+  },
+  "Orbits.dc.html": {
+   "x": 2720,
+   "y": 3206,
+   "w": 920,
+   "h": 640,
+   "title": "Orbits",
+   "is_interactive": true
+  },
+  "Transfer.dc.html": {
+   "x": 3720,
+   "y": 3206,
+   "w": 920,
+   "h": 640,
+   "title": "Flight path",
+   "is_interactive": true
+  },
+  "Stars.dc.html": {
+   "x": 1720,
+   "y": 3966,
+   "w": 920,
+   "h": 640,
+   "title": "Star map",
+   "is_interactive": true
+  },
+  "Flyby.dc.html": {
+   "x": 2720,
+   "y": 3966,
+   "w": 920,
+   "h": 640,
+   "title": "Flyby chart, 2D"
+  },
+  "Mesh.dc.html": {
+   "x": 3720,
+   "y": 3966,
+   "w": 920,
+   "h": 640,
+   "title": "Square mesh",
+   "is_interactive": true
+  },
+  "Contour.dc.html": {
+   "x": 1720,
+   "y": 4726,
+   "w": 920,
+   "h": 640,
+   "title": "Contour map",
+   "is_interactive": true
+  },
+  "Countdown.dc.html": {
+   "x": 2720,
+   "y": 4726,
+   "w": 920,
+   "h": 400,
+   "title": "Countdown",
+   "is_interactive": true
+  },
+  "Frame.dc.html": {
+   "x": 3720,
+   "y": 4726,
+   "w": 640,
+   "h": 400,
+   "title": "Ticked box"
+  },
+  "RedConsole.dc.html": {
+   "x": 1720,
+   "y": 5486,
+   "w": 1440,
+   "h": 880,
+   "title": "Alert screen in red",
+   "is_interactive": true
+  },
+  "Lettering.dc.html": {
+   "x": 3280,
+   "y": 5486,
+   "w": 1200,
+   "h": 880,
+   "title": "Lettering"
+  },
+  "Machines.dc.html": {
+   "x": 4920,
+   "y": 0,
+   "w": 1780,
+   "h": 672,
+   "title": "Turbine and radial engine",
+   "is_interactive": true
+  },
+  "Machine.dc.html": {
+   "x": 6780,
+   "y": 0,
+   "w": 640,
+   "h": 491,
+   "title": "Machine part",
+   "is_interactive": true
+  },
+  "Solitaire.dc.html": {
+   "x": 4920,
+   "y": 800,
+   "w": 1440,
+   "h": 900,
+   "title": "Solitaire",
+   "is_interactive": true
+  },
+  "Card.dc.html": {
+   "x": 6440,
+   "y": 800,
+   "w": 240,
+   "h": 336,
+   "title": "Card part"
+  },
+  "Cards.dc.html": {
+   "x": 4920,
+   "y": 1820,
+   "w": 1960,
+   "h": 760,
+   "title": "Playing cards",
+   "is_interactive": true
+  },
+  "AimSheet.dc.html": {
+   "x": 4920,
+   "y": 2700,
+   "w": 1960,
+   "h": 860,
+   "title": "Arc and chevrons",
+   "is_interactive": true
+  },
+  "Battle.dc.html": {
+   "x": 4920,
+   "y": 3680,
+   "w": 1440,
+   "h": 900,
+   "title": "Card attack",
+   "is_interactive": true
+  },
+  "Chess.dc.html": {
+   "x": 6440,
+   "y": 3680,
+   "w": 1440,
+   "h": 900,
+   "title": "Chess targeting",
+   "is_interactive": true
+  },
+  "Checkers.dc.html": {
+   "x": 4920,
+   "y": 4700,
+   "w": 1440,
+   "h": 900,
+   "title": "Checkers targeting",
+   "is_interactive": true
+  },
+  "Aim.dc.html": {
+   "x": 6440,
+   "y": 4700,
+   "w": 480,
+   "h": 300,
+   "title": "Targeting arrow part"
+  },
+  "Battle3D.dc.html": {
+   "x": 7960,
+   "y": 3680,
+   "w": 1440,
+   "h": 900,
+   "title": "Card attack in 3D",
+   "is_interactive": true
+  },
+  "LineFills.dc.html": {
+   "x": 6980,
+   "y": 1820,
+   "w": 1880,
+   "h": 1060,
+   "title": "Influence line fills",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Cross.dc.html",
+  "Sphere.dc.html",
+  "SphereFront.dc.html",
+  "AxisColors.dc.html",
+  "Terrain.dc.html",
+  "Slab.dc.html",
+  "Controls.dc.html",
+  "PlotSheet.dc.html",
+  "Plot.dc.html",
+  "Scene.dc.html",
+  "Orbits.dc.html",
+  "Transfer.dc.html",
+  "Stars.dc.html",
+  "Flyby.dc.html",
+  "Mesh.dc.html",
+  "Contour.dc.html",
+  "Countdown.dc.html",
+  "Frame.dc.html",
+  "RedConsole.dc.html",
+  "Lettering.dc.html",
+  "Machines.dc.html",
+  "Machine.dc.html",
+  "Solitaire.dc.html",
+  "Card.dc.html",
+  "Cards.dc.html",
+  "AimSheet.dc.html",
+  "Battle.dc.html",
+  "Chess.dc.html",
+  "Checkers.dc.html",
+  "Aim.dc.html",
+  "Battle3D.dc.html",
+  "LineFills.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}

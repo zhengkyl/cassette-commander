@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lettering</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#000}
+</style>
+</helmet>
+<div style="width: 1200px; box-sizing: border-box; padding: 40px; background: #000000; color: #FFFFFF; font: 20px/1.4 Lekton, 'Lucida Console', 'Courier New', monospace; display: flex; flex-direction: column; gap: 40px">
+<div style="display: flex; flex-direction: column; gap: 32px">
+<dc-import name="Slab" text="ABCDEFGHI" ink="#FF5A00" hint-size="100%,130px"></dc-import>
+<dc-import name="Slab" text="JKLMNOPQR" ink="#FF5A00" hint-size="100%,120px"></dc-import>
+<dc-import name="Slab" text="STUVWXYZ" ink="#FF5A00" hint-size="100%,120px"></dc-import>
+<dc-import name="Slab" text="0123456789" ink="#FFFFFF" hint-size="100%,120px"></dc-import>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px">
+<dc-import name="Slab" text="AXIS" weight="{{ 0.5 }}" ink="#00F5A0" hint-size="100%,100px"></dc-import>
+<dc-import name="Slab" text="AXIS" weight="{{ 0.8 }}" ink="#00F5A0" hint-size="100%,100px"></dc-import>
+<dc-import name="Slab" text="AXIS" weight="{{ 1.1 }}" ink="#00F5A0" hint-size="100%,100px"></dc-import>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px">
+<div style="font-size: 40px; line-height: 1.2">Lekton 400<br>0123456789 +0.42</div>
+<div style="font-size: 40px; line-height: 1.2; font-weight: 700">Lekton 700<br>0123456789 +0.42</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":880}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

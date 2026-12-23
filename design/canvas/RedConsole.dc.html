@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alert screen in red</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#000}
+.r{font:700 22px Lekton,'Lucida Console','Courier New',monospace;height:80px;border-radius:0;cursor:pointer}
+.r:hover,.r:focus-visible{background:#fff !important;color:#000 !important;border-color:#fff !important;outline:0}
+</style>
+</helmet>
+<div style="position: relative; width: 1440px; height: 880px; background: #000000; color: #FFFFFF; font: 20px/1.35 Lekton, 'Lucida Console', 'Courier New', monospace">
+<div style="position: absolute; left: 0; top: 0"><dc-import name="Frame" palette="red" numbers="{{ false }}" w="{{ 1440 }}" h="{{ 880 }}" hint-size="1440px,880px"></dc-import></div>
+<div style="position: absolute; left: 40px; top: 40px"><dc-import name="Scene" scene="transfer" palette="red" controls="{{ false }}" w="{{ 800 }}" h="{{ 560 }}" hint-size="800px,560px"></dc-import></div>
+<div style="position: absolute; left: 880px; top: 40px; width: 520px; height: 80px; box-sizing: border-box; background: {{ headBg }}; color: {{ headInk }}; padding: 0 24px; display: flex; align-items: center; justify-content: space-between"><h1 style="margin: 0; font-size: 28px; line-height: 1.1; font-weight: 700">{{ head }}</h1><span>Sector 07</span></div>
+<div style="position: absolute; left: 880px; top: 160px"><dc-import name="Countdown" palette="red" seconds="{{ 754 }}" controls="{{ false }}" w="{{ 520 }}" h="{{ 200 }}" hint-size="520px,200px"></dc-import></div>
+<div style="position: absolute; left: 880px; top: 400px; width: 520px; height: 80px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px">
+<button class="r" type="button" onClick="{{ ack }}" style="background: #FF1A24; color: #000000; border: 2px solid #FF1A24">{{ ackText }}</button>
+<button class="r" type="button" onClick="{{ horn }}" style="background: #000000; color: #FFFFFF; border: 2px solid #FFD92E">{{ hornText }}</button>
+</div>
+<div style="position: absolute; left: 880px; top: 520px; width: 520px; height: 80px; background: #000000; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px">
+<div><div style="font-size: 36px; line-height: 1.1; font-weight: 700; color: #FFD92E">2.4 km</div>Off by</div>
+<div><div style="font-size: 36px; line-height: 1.1; font-weight: 700">7.41</div>Speed km/s</div>
+<div><div style="font-size: 36px; line-height: 1.1; font-weight: 700">+12.6</div>Drift</div>
+</div>
+<div style="position: absolute; left: 40px; top: 640px"><dc-import name="Scene" scene="flyby" palette="red" w="{{ 800 }}" h="{{ 200 }}" hint-size="800px,200px"></dc-import></div>
+<div style="position: absolute; left: 880px; top: 640px; width: 520px; height: 200px; box-sizing: border-box; padding: 40px; background: #FFD92E; box-sizing: border-box"><dc-import name="Slab" text="HALT" ink="#000000" hint-size="100%,100px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":880}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { ack: false, horn: true };
+    this.ack = () => this.setState((s) => ({ ack: !s.ack }));
+    this.horn = () => this.setState((s) => ({ horn: !s.horn }));
+  }
+  renderVals() {
+    const s = this.state;
+    return { ack: this.ack, horn: this.horn, head: s.ack ? 'Alert acknowledged' : 'Off course', headBg: s.ack ? '#000000' : '#FF1A24', headInk: s.ack ? '#FFFFFF' : '#000000', ackText: s.ack ? 'Reopen' : 'Acknowledge', hornText: s.horn ? 'Silence horn' : 'Sound horn' };
+  }
+}
+</script>
+</body>
+</html>

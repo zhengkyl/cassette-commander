@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Influence line fills</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#000}
+.turn{-webkit-appearance:none;appearance:none;width:420px;height:32px;margin:0;background:repeating-linear-gradient(90deg,#FF5A00 0 1.5px,transparent 1.5px 10%) 0 50%/100% 12px no-repeat;cursor:pointer}
+.turn::-webkit-slider-runnable-track{height:2px;background:#FF5A00}.turn::-moz-range-track{height:2px;background:#FF5A00}
+.turn::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:26px;margin-top:-12px;background:#fff;border:0;border-radius:0}.turn::-moz-range-thumb{width:12px;height:26px;background:#fff;border:0;border-radius:0}
+.turn:focus-visible{outline:2px solid #fff;outline-offset:3px}
+</style>
+</helmet>
+<div style="position: relative; width: 1880px; height: 1060px; overflow: hidden; background: #000000; color: #FFFFFF; font: 700 20px Lekton, 'Lucida Console', 'Courier New', monospace">
+<canvas ref="{{ cv }}" role="img" aria-label="Eight ways to fill the same two influence shapes, seven of them drawn only with lines" width="3760" height="2120" style="position: absolute; left: 0; top: 0; width: 1880px; height: 1060px"></canvas>
+<sc-for list="{{ tiles }}" as="t" hint-placeholder-count="8"><div style="position: absolute; left: {{ t.x }}px; top: {{ t.y }}px; color: {{ t.c }}">{{ t.name }}</div></sc-for>
+<label style="position: absolute; left: 20px; bottom: 16px; display: flex; align-items: center; gap: 16px">Turn<input class="turn" type="range" min="0" max="360" value="{{ turn }}" onInput="{{ onTurn }}"></label>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"turn":{"editor":"int","default":20,"min":0,"max":360,"step":1},"yours":{"editor":"color","default":"#00F5A0"},"enemy":{"editor":"color","default":"#FF1230"}}'>
+const KINDS = ['Bands, as in the game now', 'Vertical lines', 'Diagonal lines', 'Crosshatch', 'Grid', 'Contours', 'Slope marks', 'Weighted lines'];
+// two sides, far enough apart that they are separate shapes; the same rules as the game
+const SHAPES = [{ side: 'enemy', s: [[2, 9, -6, 4.6], [9, 8, 4, 5.1]] }, { side: 'yours', s: [[-8, -2, -5, 5.1], [-1, 0, 4.5, 5.1], [7, -4, -3, 4]] }];
+const TW = 465, TH = 490, S = 6, at = (h) => 1 - Math.sqrt(1 - h * h);
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { turn: null }; this.el = null; this.cv = (el) => { this.el = el; if (el) this.draw(); }; this.onTurn = (e) => { const v = +e.target.value; this.setState({ turn: v }); this.angle = v; this.draw(); }; }
+  // depth inside each melted shape on a grid, then loops of equal depth
+  shape(sh, yaw) {
+    const c = Math.cos(yaw), s = Math.sin(yaw), cp = Math.cos(0.42), sp = Math.sin(0.42), D = 62, F = 860, P = sh.s.map(([x0, y0, z0, r]) => { const x = x0 - 1.8, y = y0 - 2.2, z = z0 + 1.1, X = x * c + y * s, Y = -x * s + y * c, d = Y * cp - z * sp + D, k = F / d; return { x: X * k, y: -(Y * sp + z * cp) * k, r: r * k, k, d, w: [x, y, z], R: r }; });
+    const k = P.reduce((a, p) => a + p.k, 0) / P.length, M = 1.15 * k, soft = (1.6 * k) ** 2, necks = []; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], G = Math.hypot(...a.w.map((v, n) => v - b.w[n])) - a.R - b.R, dx = b.x - a.x, dy = b.y - a.y; necks.push([a.x, a.y, dx, dy, 1 / (dx * dx + dy * dy || 1), a.r * 0.8, b.r * 0.8, Math.min(a.R, b.R) * Math.max(0.35, Math.min(0.8, 0.95 - G / 11)) * (a.k + b.k) / 2]); }
+    const pad = M * 2 + S * 2, x0 = Math.min(...P.map((p) => p.x - p.r)) - pad, y0 = Math.min(...P.map((p) => p.y - p.r)) - pad, nx = Math.ceil((Math.max(...P.map((p) => p.x + p.r)) + pad - x0) / S) + 1, ny = Math.ceil((Math.max(...P.map((p) => p.y + p.r)) + pad - y0) / S) + 1, f = new Float32Array(nx * ny).fill(-99);
+    const val = (x, y) => { let q = 0; for (const p of P) q += Math.exp(-(Math.hypot(x - p.x, y - p.y) - p.r) / M); for (const n of necks) { const e = x - n[0], g = y - n[1], t = Math.max(0, Math.min(1, (e * n[2] + g * n[3]) * n[4])), u = e - n[2] * t, v = g - n[3] * t, z = 1 - t, r = z * n[5] + t * n[6] - 16 * t * t * z * z * Math.max(0, (n[5] + n[6]) / 2 - n[7]); q += Math.exp(-(Math.sqrt(u * u + v * v + soft) - Math.sqrt(r * r + soft)) / M); } return M * Math.log(q); };
+    for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) f[j * nx + i] = Math.max(-99, val(x0 + i * S, y0 + j * S));
+    const loops = (lv) => { const next = new Map(), cut = (n, m) => { const t = (f[n] - lv) / (f[n] - f[m]), a = n % nx, b = m % nx, c2 = (n - a) / nx, d2 = (m - b) / nx; return [Math.min(n, m) * 2 + (Math.abs(n - m) === 1 ? 0 : 1), x0 + (a + (b - a) * t) * S, y0 + (c2 + (d2 - c2) * t) * S]; }; for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const n = j * nx + i, q = [n, n + 1, n + nx + 1, n + nx], I = q.map((m) => f[m] > lv); if (I[0] === I[1] && I[1] === I[2] && I[2] === I[3]) continue; const o = [], b = []; for (let e = 0; e < 4; e++) { const g = (e + 1) % 4; if (I[e] !== I[g]) (I[e] ? o : b).push(cut(q[e], q[g])); } if (o.length === 2 && q.reduce((a, m) => a + f[m], 0) > lv * 4) b.reverse(); o.forEach((p, e) => next.set(p[0], [p[1], p[2], b[e][0]])); } const out = []; while (next.size) { let k2 = next.keys().next().value; const l = []; for (let o; (o = next.get(k2)); k2 = o[2]) { next.delete(k2); l.push([o[0], o[1]]); } out.push(l); } return out; };
+    return { P, val, loops, deep: Math.max(...P.map((p) => p.r)), z: P.reduce((a, p) => a + p.d, 0) / P.length, cx: P.reduce((a, p) => a + p.x, 0) / P.length, cy: P.reduce((a, p) => a + p.y, 0) / P.length, box: [x0, y0, x0 + nx * S, y0 + ny * S] };
+  }
+  fill(g, kind, s, ink) {
+    const path = (ls) => { const p = new Path2D(); for (const l of ls) { l.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y))); p.closePath(); } return p; }, edge = path(s.loops(0)), lv = (h) => path(s.loops(s.deep * at(h))), [x0, y0, x1, y1] = s.box, R = Math.hypot(x1 - x0, y1 - y0) / 2;
+    // parallel lines at an angle, a given distance apart, measured from the shape's own middle so they travel with it
+    const rule = (clip, ang, gap, off, w, al = 0.85) => { g.save(); g.clip(clip, 'evenodd'); g.translate(s.cx, s.cy); g.rotate(ang); g.beginPath(); for (let i = Math.ceil((-R * 1.6 - off) / gap); i * gap + off < R * 1.6; i++) { g.moveTo(i * gap + off, -R * 1.6); g.lineTo(i * gap + off, R * 1.6); } g.strokeStyle = ink; g.globalAlpha = al; g.lineWidth = w; g.stroke(); g.restore(); };
+    g.globalAlpha = 0.86; g.fillStyle = '#000'; g.fill(edge, 'evenodd'); g.strokeStyle = g.fillStyle = ink; g.lineJoin = 'round';
+    const dense = (a) => { rule(edge, a, 12, 0, 1); rule(lv(0.55), a, 12, 6, 1); rule(lv(0.85), a, 6, 3, 1); };
+    if (kind === 0) { g.globalAlpha = 0.09; g.fill(edge, 'evenodd'); for (const h of [0.34, 0.6, 0.8, 0.95]) { g.globalAlpha = 0.065; g.fill(lv(h), 'evenodd'); } }
+    if (kind === 1) dense(0);
+    if (kind === 2) dense(Math.PI / 4);
+    if (kind === 3) { rule(edge, Math.PI / 4, 9, 0, 1); rule(lv(0.5), -Math.PI / 4, 9, 0, 1); rule(lv(0.78), 0, 6.4, 0, 1); rule(lv(0.95), Math.PI / 2, 6.4, 0, 1); }
+    if (kind === 4) for (const a of [0, Math.PI / 2]) { rule(edge, a, 20, 0, 1); rule(lv(0.55), a, 20, 10, 1); rule(lv(0.85), a, 10, 5, 1); }
+    if (kind === 5) { g.globalAlpha = 0.8; g.lineWidth = 1; for (let d = 11, gap = 10; d < s.deep * 1.3; d += gap, gap = Math.max(2.8, gap * 0.84)) { const l = s.loops(d); if (!l.length) break; g.stroke(path(l)); } }
+    if (kind === 6) { g.globalAlpha = 0.9; g.lineWidth = 1.1; g.beginPath(); for (let d = 5, n = 0; d < s.deep * 1.2; n++, d += 8.5) { const step = Math.max(3, 9.5 - n * 1.15); for (const l of s.loops(d)) { let run = step * (n % 2) / 2; for (let i = 0; i < l.length; i++) { const a = l[i], b = l[(i + 1) % l.length], q = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!q) continue; while (run < q) { const x = a[0] + (b[0] - a[0]) * run / q, y = a[1] + (b[1] - a[1]) * run / q, gx = s.val(x + 1, y) - s.val(x - 1, y), gy = s.val(x, y + 1) - s.val(x, y - 1), m = Math.hypot(gx, gy); if (m > 0.25) { g.moveTo(x, y); g.lineTo(x + gx / m * 6.2, y + gy / m * 6.2); } run += step; } run -= q; } } } g.stroke(); }
+    if (kind === 7) { rule(edge, 0, 7, 0, 0.8); rule(lv(0.45), 0, 7, 0, 1.7); rule(lv(0.72), 0, 7, 0, 2.8); rule(lv(0.92), 0, 7, 0, 4.1); }
+    g.globalAlpha = 1; g.lineWidth = 1.6; g.stroke(edge);
+  }
+  draw() {
+    const el = this.el; if (!el) return; const g = el.getContext('2d'), p = this.props, turn = this.angle ?? p.turn ?? 20, ink = { yours: p.yours || '#00F5A0', enemy: p.enemy || '#FF1230' }, all = SHAPES.map((sh) => ({ ...this.shape(sh, turn / 57.2958), side: sh.side })).sort((a, b) => b.z - a.z);
+    // draw at the size it is being looked at, so fine lines are never squeezed into false patterns
+    const z = this.zoom(); if (el.width !== Math.round(1880 * z)) { el.width = Math.round(1880 * z); el.height = Math.round(1060 * z); } this.z = z; g.setTransform(z, 0, 0, z, 0, 0); g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, 1880, 1060);
+    KINDS.forEach((_, i) => { g.save(); g.beginPath(); g.rect(10 + i % 4 * TW, 10 + Math.floor(i / 4) * TH, TW, TH); g.clip(); g.translate(10 + (i % 4 + 0.5) * TW, 10 + (Math.floor(i / 4) + 0.5) * TH - 8); for (const s of all) { this.fill(g, i, s, ink[s.side]); for (const q of s.P) { g.globalAlpha = 1; g.fillStyle = '#000'; g.beginPath(); g.arc(q.x, q.y, 7, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(q.x, q.y, 3.6, 0, 7); g.fill(); } } g.restore(); });
+  }
+  zoom() { const b = this.el.getBoundingClientRect(); return Math.max(0.3, Math.min(3, Math.round((b.width || 1880) / 1880 * (window.devicePixelRatio || 1) * 50) / 50)); }
+  componentDidMount() { this.draw(); this.watch = setInterval(() => { if (this.el && !document.hidden && this.zoom() !== this.z) this.draw(); }, 400); }
+  componentWillUnmount() { clearInterval(this.watch); }
+  componentDidUpdate() { this.draw(); }
+  renderVals() {
+    return { cv: this.cv, onTurn: this.onTurn, turn: this.state.turn ?? this.props.turn ?? 20, tiles: KINDS.map((name, i) => ({ name, x: 28 + i % 4 * TW, y: 10 + Math.floor(i / 4) * TH + TH - 34, c: i ? '#FFFFFF' : '#9A9A9A' })) };
+  }
+}
+</script>
+</body>
+</html>

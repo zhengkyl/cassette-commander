@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Card attack</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&amp;display=swap">
+<style>
+body{margin:0;background:#000}
+.kb{font:700 18px Lekton,'Lucida Console','Courier New',monospace;height:44px;border-radius:0;cursor:pointer;padding:0 8px}
+.kb:hover,.kb:focus-visible{background:#fff !important;color:#000 !important;border-color:#fff !important;outline:0}
+.kc{position:absolute;display:block;padding:0;border:0;background:transparent;border-radius:0}
+.kc:focus-visible{outline:3px solid #fff;outline-offset:4px}
+</style>
+</helmet>
+<div ref="{{ root }}" onPointerDown="{{ down }}" onPointerMove="{{ move }}" onPointerUp="{{ up }}" onPointerCancel="{{ cancel }}" style="position: relative; width: 1440px; height: 900px; background: #000000; color: #FFFFFF; font: 18px/1.3 Lekton, 'Lucida Console', 'Courier New', monospace; overflow: hidden; user-select: none; touch-action: none">
+<svg aria-hidden="true" width="1440" height="900" viewBox="0 0 1440 900" style="position: absolute; left: 0; top: 0; display: block"><path d="{{ field }}" fill="none" stroke="#2443FF" stroke-width="1.2" stroke-opacity="0.75"></path><path d="{{ slots }}" fill="none" stroke="#FF5A00" stroke-width="1.5" stroke-opacity="0.7" stroke-dasharray="6 6"></path></svg>
+<sc-for list="{{ cards }}" as="c" hint-placeholder-count="8"><button class="kc" type="button" aria-label="{{ c.label }}" onClick="{{ c.tap }}" style="left: {{ c.x }}px; top: {{ c.y }}px; width: 176px; height: 246px; opacity: {{ c.fade }}; cursor: {{ c.cursor }}"><dc-import name="Card" rank="{{ c.rank }}" suit="{{ c.suit }}" look="{{ c.look }}" w="{{ 176 }}" hint-size="176px,246px"></dc-import></button></sc-for>
+<sc-if value="{{ aiming }}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; left: 0; top: 0; pointer-events: none; z-index: 5"><dc-import name="Aim" look="arc" tone="{{ tone }}" state="{{ state }}" from="{{ from }}" to="{{ to }}" x2="{{ px }}" y2="{{ py }}" w="{{ 1440 }}" h="{{ 900 }}" hint-size="1440px,900px"></dc-import></div>
+<sc-if value="{{ tag }}" hint-placeholder-val="{{ true }}"><div style="position: absolute; left: {{ tagX }}px; top: {{ tagY }}px; z-index: 6; pointer-events: none; background: {{ tagBg }}; color: #000000; font-weight: 700; font-size: 20px; line-height: 1; padding: 9px 12px; white-space: nowrap">{{ tag }}</div></sc-if>
+</sc-if>
+<div style="position: absolute; left: 1184px; top: 40px; width: 216px; display: flex; flex-direction: column; gap: 14px">
+<h1 style="margin: 0; font-size: 30px; line-height: 1.1; font-weight: 700">Card attack</h1>
+<p role="status" style="margin: 0; min-height: 94px; box-sizing: border-box; border-top: 2px solid #FF5A00; border-bottom: 2px solid #FF5A00; padding: 12px 0">{{ note }}</p>
+<button class="kb" type="button" onClick="{{ reset }}" style="background: #FF5A00; color: #000000; border: 2px solid #FF5A00">Deal again</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"cards":{"editor":"enum","options":["full","simple"],"default":"full"},"$preview":{"width":1440,"height":900}}'>
+const DECK = [['7', 'spade'], ['J', 'club'], ['9', 'spade'], ['K', 'club'], ['10', 'heart'], ['Q', 'diamond'], ['4', 'heart'], ['A', 'diamond']];
+const WORTH = { J: 11, Q: 12, K: 13, A: 14 }, worth = (i) => WORTH[DECK[i][0]] ?? +DECK[i][0], W = 176, H = 246;
+const spot = (i) => [70 + (i % 4) * 272, i < 4 ? 50 : 604, W, H];
+const HINT = 'Drag one of your lower cards onto a card above. Equal or higher wins.';
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    const start = () => ({ gone: [], used: [], src: 5, x: 702, y: 170, note: HINT });
+    this.state = { ...start() };
+    this.root = (el) => { this.el = el; };
+    this.reset = () => this.setState({ ...start(), src: null });
+    const at = (e) => { const r = this.el.getBoundingClientRect(), k = r.width / 1440; return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; };
+    this.down = (e) => {
+      if (e.button > 0) return;
+      const [x, y] = at(e), i = this.over(x, y);
+      if (x > 1160) return;
+      if (i >= 4 && !this.state.used.includes(i)) { this.drag = true; try { this.el.setPointerCapture(e.pointerId); } catch (z) {} this.setState({ src: i, x, y, note: HINT }); } else this.setState({ src: null });
+    };
+    this.move = (e) => { if (!this.drag) return; const [x, y] = at(e); this.setState({ x, y }); };
+    this.up = (e) => { if (!this.drag) return; this.drag = false; const [x, y] = at(e); this.hit(this.state.src, this.over(x, y)); };
+    this.cancel = () => { this.drag = false; this.setState({ src: null }); };
+    // keyboard: choose a card, then a target
+    this.taps = DECK.map((_, i) => (e) => { if (e.detail !== 0) return; const s = this.state; if (i >= 4) { if (!s.used.includes(i)) this.setState({ src: i, x: spot(i)[0] + 88, y: 440, note: 'Now choose a card above.' }); } else if (s.src !== null) this.hit(s.src, i); });
+  }
+  over(x, y) { return DECK.findIndex((_, i) => { const [a, b] = spot(i); return !this.state.gone.includes(i) && x > a - 14 && x < a + W + 14 && y > b - 14 && y < b + H + 14; }); }
+  beats(a, b) { return b >= 0 && b < 4 && worth(a) >= worth(b); }
+  hit(a, b) {
+    if (a === null || b < 0 || b >= 4) return this.setState({ src: null });
+    if (!this.beats(a, b)) return this.setState({ src: null, note: DECK[a][0] + ' is too low to beat ' + DECK[b][0] + '. Try a higher card.' });
+    this.setState((s) => { const gone = [...s.gone, b], used = [...s.used, a]; return { gone, used, src: null, note: gone.length === 4 ? 'Every card above is down. You win.' : DECK[a][0] + ' takes ' + DECK[b][0] + '. ' + (4 - gone.length) + ' left.' }; });
+  }
+  renderVals() {
+    const s = this.state, live = s.src !== null, t = live ? this.over(s.x, s.y) : -1, aim = t === s.src ? -1 : t, ok = live && this.beats(s.src, aim), bad = live && aim >= 0 && !ok;
+    if (!this.field) { let d = 'M40 450H1140'; for (let i = 0; i <= 110; i++) { const l = i % 5 ? 5 : 12; d += 'M' + (40 + i * 10) + ' ' + (450 - l) + 'v' + 2 * l; } this.field = d; this.slots = DECK.map((_, i) => { const [x, y] = spot(i); return 'M' + x + ' ' + y + 'h176v246h-176z'; }).join(''); }
+    const box = aim >= 0 ? spot(aim) : null;
+    return {
+      root: this.root, down: this.down, move: this.move, up: this.up, cancel: this.cancel, reset: this.reset, field: this.field, slots: this.slots, note: s.note, aiming: live, tone: live && DECK[s.src][1] === 'diamond' ? 'yellow' : 'orange', state: ok ? 'lock' : bad ? 'bad' : 'free',
+      from: live ? spot(s.src).join() : '', to: box ? box.join() : '', px: Math.round(s.x), py: Math.round(s.y),
+      tag: ok ? DECK[s.src][0] + ' beats ' + DECK[aim][0] : bad ? (aim >= 4 ? 'Your own card' : DECK[s.src][0] + ' is too low') : '', tagX: box ? (spot(s.src)[0] > box[0] ? box[0] - 9 : box[0] + W / 2 + 44) : 0, tagY: box ? (aim < 4 ? box[1] + H + 24 : box[1] - 60) : 0, tagBg: ok ? '#FFFFFF' : '#FF1230',
+      cards: DECK.map(([rank, suit], i) => ({ rank, suit, look: this.props.cards ?? 'full', i, x: spot(i)[0], y: spot(i)[1], fade: s.used.includes(i) ? 0.3 : 1, cursor: i >= 4 && !s.used.includes(i) ? 'grab' : 'default', label: rank + ' of ' + suit + 's' + (i < 4 ? ', target' : ', yours'), tap: this.taps[i] })).filter((c) => !s.gone.includes(c.i)),
+    };
+  }
+}
+</script>
+</body>
+</html>

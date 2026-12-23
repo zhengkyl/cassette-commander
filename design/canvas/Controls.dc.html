@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Controls, dense</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#000}
+.b{font:700 18px Lekton,'Lucida Console','Courier New',monospace;height:44px;padding:0 8px;border-radius:0;cursor:pointer;min-width:0}
+.b:hover:not(:disabled),.b:focus-visible{background:#fff !important;color:#000 !important;border-color:#fff !important;outline:0}
+.b:disabled{cursor:not-allowed}
+.t:focus-visible,.v:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.v{-webkit-appearance:none;appearance:none;width:100%;height:40px;background:transparent;margin:0;cursor:pointer}
+.v::-webkit-slider-runnable-track{height:12px;background:repeating-linear-gradient(90deg,currentColor 0 1.5px,transparent 1.5px 10px)}
+.v::-moz-range-track{height:12px;background:repeating-linear-gradient(90deg,currentColor 0 1.5px,transparent 1.5px 10px)}
+.v::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:28px;margin-top:-8px;background:#fff;border:0;border-radius:0}
+.v::-moz-range-thumb{width:14px;height:28px;background:#fff;border:0;border-radius:0}
+</style>
+</helmet>
+<div style="width: 1600px; height: 1080px; box-sizing: border-box; padding: 12px; background: #000000; color: #FFFFFF; font: 17px/1.2 Lekton, 'Lucida Console', 'Courier New', monospace; display: grid; grid-template-columns: 380px 480px 380px 312px; gap: 8px">
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="height: 64px; box-sizing: border-box; background: {{ main }}; color: #000000; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between"><div style="width: 220px"><dc-import name="Slab" text="KESTREL 4" ink="#000000" hint-size="220px,28px"></dc-import></div><strong style="font-size: 20px">{{ state }}</strong></div>
+<div style="height: 120px"><dc-import name="Countdown" palette="{{ palette }}" controls="{{ no }}" w="{{ 380 }}" h="{{ 120 }}" hint-size="380px,120px"></dc-import></div>
+<div style="height: 200px"><dc-import name="Plot" curve="pair" grid="center" tone="{{ tone }}" title="Carrier" note="{{ waveNote }}" rate="{{ rate }}" amp="{{ amp }}" shift="{{ shift }}" w="{{ 380 }}" h="{{ 200 }}" hint-size="380px,200px"></dc-import></div>
+<div style="height: 132px; box-sizing: border-box; border: 1.5px solid {{ main }}; padding: 4px 12px; display: flex; flex-direction: column; justify-content: space-between">
+<sc-for list="{{ sliders }}" as="s" hint-placeholder-count="3"><div style="display: grid; grid-template-columns: 62px minmax(0, 1fr) 44px; align-items: center; gap: 10px; height: 40px"><label for="{{ s.id }}">{{ s.name }}</label><input id="{{ s.id }}" class="v" type="range" min="0" max="100" value="{{ s.v }}" onInput="{{ s.set }}" onChange="{{ s.set }}" style="color: {{ main }}"><output style="text-align: right; font-weight: 700">{{ s.t }}</output></div></sc-for>
+</div>
+<div role="group" aria-label="Mode" style="height: 44px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))"><sc-for list="{{ modes }}" as="m" hint-placeholder-count="4"><button class="b" type="button" aria-pressed="{{ m.on }}" onClick="{{ m.pick }}" style="background: {{ m.bg }}; color: {{ m.fg }}; border: 1.5px solid {{ green }}">{{ m.t }}</button></sc-for></div>
+<div style="height: 148px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, 44px); gap: 8px">
+<button class="b" type="button" onClick="{{ raise }}" style="background: {{ main }}; color: #000000; border: 1.5px solid {{ main }}">Raise</button>
+<button class="b" type="button" onClick="{{ lower }}" style="background: #000000; color: #FFFFFF; border: 1.5px solid {{ main }}">Lower</button>
+<button class="b" type="button" onClick="{{ stop }}" style="background: #FF1230; color: #000000; border: 1.5px solid #FF1230">Shut down</button>
+<button class="b" type="button" onClick="{{ pulse }}" style="background: {{ yellow }}; color: #000000; border: 1.5px solid {{ yellow }}">Pulse</button>
+<button class="b" type="button" onClick="{{ flat }}" style="background: #000000; color: {{ yellow }}; border: 1.5px solid {{ yellow }}">Flatten</button>
+<button class="b" type="button" onClick="{{ reset }}" style="background: #000000; color: {{ blue }}; border: 1.5px solid {{ blue }}">Reset</button>
+<button class="b" type="button" onClick="{{ allOn }}" style="background: {{ green }}; color: #000000; border: 1.5px solid {{ green }}">All on</button>
+<button class="b" type="button" onClick="{{ allOff }}" style="background: #000000; color: {{ green }}; border: 1.5px solid {{ green }}">All off</button>
+<button class="b" type="button" disabled style="background: #000000; color: #9A9AA2; border: 1.5px dashed #5A5A62">Purge</button>
+</div>
+<div style="height: 44px; display: grid; grid-template-columns: 90px minmax(0, 1fr); border: 1.5px solid {{ blue }}; box-sizing: border-box"><label for="sign-dense" style="background: {{ blue }}; color: #000000; font-weight: 700; display: flex; align-items: center; justify-content: center">Call sign</label><input id="sign-dense" class="t" type="text" value="{{ sign }}" onInput="{{ type }}" onChange="{{ type }}" style="min-width: 0; padding: 0 12px; border: 0; border-radius: 0; background: #000000; color: #FFFFFF; font: 18px Lekton, 'Lucida Console', 'Courier New', monospace"></div>
+<div style="height: 96px; display: grid; grid-template-rows: 44px 44px; gap: 8px"><sc-for list="{{ steps }}" as="s" hint-placeholder-count="2"><div style="display: grid; grid-template-columns: minmax(0, 1fr) 44px 72px 44px; align-items: stretch; border: 1.5px solid {{ main }}; box-sizing: border-box"><span style="display: flex; align-items: center; padding-left: 12px">{{ s.name }}</span><button class="t" type="button" aria-label="{{ s.less }}" onClick="{{ s.down }}" style="border: 0; padding: 0; background: {{ main }}; font: 700 22px Lekton, monospace; color: #000000; cursor: pointer">-</button><output style="display: flex; align-items: center; justify-content: center; font-weight: 700">{{ s.v }}</output><button class="t" type="button" aria-label="{{ s.more }}" onClick="{{ s.up }}" style="border: 0; padding: 0; background: {{ main }}; font: 700 22px Lekton, monospace; color: #000000; cursor: pointer">+</button></div></sc-for></div>
+<div style="height: 144px"><dc-import name="Plot" curve="noise" grid="columns" tone="blue" title="Hull noise" note="-42 dB" w="{{ 380 }}" h="{{ 144 }}" hint-size="380px,144px"></dc-import></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="height: 296px"><dc-import name="Scene" scene="burn" palette="{{ palette }}" frame="{{ yes }}" amount="{{ open }}" limit="{{ warn }}" w="{{ 480 }}" h="{{ 296 }}" hint-size="480px,296px"></dc-import></div>
+<div style="height: 44px; box-sizing: border-box; border: 1.5px solid {{ main }}; padding: 0 12px; display: grid; grid-template-columns: 116px minmax(0, 1fr) 40px; align-items: center; gap: 10px"><label for="height-dense" style="white-space: nowrap">Orbit height</label><input id="height-dense" class="v" type="range" min="0" max="100" value="{{ open }}" onInput="{{ slide }}" onChange="{{ slide }}" style="color: {{ main }}"><output style="text-align: right; font-weight: 700">{{ openText }}</output></div>
+<div style="height: 84px; display: grid; grid-template-rows: 22px 56px; gap: 6px"><div style="display: flex; justify-content: space-between"><span>Fuel flow</span><strong>{{ flow }} l/s</strong></div>
+<svg aria-hidden="true" width="480" height="56" viewBox="0 0 480 56" style="display: block"><path d="{{ barOff }}" fill="none" stroke="#2443FF" stroke-width="1.5"></path><path d="{{ barOn }}" fill="{{ main }}"></path><path d="{{ barHot }}" fill="#FF1230"></path></svg></div>
+<div style="height: 132px; display: grid; grid-template-columns: 154px 156px 154px; gap: 8px"><dc-import name="Plot" curve="sine" grid="dots" tone="green" title="A" note="sin" rate="{{ rate }}" w="{{ 154 }}" h="{{ 132 }}" hint-size="154px,132px"></dc-import><dc-import name="Plot" curve="square" grid="crosses" tone="{{ tone }}" title="B" note="square" rate="{{ rate }}" w="{{ 156 }}" h="{{ 132 }}" hint-size="156px,132px"></dc-import><dc-import name="Plot" curve="saw" grid="center" tone="yellow" title="C" note="saw" rate="{{ rate }}" w="{{ 154 }}" h="{{ 132 }}" hint-size="154px,132px"></dc-import></div>
+<div style="height: 132px; display: grid; grid-template-columns: 154px 156px 154px; gap: 8px"><dc-import name="Plot" curve="peaks" grid="iso" tone="blue" title="D" note="lines" w="{{ 154 }}" h="{{ 132 }}" hint-size="154px,132px"></dc-import><dc-import name="Plot" curve="damped" grid="brackets" tone="white" gridtone="orange" title="E" note="decay" w="{{ 156 }}" h="{{ 132 }}" hint-size="156px,132px"></dc-import><dc-import name="Plot" curve="area" grid="rows" tone="{{ tone }}" title="F" note="load" w="{{ 154 }}" h="{{ 132 }}" hint-size="154px,132px"></dc-import></div>
+<div style="height: 212px; box-sizing: border-box; border: 1.5px solid {{ main }}"><table style="width: 100%; height: 100%; border-collapse: collapse; font-size: 16px; text-align: right"><thead><tr style="background: {{ main }}; color: #000000"><th scope="col" style="text-align: left; padding: 0 10px">Contact</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Z</th><th scope="col" style="padding: 0 10px">km/s</th></tr></thead><tbody><sc-for list="{{ rows }}" as="r" hint-placeholder-count="7"><tr style="background: {{ r.bg }}"><td style="text-align: left; padding: 0 10px; color: {{ r.ink }}">{{ r.n }}</td><td>{{ r.x }}</td><td>{{ r.y }}</td><td>{{ r.z }}</td><td style="padding: 0 10px; color: {{ r.ink }}">{{ r.v }}</td></tr></sc-for></tbody></table></div>
+<div style="height: 108px"><dc-import name="Plot" curve="bars" grid="rows" tone="{{ tone }}" title="Spectrum" note="0 to 40 kHz" rate="{{ rate }}" shift="{{ shift }}" amp="{{ amp }}" w="{{ 480 }}" h="{{ 108 }}" hint-size="480px,108px"></dc-import></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="height: 140px"><dc-import name="Plot" curve="beat" grid="rows" tone="green" title="Beacon" note="121.5 MHz" w="{{ 380 }}" h="{{ 140 }}" hint-size="380px,140px"></dc-import></div>
+<div style="height: 186px; display: grid; grid-template-columns: 186px 186px; gap: 8px"><dc-import name="Plot" curve="loop" grid="center" tone="yellow" title="Phase" rate="{{ rate }}" shift="{{ shift }}" w="{{ 186 }}" h="{{ 186 }}" hint-size="186px,186px"></dc-import><dc-import name="Plot" curve="rose" grid="polar" tone="{{ tone }}" title="Antenna" rate="{{ rate }}" w="{{ 186 }}" h="{{ 186 }}" hint-size="186px,186px"></dc-import></div>
+<div style="height: 236px; box-sizing: border-box; border: 1.5px solid {{ green }}; padding: 10px 12px"><svg role="img" aria-label="Ten channel levels" width="353" height="213" viewBox="0 0 353 213" style="display: block"><path d="{{ metOff }}" fill="none" stroke="{{ green }}" stroke-width="1" stroke-opacity="0.45"></path><path d="{{ metOn }}" fill="{{ green }}"></path><path d="{{ metHot }}" fill="{{ yellow }}"></path><sc-for list="{{ chans }}" as="c" hint-placeholder-count="10"><text x="{{ c.x }}" y="211" fill="#FFFFFF" font-size="15" text-anchor="middle">{{ c.t }}</text></sc-for></svg></div>
+<div style="height: 140px"><dc-import name="Plot" curve="chirp" grid="log" tone="blue" title="Sweep" note="1 to 900 Hz" w="{{ 380 }}" h="{{ 140 }}" hint-size="380px,140px"></dc-import></div>
+<div style="height: 140px"><dc-import name="Plot" curve="area" grid="fine" tone="{{ tone }}" title="Heat" note="318 K" rate="4" w="{{ 380 }}" h="{{ 140 }}" hint-size="380px,140px"></dc-import></div>
+<div style="height: 174px; display: grid; grid-template-columns: 186px 186px; gap: 8px"><dc-import name="Plot" curve="scatter" grid="crosses" tone="white" title="Debris" note="46" w="{{ 186 }}" h="{{ 174 }}" hint-size="186px,174px"></dc-import><dc-import name="Plot" curve="spiral" grid="polar" tone="green" gridtone="green" title="Descent" rate="5" w="{{ 186 }}" h="{{ 174 }}" hint-size="186px,174px"></dc-import></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div role="status" style="height: 64px; box-sizing: border-box; background: {{ bannerBg }}; color: #000000; padding: 0 14px; display: flex; flex-direction: column; justify-content: center"><strong style="font-size: 20px">{{ bannerTitle }}</strong><span>{{ bannerText }}</span></div>
+<div style="height: 220px; box-sizing: border-box; border: 1.5px solid {{ green }}; display: grid; grid-template-rows: repeat(5, minmax(0, 1fr))"><sc-for list="{{ units }}" as="u" hint-placeholder-count="5"><button class="t" type="button" role="switch" aria-checked="{{ u.on }}" onClick="{{ u.flip }}" style="border: 0; border-bottom: 1px solid {{ green }}; border-radius: 0; background: #000000; color: #FFFFFF; font: 17px Lekton, 'Lucida Console', 'Courier New', monospace; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; cursor: pointer"><span>{{ u.t }}</span><span style="display: flex; align-items: center; gap: 10px"><span style="color: {{ u.ink }}">{{ u.word }}</span><span style="box-sizing: border-box; width: 52px; height: 26px; border: 1.5px solid {{ u.ink }}; padding: 3px; display: flex; justify-content: {{ u.side }}"><span style="width: 18px; height: 17px; background: {{ u.ink }}"></span></span></span></button></sc-for></div>
+<div style="height: 200px"><svg role="img" aria-label="Eighty system lamps" width="312" height="200" viewBox="0 0 312 200" style="display: block"><path d="{{ lampOff }}" fill="none" stroke="#2443FF" stroke-width="1.5"></path><path d="{{ lampA }}" fill="{{ main }}"></path><path d="{{ lampB }}" fill="{{ green }}"></path><path d="{{ lampC }}" fill="{{ blue }}"></path></svg></div>
+<div style="height: 148px; box-sizing: border-box; border: 1.5px solid {{ blue }}; color: {{ blue }}; font-size: 16px; line-height: 22px; padding: 7px 12px; white-space: pre; overflow: hidden">{{ dump }}</div>
+<div style="height: 172px; display: grid; grid-template-rows: repeat(6, minmax(0, 1fr))"><sc-for list="{{ tanks }}" as="k" hint-placeholder-count="6"><div style="display: grid; grid-template-columns: 78px minmax(0, 1fr) 34px; align-items: center; gap: 8px"><span>{{ k.t }}</span><span style="height: 14px; border: 1.5px solid {{ k.ink }}; display: block"><span style="display: block; height: 100%; width: {{ k.pc }}; background: {{ k.ink }}"></span></span><strong style="text-align: right">{{ k.v }}</strong></div></sc-for></div>
+<div style="height: 100px; box-sizing: border-box; background: {{ yellow }}; padding: 22px 20px"><dc-import name="Slab" text="NX-47" ink="#000000" hint-size="272px,56px"></dc-import></div>
+<div style="height: 104px"><dc-import name="Plot" curve="steps" grid="dots" tone="yellow" title="Valve" note="step" w="{{ 312 }}" h="{{ 104 }}" hint-size="312px,104px"></dc-import></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"palette":{"editor":"enum","options":["orange","red"],"default":"orange"},"$preview":{"width":1600,"height":1080}}'>
+const START = { rate: 28, amp: 78, shift: 0, open: 64, warn: 80, gain: 12, mode: 1, on: [true, true, false, true, false], sign: 'KESTREL 4' };
+const rnd = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+const NAMES = ['Relay B', 'Vesper', 'Drift 12', 'Beacon', 'Halden', 'Marrow', 'Unknown'];
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { ...START };
+    const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v)), bump = (k, d, a, b) => () => this.setState((s) => ({ [k]: clamp(s[k] + d, a, b) }));
+    this.on = {
+      slide: (e) => this.setState({ open: +e.target.value }), raise: bump('open', 10), lower: bump('open', -10), stop: () => this.setState({ open: 0, amp: 10 }),
+      pulse: () => this.setState({ amp: 100, rate: 70 }), flat: () => this.setState({ amp: 10 }), reset: () => this.setState({ ...START }),
+      allOn: () => this.setState({ on: START.on.map(() => true) }), allOff: () => this.setState({ on: START.on.map(() => false) }), type: (e) => this.setState({ sign: e.target.value })
+    };
+    this.sets = ['rate', 'amp', 'shift'].map((k) => (e) => this.setState({ [k]: +e.target.value }));
+    this.flips = START.on.map((_, i) => () => this.setState((s) => ({ on: s.on.map((v, n) => (n === i ? !v : v)) })));
+    this.picks = [0, 1, 2, 3].map((i) => () => this.setState({ mode: i }));
+    this.bumps = [bump('warn', -5, 20, 95), bump('warn', 5, 20, 95), bump('gain', -1, 0, 24), bump('gain', 1, 0, 24)];
+  }
+  renderVals() {
+    const s = this.state, red = this.props.palette === 'red', main = red ? '#FF1A24' : '#FF5A00', green = red ? '#FFD92E' : '#00F5A0', blue = '#8CD2FF', yellow = '#FFD92E', over = s.open >= s.warn;
+    const rate = 1 + s.rate * 0.07, amp = Math.max(0.1, s.amp / 100), shift = s.shift / 100;
+    let barOn = '', barOff = '', barHot = '';
+    const n = 34, lit = Math.round(s.open / 100 * n), hot = Math.round(s.warn / 100 * n);
+    for (let i = 0; i < n; i++) { const x = i * 13.55 + 1, d = 'M' + (x + 20).toFixed(1) + ' 1h8.6l-20 54h-8.6Z'; if (i >= lit) barOff += d; else if (i >= hot) barHot += d; else barOn += d; }
+    let metOn = '', metOff = '', metHot = '';
+    const chans = [];
+    for (let c = 0; c < 10; c++) {
+      const x = c * 35.6 + 2, lv = Math.round((0.2 + 0.8 * Math.abs(Math.sin(c * 0.9 + rate + shift * 6))) * amp * (0.7 + s.gain / 40) * 20);
+      for (let i = 0; i < 20; i++) { const d = 'M' + x.toFixed(1) + ' ' + (184 - i * 9.4).toFixed(1) + 'h28v6h-28z'; if (i >= lv) metOff += d; else if (i > 15) metHot += d; else metOn += d; }
+      chans.push({ x: (x + 14).toFixed(1), t: String(c + 1).padStart(2, '0') });
+    }
+    let lampOff = '', lampA = '', lampB = '', lampC = '';
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 12; i++) { const v = rnd(i + j * 12 + 5 + s.mode * 97), unit = s.on[j % 5], d = 'M' + (i * 26.2 + 1) .toFixed(1) + ' ' + (j * 25.2 + 1).toFixed(1) + 'h21v21h-21z'; if (!unit || v < 0.34) lampOff += d; else if (v < 0.62) lampA += d; else if (v < 0.86) lampB += d; else lampC += d; }
+    const sg = (v) => (v < 0 ? '-' : '+') + String(Math.abs(Math.round(v))).padStart(3, '0');
+    const hex = (k) => Math.floor(rnd(k) * 65536).toString(16).toUpperCase().padStart(4, '0');
+    return {
+      ...this.on, main, green, blue, yellow, no: false, yes: true, palette: this.props.palette ?? 'orange', tone: red ? 'red' : 'orange', rate, amp, shift, open: s.open, warn: s.warn, sign: s.sign,
+      state: s.open === 0 ? 'Shut down' : over ? 'Warning' : 'On course', waveNote: rate.toFixed(1) + ' Hz', openText: String(s.open).padStart(3, '0'), flow: String(Math.round(s.open * 4.2)).padStart(3, '0'), barOn, barOff, barHot, metOn, metOff, metHot, chans, lampOff, lampA, lampB, lampC,
+      sliders: [['Rate', s.rate, rate.toFixed(1)], ['Height', s.amp, amp.toFixed(2)], ['Shift', s.shift, shift.toFixed(2)]].map(([name, v, t], i) => ({ id: 'wave-' + i, name, v, t, set: this.sets[i] })),
+      modes: ['Local', 'Remote', 'Auto', 'Drill'].map((t, i) => ({ t, on: s.mode === i, pick: this.picks[i], bg: s.mode === i ? green : '#000000', fg: s.mode === i ? '#000000' : '#FFFFFF' })),
+      steps: [{ name: 'Warn above', v: String(s.warn).padStart(3, '0'), down: this.bumps[0], up: this.bumps[1], less: 'Lower the warning height', more: 'Raise the warning height' }, { name: 'Gain', v: s.gain + ' dB', down: this.bumps[2], up: this.bumps[3], less: 'Less gain', more: 'More gain' }],
+      rows: NAMES.map((name, i) => ({ n: name, x: sg((rnd(i + 2) - 0.5) * 900), y: sg((rnd(i + 22) - 0.5) * 900), z: sg((rnd(i + 42) - 0.5) * 400), v: (rnd(i + 62) * 11 + 1).toFixed(2), ink: i === 6 ? yellow : i % 3 === 1 ? green : '#FFFFFF', bg: i % 2 ? '#000000' : red ? '#2A0408' : '#0A1140' })),
+      units: ['Engine 1', 'Engine 2', 'Antenna', 'Heat loop', 'Drill arm'].map((t, i) => ({ t, on: s.on[i], flip: this.flips[i], word: s.on[i] ? 'On' : 'Off', ink: s.on[i] ? green : '#A9A9B3', side: s.on[i] ? 'flex-end' : 'flex-start' })),
+      dump: Array.from({ length: 6 }, (_, j) => String(j * 16).padStart(4, '0') + '  ' + Array.from({ length: 5 }, (_, i) => hex(j * 7 + i + 1)).join(' ')).join('\n'),
+      tanks: [['Oxygen', 82, green], ['Water', 61, blue], ['Fuel', s.open === 0 ? 47 : 46, main], ['Coolant', 73, blue], ['Battery', 91, green], ['Hull', 38, yellow]].map(([t, v, ink]) => ({ t, v, pc: v + '%', ink })),
+      bannerBg: over ? '#FF1230' : green, bannerTitle: over ? 'Orbit too high' : s.open === 0 ? 'Shut down' : 'All clear', bannerText: over ? 'Lower it below ' + s.warn : s.open === 0 ? 'Raise the orbit to restart' : 'Next burn in 14 min'
+    };
+  }
+}
+</script>
+</body>
+</html>

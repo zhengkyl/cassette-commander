@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ticked box</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#000}
+</style>
+</helmet>
+<div style="width: {{w}}px; height: {{h}}px; background: {{ ground }}; line-height: 0; font-family: Lekton, 'Lucida Console', 'Courier New', monospace">
+<svg aria-hidden="true" width="{{ w }}" height="{{ h }}" viewBox="{{ box }}" style="display: block">
+<path d="{{ gridD }}" fill="none" stroke="{{ gridInk }}" stroke-width="1"></path>
+<path d="{{ tickD }}" fill="none" stroke="{{ line }}" stroke-width="1"></path>
+<path d="{{ edgeD }}" fill="none" stroke="{{ line }}" stroke-width="2"></path>
+<g fill="{{ ink }}" font-size="15"><sc-for list="{{ nums }}" as="n" hint-placeholder-count="0"><text x="{{ n.x }}" y="{{ n.y }}" text-anchor="{{ n.a }}">{{ n.t }}</text></sc-for></g>
+</svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"palette":{"editor":"enum","options":["orange","red"],"default":"orange"},"grid":{"editor":"boolean","default":true},"numbers":{"editor":"boolean","default":true},"ground":{"editor":null,"default":"#000000"},"w":{"editor":"int","default":640,"min":80,"max":1600,"step":40},"h":{"editor":"int","default":400,"min":80,"max":3000,"step":40},"$preview":{"width":640,"height":400}}'>
+const PAL = {
+  orange: { line: '#FF5A00', grid: '#0C1656', ink: '#00F5A0' },
+  red: { line: '#FFD92E', grid: '#33060D', ink: '#FF4650' }
+};
+const yes = (v, d) => (v === undefined || v === null ? d : v !== false && v !== 'false');
+class Component extends DCLogic {
+  shouldComponentUpdate(n) { return JSON.stringify(n) !== JSON.stringify(this.props); }
+  renderVals() {
+    const p = this.props, P = PAL[p.palette] || PAL.orange, w = +(p.w ?? 640), h = +(p.h ?? 400), nums = [];
+    let gridD = '', tickD = '';
+    if (yes(p.grid, true)) {
+      for (let x = 40; x < w; x += 40) gridD += 'M' + (x + 0.5) + ' 0V' + h;
+      for (let y = 40; y < h; y += 40) gridD += 'M0 ' + (y + 0.5) + 'H' + w;
+    }
+    for (let x = 10; x < w; x += 10) { const l = x % 40 ? 5 : 11; tickD += 'M' + (x + 0.5) + ' 0V' + l + 'M' + (x + 0.5) + ' ' + h + 'V' + (h - l); }
+    for (let y = 10; y < h; y += 10) { const l = y % 40 ? 5 : 11; tickD += 'M0 ' + (y + 0.5) + 'H' + l + 'M' + w + ' ' + (y + 0.5) + 'H' + (w - l); }
+    if (yes(p.numbers, true)) {
+      for (let x = 80; x < w - 20; x += 80) nums.push({ x, y: h - 16, a: 'middle', t: String(x / 40).padStart(2, '0') });
+      for (let y = 80; y < h - 20; y += 80) nums.push({ x: 16, y: h - y + 5, a: 'start', t: String(y / 40).padStart(2, '0') });
+    }
+    return { w, h, box: '0 0 ' + w + ' ' + h, gridD, tickD, edgeD: 'M1 1H' + (w - 1) + 'V' + (h - 1) + 'H1Z', nums, line: P.line, gridInk: P.grid, ink: P.ink, ground: p.ground ?? '#000000' };
+  }
+}
+</script>
+</body>
+</html>

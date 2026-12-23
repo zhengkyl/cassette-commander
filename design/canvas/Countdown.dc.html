@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Seven segment countdown</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#000}
+.cdb{font:700 20px Lekton,'Lucida Console','Courier New',monospace;height:48px;padding:0 20px;border-radius:0;cursor:pointer}
+.cdb:hover,.cdb:focus-visible{background:#fff !important;color:#000 !important;border-color:#fff !important;outline:0}
+</style>
+</helmet>
+<div style="position: relative; width: {{w}}px; height: {{h}}px; color: #FFFFFF; font-family: Lekton, 'Lucida Console', 'Courier New', monospace">
+<div style="position: absolute; left: 0; top: 0"><dc-import name="Frame" palette="{{ palette }}" grid="{{ no }}" numbers="{{ no }}" w="{{ w }}" h="{{ h }}" hint-size="920px,400px"></dc-import></div>
+<div style="position: absolute; inset: 0; box-sizing: border-box; padding: {{pad}}; display: flex; flex-direction: column; justify-content: space-between; gap: 16px">
+<sc-if value="{{ controls }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 24px; font-size: 20px">
+<div>{{ label }}</div>
+<div style="color: {{ noteColor }}">{{ note }}</div>
+</div>
+</sc-if>
+<svg role="timer" aria-label="{{ spoken }}" viewBox="0 -4 554 116" style="display: block; width: 100%; min-height: 0; flex: 1 1 auto; overflow: visible">
+<path d="{{ offD }}" fill="none" stroke="{{ dim }}" stroke-width="0.7"></path>
+<g style="filter: drop-shadow(0 0 5px {{ lit }})">
+<path d="{{ onD }}" fill="{{ lit }}"></path>
+</g>
+<path d="{{ onD }}" fill="none" stroke="{{ lit }}" stroke-width="0.5" stroke-opacity="0.75"></path>
+</svg>
+<svg aria-hidden="true" viewBox="0 0 554 22" style="display: block; width: 100%; flex: none; overflow: visible">
+<path d="{{ tickOff }}" fill="none" stroke="{{ dim }}" stroke-width="1.6"></path>
+<path d="{{ tickOn }}" fill="none" stroke="{{ second }}" stroke-width="2.4" style="filter: drop-shadow(0 0 4px {{ second }})"></path>
+</svg>
+<sc-if value="{{ controls }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<button class="cdb" type="button" onClick="{{ toggle }}" style="background: {{ main }}; color: #000000; border: 2px solid {{ main }}">{{ toggleText }}</button>
+<button class="cdb" type="button" onClick="{{ reset }}" style="background: #000000; color: #FFFFFF; border: 2px solid {{ main }}">Reset</button>
+<button class="cdb" type="button" onClick="{{ jump }}" style="background: #000000; color: #FFFFFF; border: 2px solid {{ main }}">Skip to last 15 seconds</button>
+</div>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"palette":{"editor":"enum","options":["orange","red"],"default":"orange"},"seconds":{"editor":"int","default":8076,"min":5,"max":359999},"controls":{"editor":"boolean","default":true},"w":{"editor":"int","default":920,"min":320,"max":1600,"step":40},"h":{"editor":"int","default":400,"min":120,"max":900,"step":40},"$preview":{"width":920,"height":400}}'>
+const PAL = {
+  orange: { main: '#FF5A00', dim: '#1C38E8', alt: '#00F5A0', alert: '#FF1230', core: '#FFD9C2', quiet: '#14249A' },
+  red: { main: '#FF1A24', dim: '#8E0C1C', alt: '#FFD92E', alert: '#FFD92E', core: '#FFD0D0', quiet: '#6E0A16' }
+};
+const MAP = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
+const W = 62, H = 108, T = 15, G = 1.5;
+const seg = (k) => {
+  const h = T / 2, l = h, r = W - h, m = H / 2, b = H - h;
+  const hz = (y) => [[l + G, y], [l + G + h, y - h], [r - G - h, y - h], [r - G, y], [r - G - h, y + h], [l + G + h, y + h]];
+  const vt = (x, y0, y1) => [[x, y0 + G], [x + h, y0 + G + h], [x + h, y1 - G - h], [x, y1 - G], [x - h, y1 - G - h], [x - h, y0 + G + h]];
+  return { a: hz(h), g: hz(m), d: hz(b), f: vt(l, h, m), b: vt(r, h, m), e: vt(l, m, b), c: vt(r, m, b) }[k];
+};
+const poly = (pts, ox) => 'M' + pts.map(([x, y]) => (ox + x).toFixed(1) + ' ' + y.toFixed(1)).join('L') + 'Z';
+const colon = (ox) => [36, 72].map((y) => poly([[-6, y - 6], [6, y - 6], [6, y + 6], [-6, y + 6]], ox)).join('');
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.total = +(this.props.seconds ?? 8076);
+    this.state = { left: this.total, run: true };
+    this.toggle = () => {
+      if (this.state.left <= 0) return this.go(this.total);
+      if (this.state.run) this.setState({ run: false }); else this.go(this.state.left);
+    };
+    this.reset = () => this.go(this.total);
+    this.jump = () => this.go(15);
+  }
+  go(s) { this.end = Date.now() + s * 1000; this.setState({ left: s, run: true }); }
+  componentDidMount() {
+    this.end = Date.now() + this.total * 1000;
+    this.iv = setInterval(() => {
+      if (!this.state.run) return;
+      const left = Math.max(0, Math.ceil((this.end - Date.now()) / 1000));
+      if (left !== this.state.left) this.setState({ left, run: left > 0 });
+    }, 250);
+  }
+  componentDidUpdate(prev) {
+    if (prev && prev.seconds !== this.props.seconds) { this.total = +(this.props.seconds ?? 8076); this.go(this.total); }
+  }
+  componentWillUnmount() { clearInterval(this.iv); }
+  renderVals() {
+    const P = PAL[this.props.palette] || PAL.orange, s = this.state.left, hot = s <= 60;
+    const two = (n) => String(n).padStart(2, '0'), hh = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60, ss = s % 60;
+    let onD = '', offD = '', x = 0;
+    (two(hh) + ':' + two(mm) + ':' + two(ss)).split('').forEach((ch) => {
+      if (ch === ':') { onD += colon(x); x += 26; return; }
+      for (const k of 'abcdefg') { const d = poly(seg(k), x); if (MAP[+ch].includes(k)) onD += d; else offD += d; }
+      x += W + 26;
+    });
+    let tickOn = '', tickOff = '';
+    for (let i = 0; i < 60; i++) {
+      const tx = (2 + i * (550 / 59)).toFixed(1), d = 'M' + tx + ' 22V' + (i % 15 === 0 || i === 59 ? 0 : i % 5 === 0 ? 7 : 13);
+      if (i < (ss === 0 && s > 0 ? 60 : ss)) tickOn += d; else tickOff += d;
+    }
+    const c = this.props.controls !== false && this.props.controls !== 'false', done = s <= 0;
+    return {
+      onD, offD, tickOn, tickOff, dim: P.dim, core: P.core, main: P.main, quiet: P.quiet, second: P.alt, lit: hot ? P.alert : P.main,
+      label: 'Until launch window closes', note: done ? 'Window closed' : hot ? 'Final minute' : this.state.run ? 'On schedule' : 'On hold',
+      noteColor: hot ? (P.alert === '#FF1230' ? '#FF4A5E' : P.alert) : P.alt,
+      toggleText: done ? 'Start again' : this.state.run ? 'Hold' : 'Resume', toggle: this.toggle, reset: this.reset, jump: this.jump,
+      spoken: hh + ' hours ' + mm + ' minutes ' + ss + ' seconds left', controls: c, no: false, palette: this.props.palette ?? 'orange', pad: c ? '32px 40px' : (+(this.props.h ?? 400) < 150 ? '18px 24px 14px' : '28px 32px'), w: +(this.props.w ?? 920), h: +(this.props.h ?? 400)
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>3D graph</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&amp;display=swap">
+<style>
+body{margin:0;background:#000}
+.tn{-webkit-appearance:none;appearance:none;height:44px;background:transparent;margin:0;cursor:pointer}
+.tn::-webkit-slider-runnable-track{height:2px;background:currentColor}
+.tn::-moz-range-track{height:2px;background:currentColor}
+.tn::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:28px;margin-top:-13px;background:#fff;border:0;border-radius:0}
+.tn::-moz-range-thumb{width:12px;height:28px;background:#fff;border:0;border-radius:0}
+.tn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+</style>
+</helmet>
+<div style="position: relative; width: {{w}}px; height: {{h}}px; overflow: hidden; background: #000000; color: {{ main }}; font-family: Lekton, 'Lucida Console', 'Courier New', monospace">
+<sc-if value="{{ frame }}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: 0; top: 0"><dc-import name="Frame" palette="{{ palette }}" grid="{{ flat }}" numbers="{{ no }}" w="{{ w }}" h="{{ h }}" hint-size="920px,640px"></dc-import></div></sc-if>
+<svg role="img" aria-label="{{ spoken }}" onPointerDown="{{ down }}" onPointerMove="{{ move }}" onPointerUp="{{ up }}" onPointerCancel="{{ up }}" width="{{ w }}" height="{{ h }}" viewBox="{{ box }}" style="position: absolute; left: 0; top: 0; display: block; cursor: {{ cursor }}; touch-action: {{ touch }}; user-select: none">
+<sc-for list="{{ paths }}" as="l" hint-placeholder-count="0"><path d="{{ l.d }}" fill="none" stroke="{{ l.ink }}" stroke-width="{{ l.w }}" stroke-opacity="{{ l.o }}" stroke-dasharray="{{ l.dash }}" stroke-linecap="round" stroke-linejoin="round"></path></sc-for>
+<path d="{{ halos }}" fill="#FFFFFF" fill-opacity="0.2"></path>
+<path d="{{ dots }}" fill="#FFFFFF"></path>
+<sc-for list="{{ texts }}" as="t" hint-placeholder-count="0"><text x="{{ t.x }}" y="{{ t.y }}" fill="{{ t.ink }}" font-size="{{ t.size }}" font-weight="{{ t.weight }}" text-anchor="{{ t.a }}">{{ t.t }}</text></sc-for>
+</svg>
+<sc-if value="{{ controls }}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; left: 40px; right: 40px; bottom: 20px; display: flex; align-items: center; gap: 20px; font-size: 20px">
+<label for="{{ sid }}">Turn</label>
+<input id="{{ sid }}" class="tn" type="range" min="0" max="359" value="{{ deg }}" onInput="{{ setTurn }}" onChange="{{ setTurn }}" style="flex: 1; min-width: 0; color: {{ main }}">
+<output style="width: 48px; text-align: right; font-weight: 700">{{ degText }}</output>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"scene":{"editor":"enum","options":["axes","cross","orbits","sphere","transfer","stars","flyby"],"default":"axes"},"palette":{"editor":"enum","options":["orange","red"],"default":"orange"},"tone":{"editor":"enum","options":["auto","orange","green","blue","yellow","white","red"],"default":"auto"},"axis":{"editor":"enum","options":["same","green","white","blue","yellow","orange","split"],"default":"same"},"back":{"editor":"enum","options":["same","none"],"default":"same"},"frame":{"editor":"boolean","default":false},"controls":{"editor":"boolean","default":true},"flat":{"editor":null,"default":false},"live":{"editor":null,"default":true},"amount":{"editor":null,"default":60},"limit":{"editor":null,"default":80},"foot":{"editor":null,"default":0},"w":{"editor":"int","default":920,"min":320,"max":1600,"step":40},"h":{"editor":"int","default":640,"min":160,"max":1200,"step":40},"$preview":{"width":920,"height":640}}'>
+const INK = { orange: '#FF5A00', green: '#00F5A0', blue: '#8CD2FF', yellow: '#FFD92E', white: '#FFFFFF', red: '#FF1A24' };
+// every ink is one tone at a different strength; axes may take their own
+const FADE = { main: 1, axis: 1, ax: 1, ay: 1, az: 1, alt: 1, alarm: 1, dim: 0.62, grid: 0.3 };
+const TAU = Math.PI * 2, cos = Math.cos, sin = Math.sin;
+const line = (a, b, n = 28) => Array.from({ length: n + 1 }, (_, i) => a.map((v, k) => v + (b[k] - v) * i / n));
+const orbit = (t, r, e, inc, node, c = [0, 0, 0]) => {
+  const q = r * (1 - e * e) / (1 + e * cos(t)), x = q * cos(t), y = q * sin(t) * cos(inc), z = q * sin(t) * sin(inc);
+  return [c[0] + x * cos(node) - y * sin(node), c[1] + x * sin(node) + y * cos(node), c[2] + z];
+};
+const ring = (r, e = 0, inc = 0, node = 0, c, n = 120) => Array.from({ length: n + 1 }, (_, i) => orbit(i / n * TAU, r, e, inc, node, c));
+const spline = (P, n = 24) => {
+  const out = [];
+  for (let i = 0; i < P.length - 1; i++) {
+    const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)];
+    for (let k = 0; k < n; k++) { const t = k / n; out.push(b.map((v, m) => 0.5 * (2 * v + (c[m] - a[m]) * t + (2 * a[m] - 5 * v + 4 * c[m] - d[m]) * t * t + (3 * v - a[m] - 3 * c[m] + d[m]) * t * t * t))); }
+  }
+  out.push(P[P.length - 1]);
+  return out;
+};
+const globe = (id, c, r, lat, lon, ink = 'main') => {
+  const out = [];
+  for (let i = 1; i < lat; i++) { const f = i / lat * Math.PI; out.push({ own: id, ink, w: 1.3, p: ring(r * sin(f), 0, 0, 0, [c[0], c[1], c[2] + r * cos(f)], 120) }); }
+  for (let i = 0; i < lon / 2; i++) out.push({ own: id, ink, w: 1.3, p: ring(r, 0, Math.PI / 2, i / lon * TAU, c, 120) });
+  return out;
+};
+const polar = (rs, out, n) => {
+  const L = rs.map((r) => ({ ink: 'grid', w: 1, p: ring(r) }));
+  for (let i = 0; i < n; i++) { const a = i / n * TAU; L.push({ ink: 'grid', w: 1, p: line([rs[0] * cos(a), rs[0] * sin(a), 0], [out * cos(a), out * sin(a), 0]) }); }
+  L.push({ ink: 'dim', w: 1.6, p: ring(out) });
+  for (let i = 0; i < 72; i++) { const a = i / 72 * TAU, k = i % 6 ? 1.025 : 1.06; L.push({ ink: 'dim', w: 1.3, p: [[out * cos(a), out * sin(a), 0], [out * k * cos(a), out * k * sin(a), 0]] }); }
+  return L;
+};
+const square = (s, z, n) => {
+  const L = [];
+  for (let i = 0; i <= n; i++) { const u = -s + 2 * s * i / n, ink = i % n ? 'grid' : 'dim', w = i % n ? 1 : 1.6; L.push({ ink, w, p: line([u, -s, z], [u, s, z]) }, { ink, w, p: line([-s, u, z], [s, u, z]) }); }
+  return L;
+};
+const SCENES = {
+  axes: () => {
+    const L = square(1, 0, 8), T = [], num = (v) => String(Math.round(v * 100)).padStart(3, '0');
+    for (let i = 1; i <= 4; i++) { const u = -1 + i * 0.5; L.push({ ink: 'grid', w: 1, p: [[u, -1, 0], [u, -1, 1.25]] }, { ink: 'grid', w: 1, p: [[-1, u, 0], [-1, u, 1.25]] }); }
+    for (let i = 1; i <= 5; i++) { const z = i * 0.25; L.push({ ink: 'grid', w: 1, p: [[1, -1, z], [-1, -1, z], [-1, 1, z]] }); }
+    L.push({ ink: 'ax', w: 2.6, glow: 1, p: [[-1, -1, 0], [1.18, -1, 0]] }, { ink: 'ay', w: 2.6, glow: 1, p: [[-1, -1, 0], [-1, 1.18, 0]] }, { ink: 'az', w: 2.6, glow: 1, p: [[-1, -1, 0], [-1, -1, 1.42]] });
+    for (let i = 1; i <= 20; i++) {
+      const u = -1 + i * 0.1, k = i % 5 ? 0.04 : 0.08;
+      L.push({ ink: 'ax', w: 1.5, p: [[u, -1, 0], [u, -1 - k, 0]] }, { ink: 'ay', w: 1.5, p: [[-1, u, 0], [-1 - k, u, 0]] });
+      if (i <= 13) L.push({ ink: 'az', w: 1.5, p: [[-1, -1, i * 0.1], [-1 - k * 0.7, -1 - k * 0.7, i * 0.1]] });
+      if (i % 5 === 0) T.push({ p: [u, -1.2, 0], t: num(i / 20) }, { p: [-1.2, u, 0], t: num(i / 20) });
+      if (i === 5 || i === 10) T.push({ p: [-1.13, -1.13, i * 0.1], t: num(i / 10) });
+    }
+    T.push({ p: [1.3, -1, 0], t: 'X', big: 1 }, { p: [-1, 1.3, 0], t: 'Y', big: 1 }, { p: [-1, -1, 1.54], t: 'Z', big: 1 });
+    const track = spline([[0.95, 0.9, 0.05], [0.72, 0.5, 0.5], [0.3, 0.25, 0.82], [-0.25, 0.1, 0.92], [-0.7, 0.2, 0.7]]);
+    L.push({ ink: 'main', w: 2.4, glow: 1, p: track }, { ink: 'dim', w: 1.4, dash: '3 6', p: track.map((q) => [q[0], q[1], 0]) });
+    return {
+      L, T, fit: [1.62, 1.46], drop: 0.66, turn: 0.74, spoken: 'A graph with X, Y and Z axes and five floating points',
+      D: [{ p: [0.3, 0.25, 0.82], n: 'Kestrel 4', s: '065 063 082' }, { p: [-0.6, 0.72, 0.42], n: 'Relay B', s: '020 086 042' }, { p: [0.62, -0.5, 0.95], n: 'Vesper', s: '081 025 095' }, { p: [0.2, 0.86, 0.22], n: 'Drift 12', s: '060 093 022' }, { p: [0.78, 0.15, 0.3], n: 'Beacon', s: '089 058 030' }]
+    };
+  },
+  cross: () => {
+    const L = [], T = [], E = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], K = ['ax', 'ay', 'az'], N = ['X', 'Y', 'Z'];
+    E.forEach((e, k) => {
+      const at = (u) => e.map((v) => v * u), side = E[(k + 1) % 3], other = E[(k + 2) % 3];
+      L.push({ ink: K[k], w: 2.4, glow: 1, p: [at(-1.25), at(1.25)] });
+      for (let i = -24; i <= 24; i++) {
+        if (!i) continue;
+        const c = at(i * 0.05), q = i % 10 ? (i % 2 ? 0.014 : 0.024) : 0.055;
+        L.push({ ink: K[k], w: 1.3, p: [c.map((v, m) => v - side[m] * q), c.map((v, m) => v + side[m] * q)] });
+        if (i % 10 === 0) { L.push({ ink: K[k], w: 1.3, p: [c.map((v, m) => v - other[m] * q), c.map((v, m) => v + other[m] * q)] }); T.push({ ink: K[k], p: c.map((v, m) => v + side[m] * 0.13), t: (i > 0 ? '+' : '-') + String(Math.abs(i) * 5).padStart(2, '0') }); }
+      }
+      T.push({ ink: K[k], p: at(1.36), t: '+' + N[k], big: 1 }, { ink: K[k], p: at(-1.36), t: '-' + N[k], big: 1 });
+    });
+    const D = [{ p: [0.62, 0.5, 0.72], n: 'Kestrel 4', s: '+62 +50 +72' }, { p: [-0.7, 0.42, 0.38], n: 'Relay B', s: '-70 +42 +38' }, { p: [0.45, -0.75, -0.5], n: 'Drift 12', s: '+45 -75 -50' }, { p: [-0.4, -0.62, 0.66], n: 'Vesper', s: '-40 -62 +66' }, { p: [-0.55, 0.7, -0.62], n: 'Beacon', s: '-55 +70 -62' }];
+    L.push({ ink: 'main', w: 2.2, glow: 1, p: ring(0.86, 0.12, 0.62, 0.9) }, { ink: 'main', w: 1.3, dash: '6 7', p: ring(0.5, 0.05, -0.5, 2.2) });
+    D.forEach(({ p: [x, y] }) => L.push({ ink: 'dim', w: 1, dash: '2 5', p: [[x, 0, 0], [x, y, 0], [0, y, 0]] }));
+    return { L, T, D, fit: [1.5, 1.36], drop: 0, turn: 0.52, spoken: 'Three axes crossing at the centre, running positive and negative, with five floating points' };
+  },
+  orbits: (v) => {
+    const B = [[0.36, 0.05, 0.34, 0.4, 2.2, 'Ios', '0.36 au'], [0.58, 0.12, 0.2, 2.1, 4.6, 'Vesper', '0.58 au'], [0.82, 0.08, 0.42, 3.6, 0.9, 'Halden', '0.82 au'], [1.02, 0.16, 0.26, 5.2, 3.5, 'Marrow', '1.02 au']];
+    const L = polar([0.3, 0.6, 0.9], 1.2, 12), D = [], T = [];
+    B.forEach(([r, e, inc, node, at, n, s], i) => {
+      L.push({ ink: i === 2 ? 'alt' : 'main', w: 2, glow: 1, p: ring(r, e, inc, node) });
+      D.push({ p: orbit(at + v.phase * 0.02 / Math.pow(r, 1.5), r, e, inc, node), n, s });
+    });
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; T.push({ p: [1.36 * cos(a), 1.36 * sin(a), 0], t: String(i * 60).padStart(3, '0') }); }
+    return { L: L.concat(globe(0, [0, 0, 0], 0.15, 6, 12)), balls: [[0, 0, 0, 0.15]], D, T, fit: [1.42, 0.86], drop: 0.02, turn: 0.5, spoken: 'Four tilted orbits around a star, each with a labelled planet' };
+  },
+  sphere: (v) => {
+    const at = (lat, lon) => [0.86 * cos(lat) * cos(lon), 0.86 * cos(lat) * sin(lon), 0.86 * sin(lat)];
+    const L = globe(0, [0, 0, 0], 0.86, 12, 24);
+    L.push({ ink: 'alt', w: 2.2, glow: 1, p: ring(1.14, 0, 0.95, 0.5) }, { ink: 'main', w: 1.6, p: line([0, 0, 0.86], [0, 0, 1.12], 4) }, { ink: 'main', w: 1.6, p: line([0, 0, -1.12], [0, 0, -0.86], 4) });
+    return {
+      L, balls: [[0, 0, 0, 0.86]], T: [], fit: [1.3, 1.1], drop: 0, turn: 0.3, spoken: 'A wireframe sphere with an orbit around it and labelled sites',
+      D: [{ p: orbit(1.15 + v.phase * 0.02, 1.14, 0, 0.95, 0.5), n: 'Kestrel 4', bare: 1 }, { p: at(0.55, 1.7), n: 'North field', bare: 1 }, { p: at(-0.1, 0.75), n: 'Landing 2', bare: 1 }, { p: at(0.2, 2.5), n: 'Array', bare: 1 }, { p: at(0.1, 4.6), n: 'Dark station', bare: 1 }]
+    };
+  },
+  transfer: () => {
+    const A = [-0.62, -0.22, 0.32], B = [0.74, 0.4, 0.32], up = (q) => [q[0], q[1], q[2] + 0.32];
+    const way = [[-0.62, 0.18, 0], [-0.2, 0.26, 0.12], [0.3, 0.2, 0.22], [0.74, 0.14, 0.24], [1, 0.32, 0.2], [0.96, 0.56, 0.12], [0.72, 0.65, 0.06], [0.4, 0.48, 0], [0, 0.02, -0.06], [-0.32, -0.46, -0.05], [-0.64, -0.62, 0]].map(up);
+    const all = spline(way), go = all.slice(0, 97), back = all.slice(96);
+    const L = square(1.05, 0, 10);
+    for (let i = 0; i <= 40; i++) { const u = -1.05 + i * 0.0525, k = i % 10 ? 1.09 : 1.14; L.push({ ink: 'dim', w: 1.3, p: [[u, 1.05, 0], [u, k, 0]] }, { ink: 'dim', w: 1.3, p: [[1.05, u, 0], [k, u, 0]] }); }
+    L.push({ ink: 'alt', w: 1.8, glow: 1, p: ring(0.4, 0, 0, 0, A) }, { ink: 'main', w: 2.6, glow: 1, p: go }, { ink: 'main', w: 2, dash: '8 8', p: back }, { ink: 'dim', w: 1.4, dash: '3 6', p: go.map((q) => [q[0], q[1], 0]) });
+    return {
+      L: L.concat(globe(0, A, 0.27, 8, 16), globe(1, B, 0.12, 6, 12)), balls: [[...A, 0.27], [...B, 0.12]], T: [], fit: [1.5, 0.92], drop: 0.12, turn: 0.42, spoken: 'A flight path from a planet around its moon and back',
+      D: [{ p: way[0], n: 'Burn 1', s: 'T+00:04' }, { p: way[2], n: 'Kestrel 4', s: '7.41 km/s' }, { p: way[4], n: 'Burn 2', s: 'T+61:20' }, { p: way[7], n: 'Return', s: 'T+118:05' }]
+    };
+  },
+  stars: () => {
+    const S = [[0, 0, 0, 'Home', ''], [0.5, 0.15, 0.5, 'Tau Lin', '4.1 ly'], [-0.35, 0.55, 0.28, 'Orro', '6.8 ly'], [0.85, -0.25, 0.62, 'Vantage', '9.0 ly'], [-0.8, -0.2, 0.7, 'Keld', '11.3 ly'], [0.15, -0.8, 0.36, 'Sable', '8.2 ly'], [0.5, 0.92, -0.3, 'Nadir', '12.4 ly'], [-0.62, 0.86, 0.75, 'Hesk', '13.9 ly'], [-0.35, 0.9, -0.22, 'Low Gate', '10.1 ly'], [0.98, 0.45, 0.16, 'Fenn', '11.8 ly']];
+    const L = polar([0.3, 0.6, 0.9], 1.2, 12), go = [0, 1, 3, 9];
+    L.push({ ink: 'main', w: 2.6, glow: 1, p: go.map((i) => S[i].slice(0, 3)) });
+    return { L, D: S.map((q) => ({ p: q.slice(0, 3), n: q[3], s: q[4] })), T: [], fit: [1.4, 1], drop: 0.14, turn: 0.5, spoken: 'Ten labelled stars above and below a round grid, four joined by a route' };
+  },
+  flyby: () => {
+    const L = [], T = [], arc = (e, q) => Array.from({ length: 121 }, (_, i) => { const m = Math.acos(-1 / e) * 0.985, t = -m + 2 * m * i / 120, r = q * (1 + e) / (1 + e * cos(t)); return [r * cos(t + 1.9), -r * sin(t + 1.9), 0]; });
+    for (const r of [0.45, 0.9, 1.35, 1.8]) L.push({ ink: 'dim', w: 1.4, p: ring(r) });
+    for (let i = 0; i < 72; i++) { const a = i / 72 * TAU, k = i % 6 ? 0.93 : 0.97; L.push({ ink: 'dim', w: 1.4, p: [[0.9 * cos(a), 0.9 * sin(a), 0], [0.9 * k * cos(a), 0.9 * k * sin(a), 0]] }); }
+    for (const [e, q] of [[1.35, 0.3], [2.1, 0.55], [2.7, 0.7]]) L.push({ ink: 'main', w: 1.3, dash: '6 7', p: arc(e, q) });
+    const A = arc(1.7, 0.42);
+    L.push({ ink: 'main', w: 2.8, glow: 1, p: A }, { ink: 'alt', w: 2.2, glow: 1, p: ring(0.18) }, { ink: 'alt', w: 1.4, p: [[-0.26, 0, 0], [0.26, 0, 0]] }, { ink: 'alt', w: 1.4, p: [[0, -0.26, 0], [0, 0.26, 0]] });
+    return { L, T, fit: [0.9, 1], drop: 0.05, turn: 0, flat: 1, spoken: 'A flat chart of flight paths bending past a planet', D: [{ p: A[60], n: 'Closest', s: '420 km', bare: 1 }, { p: A[17], n: 'Kestrel 4', s: '7.41 km/s', bare: 1 }, { p: A[105], n: 'Exit', s: 'T+02:16', bare: 1 }] };
+  },
+  burn: (v) => {
+    const q = 0.34, far = 0.36 + 0.6 * v.amount / 100, lim = 0.36 + 0.6 * v.limit / 100, a = (q + far) / 2, e = (far - q) / (far + q), hot = v.amount >= v.limit;
+    const L = [{ ink: 'dim', w: 1.4, p: ring(0.34) }, { ink: 'alarm', w: 1.6, dash: '5 6', p: ring(lim) }, { ink: hot ? 'alarm' : 'main', w: 2.8, glow: 1, p: ring(a, e, 0, Math.PI) }, { ink: 'alt', w: 2.2, glow: 1, p: ring(0.18) }];
+    return { L, T: [], fit: [1, 0.9], drop: 0, turn: 0, flat: 1, spoken: 'An orbit reaching ' + v.amount + ' percent of its range', D: [{ p: [far, 0, 0], n: 'High point', s: Math.round(180 + v.amount * 4.2) + ' km', bare: 1 }, { p: [-q, 0, 0], n: 'Low point', s: '180 km', bare: 1, left: 1 }] };
+  }
+};
+const yes = (v, d) => (v === undefined || v === null ? d : v !== false && v !== 'false');
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { turn: null, tilt: 0.56, phase: 0 };
+    this.setTurn = (e) => this.setState({ turn: +e.target.value / 360 * TAU });
+    this.down = (e) => { if (this.isFlat) return; this.drag = [e.clientX, e.clientY]; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} };
+    this.move = (e) => {
+      if (!this.drag) return;
+      const dx = e.clientX - this.drag[0], dy = e.clientY - this.drag[1];
+      this.drag = [e.clientX, e.clientY];
+      this.setState((s) => ({ turn: (s.turn ?? this.turn0) - dx * 0.008, tilt: Math.max(0.12, Math.min(1.4, s.tilt + dy * 0.006)) }));
+    };
+    this.up = () => { this.drag = null; };
+  }
+  componentDidMount() {
+    this.mq = matchMedia('(prefers-reduced-motion: reduce)');
+    const s = this.props.scene ?? 'axes';
+    if ((s === 'orbits' || s === 'sphere') && yes(this.props.live, true)) this.iv = setInterval(() => { if (!document.hidden && !this.mq.matches && !this.drag) this.setState((q) => ({ phase: q.phase + 1 })); }, 1000);
+  }
+  componentWillUnmount() { clearInterval(this.iv); }
+  renderVals() {
+    const p = this.props, tone = INK[p.tone] || (p.palette === 'red' ? INK.red : INK.orange), axis = p.axis ?? 'same', back0 = p.back ?? 'same', w = +(p.w ?? 920), h = +(p.h ?? 640), name = SCENES[p.scene] ? p.scene : 'axes';
+    const S = SCENES[name]({ phase: this.state.phase, amount: +(p.amount ?? 60), limit: +(p.limit ?? 80) });
+    const split = { ax: INK.orange, ay: INK.green, az: INK.blue }, alarm = p.palette === 'red' ? INK.yellow : '#FF1230';
+    const hue = (k) => (k === 'alarm' ? alarm : k[0] === 'a' && k.length === 2 ? (axis === 'split' ? split[k] : INK[axis] || tone) : k === 'grid' && axis !== 'split' ? INK[axis] || tone : tone);
+    const flat = this.isFlat = !!S.flat || yes(p.flat, false), controls = yes(p.controls, true) && !flat, foot = controls ? 56 : +(p.foot ?? 0);
+    this.turn0 = S.turn;
+    const a = this.state.turn ?? S.turn, k = flat ? Math.PI / 2 : this.state.tilt, ca = cos(a), sa = sin(a), sk = sin(k), ck = cos(k);
+    const fitH = flat && !S.flat ? S.fit[0] : S.fit[1], R0 = Math.min((w / 2 - 28) / S.fit[0], ((h - foot) / 2 - 26) / fitH), R = name === 'flyby' ? Math.min(Math.max(R0, w * 0.28), h * 0.62) : R0, cx = w / 2, cy = (h - foot) / 2 + (flat ? 0 : S.drop * R);
+    const J = ([x, y, z]) => { const r = x * sa + y * ca; return [cx + (x * ca - y * sa) * R, cy + (r * sk - z * ck) * R, r * ck + z * sk]; };
+    const balls = (S.balls || []).map((b) => [...J(b), b[3]]);
+    const hid = (q, own) => balls.some((b, i) => { if (i === own) return false; const d = Math.hypot(q[0] - b[0], q[1] - b[1]) / R; return d < b[3] && q[2] < b[2] + Math.sqrt(b[3] ** 2 - d * d) - 0.012; });
+    const bag = new Map(), f = (n) => n.toFixed(1);
+    const add = (ink, wd, dash, o, d) => { const c = hue(ink), v = +(o * FADE[ink]).toFixed(2), key = [c, wd, dash, v].join(); bag.set(key, (bag.get(key) || { ink: c, w: wd, dash, o: v, d: '' })); bag.get(key).d += d; };
+    for (const l of S.L) {
+      const q = l.p.map(J);
+      let front = '', back = '', pf = false, pb = false;
+      for (let i = 1; i < q.length; i++) {
+        const m = [(q[i][0] + q[i - 1][0]) / 2, (q[i][1] + q[i - 1][1]) / 2, (q[i][2] + q[i - 1][2]) / 2];
+        if (balls.length && hid(m, l.own)) { pf = pb = false; continue; }
+        const seg = (on) => (on ? '' : 'M' + f(q[i - 1][0]) + ' ' + f(q[i - 1][1])) + 'L' + f(q[i][0]) + ' ' + f(q[i][1]);
+        if (l.own !== undefined && m[2] < balls[l.own][2]) { back += seg(pb); pb = true; pf = false; } else { front += seg(pf); pf = true; pb = false; }
+      }
+      if (l.glow && front) add(l.ink, l.w + 6, 'none', 0.2, front);
+      if (back && back0 !== 'none') add('dim', 1, 'none', 0.55, back);
+      if (front) add(l.ink, l.w, l.dash || 'none', 1, front);
+    }
+    // a clean outline for every globe
+    for (const b of balls) { const q = b[3] * R; add('main', 1.6, 'none', 1, 'M' + f(b[0] - q) + ' ' + f(b[1]) + 'a' + f(q) + ' ' + f(q) + ' 0 1 0 ' + f(2 * q) + ' 0a' + f(q) + ' ' + f(q) + ' 0 1 0 ' + f(-2 * q) + ' 0'); }
+    // sample the strong lines, so labels can look for empty space
+    const busy = [];
+    for (const l of S.L) if (l.ink !== 'grid') { const q = l.p.map(J); for (let i = 1; i < q.length; i++) { const n = Math.min(80, Math.ceil(Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]) / 9)); for (let m = 0; m < n; m++) busy.push([q[i - 1][0] + (q[i][0] - q[i - 1][0]) * m / n, q[i - 1][1] + (q[i][1] - q[i - 1][1]) * m / n]); } }
+    let dots = '', halos = '', stems = '';
+    const texts = (S.T || []).map((t) => { const [x, y] = J(t.p); return { x: f(x), y: f(y + 6), a: 'middle', t: t.t, ink: hue(t.ink || (name === 'axes' ? 'ax' : 'main')), size: t.big ? 22 : 15, weight: t.big ? 700 : 400 }; });
+    const taken = texts.map((t) => [+t.x - 16, +t.y - 14, 32, 18]);
+    const disc = (x, y, r) => 'M' + f(x - r) + ' ' + f(y) + 'a' + r + ' ' + r + ' 0 1 0 ' + 2 * r + ' 0a' + r + ' ' + r + ' 0 1 0 ' + -2 * r + ' 0Z';
+    for (const d0 of S.D) {
+      const d = (name === 'cross' || name === 'axes') && w < 600 ? { ...d0, s: '' } : d0;
+      const q = J(d.p);
+      if (hid(q, -1)) continue;
+      if (!d.bare && !flat && Math.abs(d.p[2]) > 0.01) {
+        const g = J([d.p[0], d.p[1], 0]);
+        stems += 'M' + f(q[0]) + ' ' + f(q[1]) + 'L' + f(g[0]) + ' ' + f(g[1]) + 'M' + f(g[0] - 5) + ' ' + f(g[1]) + 'h10M' + f(g[0]) + ' ' + f(g[1] - 3) + 'v6';
+      }
+      dots += disc(q[0], q[1], 4);
+      halos += disc(q[0], q[1], 9);
+      const wide = Math.max(d.n.length * 8.6, (d.s || '').length * 7.6) + 2, tall = d.s ? 34 : 18;
+      const tries = [[1, 0], [-1, 0], [1, -26], [-1, -26], [1, 26], [-1, 26], [1, -52], [-1, -52], [1, 52], [-1, 52]].map(([m, dy]) => [d.left ? -m : m, dy]);
+      const gapX = (dy) => (dy ? 26 : 13), boxOf = ([m, dy]) => [m > 0 ? q[0] + gapX(dy) : q[0] - gapX(dy) - wide, q[1] - 17 + dy, wide, tall];
+      const cost = (c, i) => {
+        const r = boxOf(c);
+        let n = i * 0.7;
+        if (r[0] < 4 || r[1] < 4 || r[0] + r[2] > w - 4 || r[1] + r[3] > h - foot) n += 90;
+        for (const o of taken) if (r[0] < o[0] + o[2] && o[0] < r[0] + r[2] && r[1] < o[1] + o[3] && o[1] < r[1] + r[3]) n += 60;
+        for (const o of busy) if (o[0] > r[0] - 2 && o[0] < r[0] + r[2] + 2 && o[1] > r[1] && o[1] < r[1] + r[3]) n += 1;
+        return n;
+      };
+      let pick = tries[0], low = 1e9;
+      tries.forEach((c, i) => { const n = cost(c, i); if (n < low) { low = n; pick = c; } });
+      const s = pick[0], an = s < 0 ? 'end' : 'start', gx = gapX(pick[1]);
+      taken.push(boxOf(pick));
+      if (pick[1]) stems += 'M' + f(q[0]) + ' ' + f(q[1]) + 'L' + f(q[0] + (gx - 5) * s) + ' ' + f(q[1] + pick[1]);
+      texts.push({ x: f(q[0] + gx * s), y: f(q[1] - 3 + pick[1]), a: an, t: d.n, ink: '#FFFFFF', size: 17, weight: 400 });
+      if (d.s) texts.push({ x: f(q[0] + gx * s), y: f(q[1] + 14 + pick[1]), a: an, t: d.s, ink: tone, size: 15, weight: 400 });
+    }
+    const paths = [...bag.values()].sort((x, y) => (x.w > 7) - (y.w > 7) || x.o - y.o);
+    if (stems) paths.push({ ink: '#FFFFFF', w: 1, dash: 'none', o: 0.65, d: stems });
+    const deg = Math.round(((a % TAU) + TAU) % TAU / TAU * 360) % 360;
+    return {
+      w, h, box: '0 0 ' + w + ' ' + h, paths, dots, halos, texts, palette: p.palette ?? 'orange', flat, no: false, controls, frame: yes(p.frame, false), main: tone, spoken: S.spoken, sid: 'turn-' + name,
+      deg, degText: String(deg).padStart(3, '0'), setTurn: this.setTurn, down: this.down, move: this.move, up: this.up, cursor: flat ? 'default' : 'grab', touch: flat ? 'auto' : 'none'
+    };
+  }
+}
+</script>
+</body>
+</html>

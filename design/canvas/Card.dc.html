@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Playing card</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+</style>
+</helmet>
+<div style="width: {{w}}px; height: {{h}}px; line-height: 0; background: #000000">
+<svg role="img" aria-label="{{ spoken }}" viewBox="0 0 240 336" width="{{ w }}" height="{{ h }}" style="display: block">
+<path d="M0 0H240V336H0Z" fill="{{ ground }}"></path>
+<path d="{{ faint }}" fill="none" stroke="{{ ink }}" stroke-width="1" stroke-opacity="0.5"></path>
+<path d="{{ hatch }}" fill="none" stroke="{{ ink }}" stroke-width="1.2" stroke-opacity="0.85"></path>
+<path d="{{ line }}" fill="none" stroke="{{ ink }}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="{{ hole }}" fill="#000000" stroke="{{ ink }}" stroke-width="1.5" stroke-linejoin="round"></path>
+<path d="{{ under }}" fill="#000000"></path>
+<path d="{{ over }}" fill="none" stroke="{{ ink }}" stroke-width="1.5" stroke-linejoin="round"></path>
+<path d="{{ solid }}" fill="{{ ink }}"></path>
+<path d="{{ black }}" fill="#000000"></path>
+<path d="M1.5 1.5H238.5V334.5H1.5Z" fill="none" stroke="{{ rim }}" stroke-width="{{ rimW }}"></path>
+</svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"rank":{"editor":"enum","options":["A","2","3","4","5","6","7","8","9","10","J","Q","K","Joker"],"default":"K"},"suit":{"editor":"enum","options":["spade","heart","club","diamond"],"default":"heart"},"look":{"editor":"enum","options":["full","simple"],"default":"full"},"colors":{"editor":"enum","options":["four","two"],"default":"four"},"up":{"editor":"boolean","default":true},"picked":{"editor":null,"default":false},"w":{"editor":"int","default":240,"min":80,"max":600},"$preview":{"width":240,"height":336}}'>
+const make = (t) => {
+  const H = 5, m = 2.5, f = (n) => +n.toFixed(3);
+  const quad = (a, b, c, d, y0, y1) => [[f(a), f(y0)], [f(b), f(y0)], [f(c), f(y1)], [f(d), f(y1)]];
+  const R = (x0, y0, x1, y1) => quad(x0, x1, x1, x0, y0, y1);
+  const wide = (dx, dy) => t * Math.hypot(dx, dy) / dy;
+  const D = (xa, xb, y0, y1, d) => quad(xa, xa + d, xb + d, xb, y0, y1);
+  const L = R(0, 0, t, H), T = (w) => R(0, 0, w, t), M = (a, b) => R(a, m - t / 2, b, m + t / 2), B = (w) => R(0, H - t, w, H), S = (w) => R(w - t, 0, w, H);
+  const UL = R(0, 0, t, m + t / 2), LL = R(0, m - t / 2, t, H), UR = (w) => R(w - t, 0, w, m + t / 2), LR = (w) => R(w - t, m - t / 2, w, H);
+  const a = wide(2.6, H), n = wide(3.6, H), z = wide(3, H - 2 * t), k = wide(2.6, m), yr = 2.7 - t / 2, y = wide(yr, 2.9), mm = wide(2.4, 4);
+  const G = {
+    A: [4.9, L, T(4.9), S(4.9), M(0, 4.9)],
+    B: [4.9, L, T(4), M(0, 4.9), B(4.9), UR(4), LR(4.9)],
+    C: [4.6, L, T(4.6), B(4.6)],
+    D: [5, [[0, 0], [3.4, 0], [5, 1.6], [5, 3.4], [3.4, H], [0, H]], [[t, t], [t, H - t], [3.4 - t * 0.414, H - t], [5 - t, 3.4 - t * 0.414], [5 - t, 1.6 + t * 0.414], [3.4 - t * 0.414, t]]],
+    E: [4.4, L, T(4.4), M(0, 4), B(4.4)],
+    F: [4.4, L, T(4.4), M(0, 4)],
+    G: [4.9, L, T(4.9), B(4.9), LR(4.9), M(2.5, 4.9)],
+    H: [4.9, L, S(4.9), M(0, 4.9)],
+    I: [t, L],
+    J: [4.4, S(4.4), B(4.4), R(0, 3.2, t, H)],
+    K: [4.9, L, D(4.9 - k, t * 0.7, 0, m, k), D(t * 0.7, 4.9 - k, m, H, k)],
+    L: [4.2, L, B(4.2)],
+    M: [6, L, S(6), D(0, 3 - mm / 2, 0, 4, mm), D(6 - mm, 3 - mm / 2, 0, 4, mm)],
+    N: [5, L, S(5), D(0, 5 - n, 0, H, n)],
+    O: [5, L, S(5), T(5), B(5)],
+    P: [4.8, L, T(4.8), M(0, 4.8), UR(4.8)],
+    Q: [5, L, S(5), T(5), B(5), D(2.2, 5 - k * 0.8, m, H, k * 0.8)],
+    R: [4.9, L, T(4.9), M(0, 4.9), UR(4.9), D(1.7, 4.9 - k * 0.9, m, H, k * 0.9)],
+    S: [4.8, T(4.8), M(0, 4.8), B(4.8), UL, LR(4.8)],
+    T: [5, T(5), R(2.5 - t / 2, 0, 2.5 + t / 2, H)],
+    U: [4.9, L, S(4.9), B(4.9)],
+    V: [5.6, D(0, 2.8 - a / 2, 0, H, a), D(5.6 - a, 2.8 - a / 2, 0, H, a)],
+    W: [7, D(0, 1.9 - a / 2, 0, H, a), D(3.5 - a / 2, 1.9 - a / 2, 0, H, a), D(3.5 - a / 2, 5.1 - a / 2, 0, H, a), D(7 - a, 5.1 - a / 2, 0, H, a)],
+    X: [5.2, D(0, 5.2 - n, 0, H, n), D(5.2 - n, 0, 0, H, n)],
+    Y: [5.4, [[0, 0], [y, 0], [2.7, (2.7 - y) * 2.9 / yr], [5.4 - y, 0], [5.4, 0], [2.7 + t / 2, 2.9], [2.7 + t / 2, H], [2.7 - t / 2, H], [2.7 - t / 2, 2.9]]],
+    Z: [4.9, T(4.9), B(4.9), D(4.9 - z, 0, t * 0.98, H - t * 0.98, z)],
+    0: [4.6, L, S(4.6), T(4.6), B(4.6)],
+    1: [2.4, R(2.4 - t, 0, 2.4, H), T(2.4)],
+    2: [4.6, T(4.6), UR(4.6), M(0, 4.6), LL, B(4.6)],
+    3: [4.6, T(4.6), M(1, 4.6), B(4.6), S(4.6)],
+    4: [4.6, UL, M(0, 4.6), S(4.6)],
+    5: [4.6, T(4.6), UL, M(0, 4.6), LR(4.6), B(4.6)],
+    6: [4.6, T(4.6), L, M(0, 4.6), LR(4.6), B(4.6)],
+    7: [4.6, T(4.6), D(4.6 - a, 1, t * 0.98, H, a)],
+    8: [4.6, L, S(4.6), T(4.6), M(0, 4.6), B(4.6)],
+    9: [4.6, T(4.6), UL, S(4.6), M(0, 4.6), B(4.6)],
+    '-': [2.4, M(0, 2.4)],
+    '/': [4, D(4 - a, 0, 0, H, a)],
+    '.': [t, R(0, H - t, t, H)],
+    '+': [3.6, M(0, 3.6), R(1.8 - t / 2, 0.7, 1.8 + t / 2, 4.3)]
+  };
+  return G;
+};
+const GLYPH = make(1);
+const TAU = Math.PI * 2, C = Math.cos, S = Math.sin, n1 = (v) => (Math.round(v * 10) / 10).toString();
+const INKS = { four: { spade: '#8CD2FF', heart: '#FF5A00', club: '#00F5A0', diamond: '#FFD92E' }, two: { spade: '#FFFFFF', heart: '#FF5A00', club: '#FFFFFF', diamond: '#FF5A00' } };
+const sheet = () => {
+  const o = { faint: '', hatch: '', line: '', hole: '', solid: '', black: '', over: '' };
+  o.to = (k, p, shut) => { o[k] += 'M' + p.map((q) => n1(q[0]) + ' ' + n1(q[1])).join('L') + (shut ? 'Z' : ''); };
+  o.disc = (k, x, y, r) => { o[k] += 'M' + n1(x - r) + ' ' + n1(y) + 'a' + n1(r) + ' ' + n1(r) + ' 0 1 1 ' + n1(2 * r) + ' 0a' + n1(r) + ' ' + n1(r) + ' 0 1 1 ' + n1(-2 * r) + ' 0z'; };
+  // draws once, then again turned half a circle, the way real cards read from both ends
+  o.both = (k, p, shut) => { o.to(k, p, shut); o.to(k, p.map(([x, y]) => [240 - x, 336 - y]), shut); };
+  return o;
+};
+const arc = (cx, cy, r, a, b, n = 26) => Array.from({ length: n + 1 }, (_, i) => { const t = a + (b - a) * i / n; return [cx + r * C(t), cy + r * S(t)]; });
+// suits as flat outlines built from circles and straight lines, inside a box from -1 to 1
+const heart = (() => {
+  const px = -0.5, py = 1.37, d = Math.hypot(px, py), t = Math.atan2(py, -px) , off = Math.acos(0.5 / d), a = Math.atan2(1.37, 0.5) + off, L = arc(-0.5, -0.42, 0.5, a, TAU, 30);
+  return [[0, 0.95], ...L, ...L.slice(0, -1).reverse().map(([x, y]) => [-x, y])];
+})();
+const stem = [[0, 0.1], [0.12, 0.7], [0.36, 1], [-0.36, 1], [-0.12, 0.7]];
+const SUIT = {
+  heart: [heart], diamond: [[[0, -1], [0.76, 0], [0, 1], [-0.76, 0]]],
+  spade: [heart.map(([x, y]) => [-x * 0.9, -y * 0.88 - 0.1]), stem],
+  club: [arc(0, -0.5, 0.44, 0, TAU), arc(-0.5, 0.2, 0.44, 0, TAU), arc(0.5, 0.2, 0.44, 0, TAU), [[-0.24, -0.3], [0.24, -0.3], [0.3, 0.3], [-0.3, 0.3]], stem]
+};
+const pip = (o, k, suit, x, y, r, turned) => { const s = turned ? -r : r; for (const p of SUIT[suit]) o.to(k, p.map(([a, b]) => [x + a * s, y + b * s]), 1); };
+const word = (o, k, text, x, y, high, turned) => {
+  let at = 0; const u = high / 5;
+  for (const ch of text) { const g = GLYPH[ch]; if (!g) continue; for (const q of g.slice(1)) o.to(k, q.map(([a, b]) => { const X = x + (at + a) * u, Y = y + b * u; return turned ? [240 - X, 336 - Y] : [X, Y]; }), 1); at += g[0] + 0.7; }
+  return (at - 0.7) * u;
+};
+const L = 84, M = 120, R = 156, row = (i, n) => 72 + 192 * i / (n - 1);
+const SPOTS = {
+  2: [[M, 72], [M, 264]], 3: [[M, 72], [M, 168], [M, 264]], 4: [[L, 72], [R, 72], [L, 264], [R, 264]], 5: [[L, 72], [R, 72], [M, 168], [L, 264], [R, 264]],
+  6: [0, 1, 2].flatMap((i) => [[L, row(i, 3)], [R, row(i, 3)]]), 7: [...[0, 1, 2].flatMap((i) => [[L, row(i, 3)], [R, row(i, 3)]]), [M, 120]], 8: [...[0, 1, 2].flatMap((i) => [[L, row(i, 3)], [R, row(i, 3)]]), [M, 120], [M, 216]],
+  9: [...[0, 1, 2, 3].flatMap((i) => [[L, row(i, 4)], [R, row(i, 4)]]), [M, 168]], 10: [...[0, 1, 2, 3].flatMap((i) => [[L, row(i, 4)], [R, row(i, 4)]]), [M, 104], [M, 232]]
+};
+const globe = (o, cx, cy, r, tilt, roll, k = 'line') => {
+  const st = S(tilt), ct = C(tilt), put = (la, lo) => { const x = C(la) * S(lo), y = -S(la), z = C(la) * C(lo), Y = y * ct + z * st, Z = z * ct - y * st; return [cx + r * (x * C(roll) - Y * S(roll)), cy + r * (x * S(roll) + Y * C(roll)), Z]; };
+  const run = (fn) => { let p = []; for (let i = 0; i <= 60; i++) { const q = fn(i / 60); if (q[2] >= -0.01) p.push(q); else { if (p.length > 1) o.to(k, p); p = []; } } if (p.length > 1) o.to(k, p); };
+  for (let i = -4; i <= 4; i++) run((u) => put(i * Math.PI / 10, u * TAU));
+  for (let i = 0; i < 16; i++) run((u) => put((u - 0.5) * Math.PI, i / 16 * TAU));
+  o.disc(k, cx, cy, r);
+};
+const ART = {
+  J(o) {
+    for (const [a, b, t] of [[104, 34, 1.18], [92, 26, 2.02], [78, 44, 0.5], [60, 20, 1.6], [112, 62, 1.57]]) o.to('line', Array.from({ length: 73 }, (_, i) => { const q = i / 72 * TAU; return [120 + a * C(q) * C(t) - b * S(q) * S(t), 168 + a * C(q) * S(t) + b * S(q) * C(t)]; }), 1);
+    for (let i = 0; i < 72; i++) { const a = i / 72 * TAU, k = i % 6 ? 80 : 75; o.to('faint', [[120 + k * C(a), 168 + k * S(a)], [120 + 85 * C(a), 168 + 85 * S(a)]]); }
+    o.disc('faint', 120, 168, 85); o.disc('black', 120, 168, 21); globe(o, 120, 168, 20, 0.5, 0.35, 'over');
+    for (const [a, b, t, q] of [[104, 34, 1.18, 0.5], [92, 26, 2.02, 2.4], [78, 44, 0.5, 5.6]]) for (const s of [0, Math.PI]) { const u = q + s, x = 120 + a * C(u) * C(t) - b * S(u) * S(t), y = 168 + a * C(u) * S(t) + b * S(u) * C(t); o.disc('hole', x, y, 6.5); o.disc('solid', x, y, 3); }
+  },
+  Q(o) {
+    for (let r = 66; r <= 78; r += 4) o.both('faint', arc(120, 112, r, Math.PI * 0.62, Math.PI * 2.08, 50));
+    globe(o, 120, 112, 50, 0.45, -0.4); globe(o, 120, 224, 50, 0.45, Math.PI - 0.4);
+    const P = []; for (let i = 0; i <= 80; i++) { const t = i / 80; P.push([120 + 88 * S(TAU * (t - 0.5)) * (1 - 0.16 * C(TAU * 2 * t)), 60 + 216 * t]); }
+    o.to('line', P);
+    for (let i = 4; i < 80; i += 4) { const [x, y] = P[i], [a, b] = P[i + 1], d = Math.hypot(a - x, b - y), l = i % 20 ? 3 : 6; o.to('line', [[x - (b - y) / d * l, y + (a - x) / d * l], [x + (b - y) / d * l, y - (a - x) / d * l]]); }
+  },
+  K(o) {
+    const Y = (x) => 64 + (x - 40) * 0.385, k = 0.56, B = [[84, 26, 122, 0.12], [128, 34, 74, 0.2], [150, 36, 70, 0.26], [172, 38, 66, 0.32]];
+    for (let i = 0; i < 8; i++) B.push([204 + i * 15, 42 + i * 1.6, 74 - i * 1.9, 0.36 + i * 0.05]);
+    B.push([414, 40, 72, 0.95], [436, 38, 78, 0.85]); for (let i = 0; i < 4; i++) B.push([468 + i * 21, 36 - i * 2, 84 + i * 7, 0.74 - i * 0.09]);
+    for (const s of [-1, 1]) {
+      const p = (P, key = 'line') => o.to(key, P.map(([x, q]) => [120 + s * q * k, Y(x)]));
+      p([[40, 118], [56, 130], [112, 130], [300, 122], [346, 116]]); p([[40, 124], [58, 137], [112, 137], [300, 129], [346, 123]], 'faint');
+      p([[108, 88], [122, 80], [196, 74], [205, 80], [318, 64], [330, 84], [384, 84], [400, 76], [456, 86], [545, 110], [606, 88]]);
+      p([[56, 0], [74, 20], [120, 32], [196, 40], [322, 55], [336, 46], [388, 42], [452, 37], [540, 28], [592, 0]]);
+      p([[330, 54], [345, 50], [378, 52], [388, 60]]); p([[330, 74], [345, 78], [378, 76], [388, 68]]);
+      for (let x = 338; x < 386; x += 8) p([[x, 55], [x, 73]], 'hatch');
+      for (let x = 549; x < 606; x += 8) p([[x, Math.max(0, 25 - (x - 548) * 0.6)], [x, 106 - (x - 548) * 0.38]], 'hatch');
+      for (const [x, a, b, t] of B) { const d = x < 90 ? 7 : x > 400 || x < 200 ? 5.5 : 4, h = (b - a) * t; const box = (q0, q1) => [[120 + s * q0 * k, Y(x) - d / 2], [120 + s * q1 * k, Y(x) - d / 2], [120 + s * q1 * k, Y(x) + d / 2], [120 + s * q0 * k, Y(x) + d / 2]]; o.to('line', box(a, b), 1); o.to('solid', s > 0 ? box(a, a + h) : box(a, a + h).reverse(), 1); }
+    }
+    o.to('line', [[120, 60], [120, 290]]);
+  },
+  Joker(o) {
+    const cx = 120, cy = 168, r = 13, len = 45, th = 0.42, bx = cx + r * S(th), by = cy - r * C(th), gas = (d) => (d < 180 ? 2 + 60 * Math.exp(-d / 42) : d < 360 ? 2 : d < 540 ? 1 : 1 + 24 * Math.pow((d - 540) / 180, 4));
+    o.disc('line', cx, cy, 32); o.disc('faint', cx, cy, 38);
+    for (let i = 0; i < 9; i++) {
+      const a = i * TAU / 9, P = (q, s) => [cx + q * S(a) + s * C(a), cy - q * C(a) + s * S(a)], p = gas((((th / TAU * 360 - i * 40 - (i % 2 ? 360 : 0)) % 720) + 720) % 720), pin = r * C(th - a) + Math.sqrt(len * len - (r * S(th - a)) ** 2), crown = pin + 7;
+      o.to('line', [P(36, -10), P(75, -10), P(75, 10), P(36, 10)]);
+      for (let k = 0; k < 8; k++) for (const s of [-1, 1]) o.to('faint', [P(46 + k * 4, 10 * s), P(46 + k * 4, 14.5 * s)]);
+      const n = 2 + Math.round(5 * Math.sqrt(p / 62)); for (let k = 0; k < n; k++) { const s = -8 + 16 * (k + 0.5) / n; o.to('hatch', [P(crown + 1, s), P(73.5, s)]); }
+      o.to('line', [[bx, by], P(pin, 0)]); o.to('hole', [P(crown, -8.5), P(crown, 8.5), P(crown - 11, 8.5), P(crown - 11, -8.5)], 1); o.to('line', [P(crown - 3, -8.5), P(crown - 3, 8.5)]);
+      const h = 2 + 15 * p / 62; o.to('solid', [P(78, -7), P(78 + h, -7), P(78 + h, 7), P(78, 7)], 1);
+    }
+    o.disc('hole', bx, by, 7); o.disc('solid', cx, cy, 2.5);
+  }
+};
+const KEEP = new Map();
+const face = (rank, suit) => {
+  const o = sheet(), at = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'].indexOf(rank);
+  for (const t of [false, true]) {
+    if (rank === 'Joker') { word(o, 'solid', 'NX', 14, 14, 26, t); continue; }
+    word(o, 'solid', rank, 14, 14, 32, t);
+    const q = [29, 66]; pip(o, 'solid', suit, t ? 240 - q[0] : q[0], t ? 336 - q[1] : q[1], 12, t);
+    // thirteen ticks on each side, filled up to this card's rank
+    for (let i = 0; i < 13; i++) { const y = 98 + i * 6, x = 227, p = [[x, y], [x + (i <= at ? 0 : 5), y]]; if (i <= at) o.to('solid', [[x - 6, y - 1.5], [x + 5, y - 1.5], [x + 5, y + 1.5], [x - 6, y + 1.5]].map(([a, b]) => (t ? [240 - a, 336 - b] : [a, b])), 1); else o.to('faint', p.map(([a, b]) => (t ? [240 - a, 336 - b] : [a, b]))); }
+  }
+  if (ART[rank]) { ART[rank](o); if (rank !== 'Joker') { pip(o, 'solid', suit, 206, 34, 14); pip(o, 'solid', suit, 34, 302, 14, true); } }
+  else if (rank === 'A') {
+    o.to('line', [[120, 58], [120, 278]]); o.to('line', [[34, 168], [206, 168]]);
+    for (let i = 1; i <= 21; i++) { const l = i % 5 ? 2.5 : 6; for (const s of [-1, 1]) { o.to('line', [[120 - l, 168 + s * i * 5], [120 + l, 168 + s * i * 5]]); if (i <= 16) o.to('line', [[120 + s * i * 5, 168 - l], [120 + s * i * 5, 168 + l]]); } }
+    o.disc('faint', 120, 168, 82); o.disc('faint', 120, 168, 76);
+    pip(o, 'black', suit, 120, 168, 62); pip(o, 'solid', suit, 120, 168, 54);
+  } else {
+    const P = SPOTS[rank];
+    for (const x of [...new Set(P.map((p) => p[0]))]) { o.to('faint', [[x, 48], [x, 288]]); for (let y = 48; y <= 288; y += 8) o.to('faint', [[x - ((y - 48) % 40 ? 2.5 : 6), y], [x + ((y - 48) % 40 ? 2.5 : 6), y]]); }
+    for (const [x, y] of P) { pip(o, 'black', suit, x, y, 22, y > 168); pip(o, 'solid', suit, x, y, 16.5, y > 168); }
+  }
+  return o;
+};
+const back = () => {
+  const o = sheet();
+  o.to('line', [[12, 12], [228, 12], [228, 324], [12, 324]], 1);
+  for (let i = 0; i <= 52; i++) { const l = i % 4 ? 4 : 8; o.both('faint', [[12, 12 + i * 6], [12 + l, 12 + i * 6]]); if (i <= 36) o.both('faint', [[12 + i * 6, 12], [12 + i * 6, 12 + l]]); }
+  for (let j = 0; j < 20; j++) { const t = j / 20 * Math.PI; o.to(j % 2 ? 'faint' : 'line', Array.from({ length: 73 }, (_, i) => { const q = i / 72 * TAU, a = 132 * C(q), b = 46 * S(q); return [120 + (a * C(t) - b * S(t)) * 0.68, 168 + a * S(t) + b * C(t)]; }), 1); }
+  o.disc('black', 120, 168, 27); globe(o, 120, 168, 26, 0.45, 0.4, 'over');
+  return o;
+};
+class Component extends DCLogic {
+  shouldComponentUpdate(n) { return JSON.stringify(n) !== JSON.stringify(this.props); }
+  renderVals() {
+    const p = this.props, rank = String(p.rank ?? 'K'), suit = SUIT[p.suit] ? p.suit : 'heart', simple = p.look === 'simple', up = p.up !== false && p.up !== 'false', picked = p.picked === true, w = +(p.w ?? 240);
+    const key = up ? rank + suit + simple : 'back' + simple;
+    if (!KEEP.has(key)) {
+      let o;
+      if (up && simple && rank !== 'Joker') { o = sheet(); word(o, 'solid', rank, 14, 14, 40, false); pip(o, 'solid', suit, 120, 188, 72); }
+      else if (up) o = face(rank, suit);
+      else if (simple) { o = sheet(); const bar = (x, y, a, b) => o.to('black', [[x, y], [x + a, y], [x + a, y + b], [x, y + b]], 1); bar(14, 14, 212, 5); bar(14, 317, 212, 5); bar(14, 14, 5, 308); bar(221, 14, 5, 308); bar(117.5, 14, 5, 108); bar(117.5, 214, 5, 108); bar(14, 165.5, 60, 5); bar(166, 165.5, 60, 5); o.to('black', arc(120, 168, 46, 0, TAU, 60), 1); o.to('black', arc(120, 168, 34, 0, TAU, 60).reverse(), 1); o.disc('black', 120, 168, 10); }
+      else o = back();
+      KEEP.set(key, o);
+    }
+    const o = KEEP.get(key), ink = up && rank !== 'Joker' ? INKS[p.colors === 'two' ? 'two' : 'four'][suit] : '#FF5A00';
+    return { w, h: Math.round(w * 1.4), ink, ground: !up && simple ? '#FF5A00' : '#000000', rim: picked ? '#FFFFFF' : ink, rimW: picked ? 6 : 3, faint: o.faint, hatch: o.hatch, line: o.line, hole: o.hole, solid: o.solid, over: o.over, under: simple && (rank !== 'Joker' || !up) ? '' : o.black, black: simple && (rank !== 'Joker' || !up) ? o.black : '', spoken: up ? (rank === 'Joker' ? 'Joker' : rank + ' of ' + suit + 's') : 'Face-down card' };
+  }
+}
+</script>
+</body>
+</html>

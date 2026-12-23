@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Axis colours</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#000}
+</style>
+</helmet>
+<div style="width: 1620px; height: 1080px; display: grid; grid-template-columns: repeat(3, 540px)"><div style="position: relative; width: 540px; height: 540px"><dc-import name="Scene" scene="cross" tone="white" axis="orange" controls="{{ false }}" w="{{ 540 }}" h="{{ 520 }}" hint-size="540px,520px"></dc-import></div>
+<div style="position: relative; width: 540px; height: 540px"><dc-import name="Scene" scene="cross" tone="orange" axis="green" controls="{{ false }}" w="{{ 540 }}" h="{{ 520 }}" hint-size="540px,520px"></dc-import></div>
+<div style="position: relative; width: 540px; height: 540px"><dc-import name="Scene" scene="cross" tone="orange" axis="white" controls="{{ false }}" w="{{ 540 }}" h="{{ 520 }}" hint-size="540px,520px"></dc-import></div>
+<div style="position: relative; width: 540px; height: 540px"><dc-import name="Scene" scene="axes" tone="white" axis="orange" controls="{{ false }}" w="{{ 540 }}" h="{{ 520 }}" hint-size="540px,520px"></dc-import></div>
+<div style="position: relative; width: 540px; height: 540px"><dc-import name="Scene" scene="axes" tone="orange" axis="green" controls="{{ false }}" w="{{ 540 }}" h="{{ 520 }}" hint-size="540px,520px"></dc-import></div>
+<div style="position: relative; width: 540px; height: 540px"><dc-import name="Scene" scene="axes" tone="orange" axis="white" controls="{{ false }}" w="{{ 540 }}" h="{{ 520 }}" hint-size="540px,520px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1620,"height":1080}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

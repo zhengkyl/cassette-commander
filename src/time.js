@@ -1,0 +1,93 @@
+// ---------- time passing
+const step = (dt) => {
+  G.t += dt;
+  const t = G.t,
+    here = {};
+  for (const s of G.ships) {
+    if (!alive(s)) continue;
+    if (s.mv && t >= s.mv.t1) s.mv = null;
+    if (!s.mv && s.loc.b) (here[s.loc.b] ??= { us: [], them: [] })[s.side].push(s);
+  }
+  for (const id in here) {
+    const { us, them } = here[id],
+      b = BODY[id];
+    if (us.length && them.length) {
+      if (!G.fights[id]) G.fights[id] = { t0: t };
+      for (const [a, o] of [
+        [us, them],
+        [them, us],
+      ])
+        for (const s of a) {
+          let q = G.ships[s.tg];
+          if (!q || !alive(q) || q.mv || q.loc.b !== id) {
+            q = o[Math.floor(Math.random() * o.length)];
+            s.tg = q.id;
+          }
+          q.hull -= dt * (1 + Math.random() * 4);
+        }
+      for (const s of [...us, ...them])
+        if (s.hull <= 0) {
+          s.hull = 0;
+          s.mv = null;
+        }
+    } else {
+      const side = us.length ? 'us' : 'them',
+        l = us.length ? us : them;
+      l.forEach((s) => {
+        s.tg = -1;
+        if (G.own[id] === side) s.hull = Math.min(100, s.hull + dt);
+      });
+      if (!b.at && G.own[id] !== side) {
+        const h = (G.hold[id] ??= { side, h: 0 });
+        if (h.side !== side) Object.assign(h, { side, h: 0 });
+        h.h += dt;
+        if (h.h >= 12) {
+          G.own[id] = side;
+          delete G.hold[id];
+        }
+      }
+    }
+  }
+  for (const id in G.fights) {
+    const h = here[id];
+    if (h && h.us.length && h.them.length) continue;
+    delete G.fights[id];
+    delete G.skip[id];
+    for (const s of G.ships) s.tg = -1;
+  }
+  if (!G.over) {
+    const n = (x) => G.ships.some((s) => s.side === x && alive(s)),
+      held = (x) => PLANETS.filter((p) => G.own[p.id] === x).length >= GOAL,
+      a = n('us'),
+      o = n('them');
+    if (!a || !o || held('us') || held('them')) {
+      G.over = !o || held('us') ? 'won' : 'lost';
+      speed(0);
+      ended();
+    }
+  }
+  if (t > G.ai) {
+    G.ai = t + 50 + Math.random() * 50;
+    enemy(here);
+  }
+};
+// the enemy is deliberately simple: an idle fleet goes for the nearest world it does not hold and is not outnumbered at
+const enemy = (here) => {
+  const t = G.t,
+    idle = FLEETS.filter((f) => f.side === 'them')
+      .map((f) => G.ships.filter((s) => s.fleet === f.id && alive(s)))
+      .filter((l) => l.length && l.every((s) => !s.mv && !G.fights[s.loc.b]));
+  if (!idle.length) return;
+  const l = idle[Math.floor(Math.random() * idle.length)],
+    c = centre(l, t),
+    pow = l.reduce((a, s) => a + s.hull, 0);
+  if (pow < l.length * 60) return;
+  const pick = PLANETS.filter((p) => G.own[p.id] !== 'them' && !G.ships.some((s) => s.side === 'them' && alive(s) && s.loc.b === p.id))
+    .map((p) => {
+      const d = (here[p.id]?.us || []).reduce((a, s) => a + s.hull, 0);
+      return [p, len(sub(where(p.id, t), c)) * (0.8 + Math.random() * 0.5) + (d > pow ? 99 : 0)];
+    })
+    .sort((a, b) => a[1] - b[1])[0];
+  if (!pick || pick[1] > 90) return;
+  send(l, { b: pick[0].id });
+};

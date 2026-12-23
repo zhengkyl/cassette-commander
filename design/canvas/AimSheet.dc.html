@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Arc and chevrons</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#000}
+</style>
+</helmet>
+<div ref="{{ root }}" onPointerDown="{{ down }}" onPointerMove="{{ move }}" onPointerUp="{{ up }}" onPointerCancel="{{ up }}" style="position: relative; width: 1960px; height: 860px; background: #000000; color: #FFFFFF; font: 20px/1.3 Lekton, 'Lucida Console', 'Courier New', monospace; overflow: hidden; user-select: none; touch-action: none; cursor: crosshair">
+<sc-for list="{{ panels }}" as="p" hint-placeholder-count="2"><div style="position: absolute; left: {{ p.x }}px; top: 0; width: 960px; height: 860px">
+<div style="position: absolute; left: 590px; top: 50px; width: 330px"><div style="font-size: 30px; line-height: 1.1; font-weight: 700; color: {{ p.ink }}; margin-bottom: 10px">{{ p.name }}</div>{{ p.use }}</div>
+<sc-for list="{{ p.cards }}" as="c" hint-placeholder-count="4"><div style="position: absolute; left: {{ c.x }}px; top: {{ c.y }}px"><dc-import name="Card" rank="{{ c.rank }}" suit="{{ c.suit }}" look="simple" w="{{ 120 }}" hint-size="120px,168px"></dc-import></div></sc-for>
+<sc-for list="{{ p.aims }}" as="a" hint-placeholder-count="3"><div style="position: absolute; left: 0; top: 0; pointer-events: none"><dc-import name="Aim" look="{{ p.look }}" tone="{{ p.tone }}" state="{{ a.state }}" from="70,640,120,168" to="{{ a.to }}" x2="{{ a.x }}" y2="{{ a.y }}" w="{{ 960 }}" h="{{ 860 }}" hint-size="960px,860px"></dc-import></div></sc-for>
+</div></sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1960,"height":860}}'>
+const HOME = [70, 640, 120, 168], AIMS = [[70, 40, 120, 168], [430, 270, 120, 168], [790, 640, 120, 168]];
+const hit = (x, y) => AIMS.findIndex((b) => x > b[0] - 14 && x < b[0] + b[2] + 14 && y > b[1] - 14 && y < b[1] + b[3] + 14);
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { on: -1, x: 0, y: 0 };
+    this.root = (el) => { this.el = el; };
+    const at = (e) => { const r = this.el.getBoundingClientRect(), k = r.width / 1960; return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; };
+    this.down = (e) => { if (e.button > 0) return; const [x, y] = at(e), on = x < 980 ? 0 : 1; try { this.el.setPointerCapture(e.pointerId); } catch (z) {} this.setState({ on, x: x - 10 - on * 980, y }); };
+    this.move = (e) => { if (this.state.on < 0) return; const [x, y] = at(e); this.setState({ x: x - 10 - this.state.on * 980, y }); };
+    this.up = () => this.setState({ on: -1 });
+  }
+  renderVals() {
+    const s = this.state, t = hit(s.x, s.y);
+    const panel = (i, name, look, tone, ink, suit, use) => ({
+      x: 10 + i * 980, name, look, tone, ink, use, cards: [{ x: 70, y: 640, rank: i ? 'Q' : '10', suit }, ...AIMS.map((b, n) => ({ x: b[0], y: b[1], rank: ['7', 'J', '9'][n], suit: 'spade' }))],
+      aims: s.on === i ? [{ state: t >= 0 ? 'lock' : 'free', to: t >= 0 ? AIMS[t].join() : '', x: Math.round(s.x), y: Math.round(s.y) }] : AIMS.map((b) => ({ state: 'lock', to: b.join(), x: 0, y: 0 }))
+    });
+    return { root: this.root, down: this.down, move: this.move, up: this.up, panels: [panel(0, 'Arc', 'arc', 'orange', '#FF5A00', 'heart', 'Straight when it points up. The flatter the shot, the more area opens under the curve.'), panel(1, 'Chevrons', 'chevrons', 'yellow', '#FFD92E', 'diamond', 'One width all the way, flowing into a large solid tip.')] };
+  }
+}
+</script>
+</body>
+</html>

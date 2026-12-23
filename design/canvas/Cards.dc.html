@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Playing cards</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+.lc{position:absolute;display:block;padding:0;border:0;background:transparent;border-radius:0;cursor:grab;touch-action:none}
+.lc:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style>
+</helmet>
+<div ref="{{ root }}" onPointerDown="{{ down }}" onPointerMove="{{ move }}" onPointerUp="{{ up }}" onPointerCancel="{{ up }}" style="position: relative; width: 1960px; height: 760px; background: #000000; overflow: hidden; user-select: none">
+<sc-for list="{{ cards }}" as="c" hint-placeholder-count="16"><button class="lc" type="button" data-c="{{ c.id }}" aria-label="{{ c.label }}" onClick="{{ c.flip }}" style="left: {{ c.x }}px; top: {{ c.y }}px; width: 226px; height: 316px; z-index: {{ c.z }}"><dc-import name="Card" rank="{{ c.rank }}" suit="{{ c.suit }}" look="{{ c.look }}" colors="{{ colors }}" up="{{ c.up }}" w="{{ 226 }}" hint-size="226px,316px"></dc-import></button></sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"colors":{"editor":"enum","options":["four","two"],"default":"four"},"$preview":{"width":1960,"height":760}}'>
+const SET = [['A', 'spade'], ['K', 'heart'], ['Q', 'diamond'], ['J', 'club'], ['10', 'heart'], ['7', 'spade'], ['Joker', 'heart'], ['3', 'club', false]];
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.top = 20;
+    this.state = { cards: ['full', 'simple'].flatMap((look, r) => SET.map(([rank, suit, up], i) => ({ id: r * 8 + i, rank, suit, look, up: up !== false, x: 40 + i * 236, y: 40 + r * 364, z: 1 }))) };
+    this.root = (el) => { this.el = el; };
+    const set = (id, fn) => this.setState((s) => ({ cards: s.cards.map((c) => (c.id === id ? { ...c, ...fn(c) } : c)) }));
+    this.flips = this.state.cards.map((c) => () => { if (!this.skip) set(c.id, (q) => ({ up: !q.up, z: ++this.top })); });
+    this.down = (e) => {
+      this.skip = false;
+      const b = e.target.closest && e.target.closest('[data-c]');
+      if (b && !(e.button > 0)) this.drag = { b, id: +b.dataset.c, x: e.clientX, y: e.clientY, k: this.el.getBoundingClientRect().width / 1960, p: e.pointerId, on: false };
+    };
+    this.move = (e) => {
+      const d = this.drag;
+      if (!d) return;
+      d.dx = (e.clientX - d.x) / d.k; d.dy = (e.clientY - d.y) / d.k;
+      if (!d.on) { if (Math.hypot(d.dx, d.dy) < 5) return; d.on = true; try { this.el.setPointerCapture(d.p); } catch (x) {} d.b.style.zIndex = 900; }
+      d.b.style.transform = 'translate(' + d.dx + 'px,' + d.dy + 'px)';
+    };
+    this.up = () => {
+      const d = this.drag;
+      this.drag = null;
+      if (!d || !d.on) return;
+      this.skip = true;
+      setTimeout(() => { this.skip = false; }, 0);
+      d.b.style.transform = '';
+      const z = ++this.top;
+      d.b.style.zIndex = z;
+      set(d.id, (q) => ({ x: Math.max(-160, Math.min(1900, q.x + d.dx)), y: Math.max(-240, Math.min(700, q.y + d.dy)), z }));
+    };
+  }
+  renderVals() { return { root: this.root, down: this.down, move: this.move, up: this.up, colors: this.props.colors ?? 'four', cards: this.state.cards.map((c, i) => ({ ...c, flip: this.flips[i], label: (c.up ? (c.rank === 'Joker' ? 'Joker' : c.rank + ' of ' + c.suit + 's') : 'Face-down card') + ', turn over' })) }; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Contour map</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#000}
+.lv{-webkit-appearance:none;appearance:none;height:44px;background:transparent;margin:0;cursor:pointer}
+.lv::-webkit-slider-runnable-track{height:2px;background:currentColor}
+.lv::-moz-range-track{height:2px;background:currentColor}
+.lv::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:28px;margin-top:-13px;background:#fff;border:0;border-radius:0}
+.lv::-moz-range-thumb{width:12px;height:28px;background:#fff;border:0;border-radius:0}
+.lv:focus-visible{outline:2px solid #fff;outline-offset:2px}
+</style>
+</helmet>
+<div style="position: relative; width: {{w}}px; height: {{h}}px; background: #000000; overflow: hidden; color: #FFFFFF; font-family: Lekton, 'Lucida Console', 'Courier New', monospace">
+<canvas ref="{{ cv }}" role="img" aria-label="A relief drawn as stacked contour lines, with one height marked in white" style="position: absolute; inset: 0; display: block; width: 100%; height: 100%"></canvas>
+<sc-if value="{{ controls }}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; left: 40px; right: 40px; bottom: 20px; display: flex; align-items: center; gap: 20px; font-size: 20px">
+<label for="mark-height">Mark height</label>
+<input id="mark-height" class="lv" type="range" min="0" max="100" value="{{ pct }}" onInput="{{ setLevel }}" onChange="{{ setLevel }}" style="flex: 1; min-width: 0; color: {{ main }}">
+<output style="width: 72px; text-align: right; font-weight: 700">{{ metres }}</output>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"palette":{"editor":"enum","options":["orange","red"],"default":"orange"},"controls":{"editor":"boolean","default":true},"level":{"editor":"range","min":0,"max":100,"step":1,"default":42},"w":{"editor":"int","default":920,"min":320,"max":1600,"step":40},"h":{"editor":"int","default":640,"min":240,"max":1200,"step":40},"$preview":{"width":920,"height":640}}'>
+const PAL = {
+  orange: { main: '#FF5A00', dim: '#8A3000', alt: '#BF4400', hi: '#FFFFFF' },
+  red: { main: '#FF1A24', dim: '#8E0C1C', alt: '#C41526', hi: '#FFFFFF' }
+};
+const HILLS = [[-0.34, -0.22, 0.2, 1.0], [0.3, 0.26, 0.24, 0.78], [0.42, -0.42, 0.15, 0.55], [-0.4, 0.46, 0.2, 0.42], [0.02, -0.02, 0.36, 0.3], [-0.1, -0.52, 0.13, 0.36], [0.06, 0.62, 0.15, 0.3]];
+const N = 84, LV = 22, CA = Math.cos(0.7), SA = Math.sin(0.7);
+const field = (x, y) => {
+  let v = 0;
+  for (const [a, b, s, h] of HILLS) v += h * Math.exp(-((x - a) ** 2 + (y - b) ** 2) / (2 * s * s));
+  v += 0.035 * Math.sin(x * 9 + y * 4) + 0.03 * Math.sin(y * 11 - x * 5);
+  return v * Math.max(0, 1 - Math.max(Math.abs(x), Math.abs(y)) ** 6);
+};
+const build = () => {
+  const H = [], out = [];
+  for (let j = 0; j <= N; j++) { H.push([]); for (let i = 0; i <= N; i++) H[j].push(field(i / N * 2 - 1, j / N * 2 - 1)); }
+  for (let l = 0; l < LV; l++) {
+    const z = 0.05 + l * 0.052, seg = [];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const v = [H[j][i], H[j][i + 1], H[j + 1][i + 1], H[j + 1][i]], c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], hit = [];
+      for (let e = 0; e < 4; e++) {
+        const a = v[e], b = v[(e + 1) % 4], p = c[e], q = c[(e + 1) % 4];
+        if ((a < z) !== (b < z)) { const k = (z - a) / (b - a); hit.push([(p[0] + (q[0] - p[0]) * k) / N * 2 - 1, (p[1] + (q[1] - p[1]) * k) / N * 2 - 1]); }
+      }
+      for (let n = 0; n + 1 < hit.length; n += 2) seg.push(hit[n][0], hit[n][1], hit[n + 1][0], hit[n + 1][1]);
+    }
+    out.push({ z, seg });
+  }
+  return out;
+};
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { level: +(p.level ?? 42) };
+    this.cv = (el) => { this.el = el; };
+    this.map = build();
+    this.setLevel = (e) => this.setState({ level: +e.target.value });
+  }
+  componentDidMount() { this.draw(); }
+  componentDidUpdate(prev) {
+    if (prev && prev.level !== this.props.level) { this.setState({ level: +(this.props.level ?? 42) }); return; }
+    this.draw();
+  }
+  on() { return this.props.controls !== false && this.props.controls !== 'false'; }
+  draw() {
+    const c = this.el;
+    if (!c) return;
+    const w = +(this.props.w ?? 920), h = +(this.props.h ?? 640), S = 2, g = c.getContext('2d'), P = PAL[this.props.palette] || PAL.orange;
+    if (c.width !== w * S || c.height !== h * S) { c.width = w * S; c.height = h * S; }
+    const R = Math.min(w * 0.3, h * 0.45), lift = R * 0.62, cy = h * 0.5 + R * 0.15 - (this.on() ? 24 : 4);
+    const X = (x, y) => w / 2 + (x * CA - y * SA) * R, Y = (x, y, z) => cy + (x * SA + y * CA) * R * 0.52 - z * lift;
+    const lvl = 0.05 + this.state.level / 100 * (LV - 1) * 0.052;
+    g.setTransform(S, 0, 0, S, 0, 0);
+    g.globalAlpha = 1;
+    g.clearRect(0, 0, w, h);
+    g.lineCap = 'round';
+    g.strokeStyle = P.dim;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    for (const u of [-1, 1]) { g.moveTo(X(u, -1), Y(u, -1, 0)); g.lineTo(X(u, 1), Y(u, 1, 0)); g.moveTo(X(-1, u), Y(-1, u, 0)); g.lineTo(X(1, u), Y(1, u, 0)); }
+    for (let i = 0; i <= 40; i++) {
+      const u = i / 20 - 1, l = i % 10 ? 0.045 : 0.1;
+      g.moveTo(X(u, 1), Y(u, 1, 0)); g.lineTo(X(u, 1 + l), Y(u, 1 + l, 0));
+      g.moveTo(X(1, u), Y(1, u, 0)); g.lineTo(X(1 + l, u), Y(1 + l, u, 0));
+    }
+    g.stroke();
+    g.lineWidth = 2;
+    g.strokeStyle = P.hi;
+    g.beginPath();
+    for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      g.moveTo(X(x, y), Y(x, y, 0)); g.lineTo(X(x, y), Y(x, y, lvl)); g.lineTo(X(x * 0.9, y), Y(x * 0.9, y, lvl));
+      g.moveTo(X(x, y), Y(x, y, lvl)); g.lineTo(X(x, y * 0.9), Y(x, y * 0.9, lvl));
+    }
+    g.stroke();
+    let best = 0;
+    this.map.forEach((m, i) => { if (Math.abs(m.z - lvl) < Math.abs(this.map[best].z - lvl)) best = i; });
+    this.map.forEach((m, i) => {
+      const at = i === best, low = i < best, s = m.seg;
+      g.strokeStyle = at ? P.hi : low ? (best - i > 4 ? P.dim : P.alt) : P.main;
+      g.lineWidth = at ? 2.6 : 1.5;
+      g.beginPath();
+      for (let n = 0; n < s.length; n += 4) { g.moveTo(X(s[n], s[n + 1]), Y(s[n], s[n + 1], m.z)); g.lineTo(X(s[n + 2], s[n + 3]), Y(s[n + 2], s[n + 3], m.z)); }
+      g.stroke();
+    });
+    const s = document.createElement('canvas');
+    s.width = c.width >> 3; s.height = c.height >> 3;
+    const b = s.getContext('2d');
+    b.filter = 'blur(1.5px)';
+    b.drawImage(c, 0, 0, s.width, s.height);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'lighter';
+    g.drawImage(s, 0, 0, c.width, c.height);
+    g.globalCompositeOperation = 'source-over';
+  }
+  renderVals() {
+    const P = PAL[this.props.palette] || PAL.orange, on = this.on();
+    return { cv: this.cv, setLevel: this.setLevel, controls: on, plain: !on, palette: this.props.palette ?? 'orange', w: +(this.props.w ?? 920), h: +(this.props.h ?? 640), pct: this.state.level, metres: String(Math.round(this.state.level * 12)).padStart(4, '0') + ' m', main: P.main };
+  }
+}
+</script>
+</body>
+</html>

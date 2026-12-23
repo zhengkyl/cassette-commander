@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Graph and grid set</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#000}
+</style>
+</helmet>
+<div style="width: 1360px; box-sizing: border-box; padding: 20px; background: #000000; display: grid; grid-template-columns: repeat(4, 320px); gap: 13px"><dc-import name="Plot" curve="sine" grid="center" title="Ticks through the middle" tone="orange" gridtone="deep" w="{{ 320 }}" h="{{ 220 }}" hint-size="320px,220px"></dc-import>
+<dc-import name="Plot" curve="pair" grid="rows" title="Ticks on every row" tone="green" gridtone="orange" w="{{ 320 }}" h="{{ 220 }}" hint-size="320px,220px"></dc-import>
+<dc-import name="Plot" curve="beat" grid="dots" title="Dots" tone="blue" gridtone="deep" w="{{ 320 }}" h="{{ 220 }}" hint-size="320px,220px"></dc-import>
+<dc-import name="Plot" curve="damped" grid="crosses" title="Crosses" tone="orange" gridtone="white" w="{{ 320 }}" h="{{ 220 }}" hint-size="320px,220px"></dc-import>
+<dc-import name="Plot" curve="chirp" grid="log" title="Log columns" tone="yellow" gridtone="deep" w="{{ 320 }}" h="{{ 220 }}" hint-size="320px,220px"></dc-import>
+<dc-import name="Plot" curve="area" grid="fine" title="Graph paper" tone="orange" gridtone="deep" w="{{ 320 }}" h="{{ 220 }}" hint-size="320px,220px"></dc-import>
+<dc-import name="Plot" curve="square" grid="columns" title="Columns" tone="green" gridtone="deep" w="{{ 320 }}" h="{{ 220 }}" hint-size="320px,220px"></dc-import>
+<dc-import name="Plot" curve="peaks" grid="iso" title="Slanted" tone="blue" gridtone="deep" w="{{ 320 }}" h="{{ 220 }}" hint-size="320px,220px"></dc-import>
+<dc-import name="Plot" curve="noise" grid="brackets" title="Brackets" tone="white" gridtone="orange" w="{{ 320 }}" h="{{ 220 }}" hint-size="320px,220px"></dc-import>
+<dc-import name="Plot" curve="loop" grid="center" title="Ticks through the middle" tone="yellow" gridtone="orange" w="{{ 320 }}" h="{{ 220 }}" hint-size="320px,220px"></dc-import>
+<dc-import name="Plot" curve="rose" grid="polar" title="Polar" tone="green" gridtone="deep" w="{{ 320 }}" h="{{ 220 }}" hint-size="320px,220px"></dc-import>
+<dc-import name="Plot" curve="spiral" grid="polar" title="Polar" tone="orange" gridtone="orange" w="{{ 320 }}" h="{{ 220 }}" hint-size="320px,220px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":726}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

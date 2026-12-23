@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moodpage</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#000}
+</style>
+</helmet>
+<div style="width: 1600px; background: #000000; color: #FFFFFF; font: 20px/1.4 Lekton, 'Lucida Console', 'Courier New', monospace">
+
+<div style="position: relative; width: 1600px; height: 900px">
+<div style="position: absolute; left: 0px; top: 0px"><dc-import name="Scene" scene="cross" tone="orange" axis="white" controls="{{ false }}" w="{{ 1600 }}" h="{{ 900 }}" hint-size="1600px,900px"></dc-import></div>
+<div style="position: absolute; left: 48px; top: 40px; width: 360px"><h1 style="margin: 0 0 8px; font-size: 40px; line-height: 1.1; font-weight: 700">Field console</h1><p style="margin: 0">Empty space in one colour. Crowded controls in all of them.</p></div>
+</div>
+<dc-import name="Controls" palette="orange" hint-size="1600px,1080px"></dc-import>
+<div style="display: grid; grid-template-columns: 784px 784px; gap: 8px; padding: 0 12px; height: 540px"><dc-import name="Machine" part="radial" tone="green" controls="{{ false }}" w="{{ 784 }}" hint-size="784px,540px"></dc-import><dc-import name="Machine" part="turbine" tone="blue" controls="{{ false }}" w="{{ 784 }}" hint-size="784px,540px"></dc-import></div>
+<div style="position: relative; width: 1600px; height: 2240px">
+<div style="position: absolute; left: 48px; top: 64px; width: 1504px"><dc-import name="Slab" text="VECTOR" ink="#FF5A00" hint-size="100%,214px"></dc-import></div>
+<div style="position: absolute; left: 0px; top: 340px"><dc-import name="Scene" scene="sphere" tone="orange" back="none" controls="{{ false }}" w="{{ 800 }}" h="{{ 760 }}" hint-size="800px,760px"></dc-import></div>
+<div style="position: absolute; left: 800px; top: 340px"><dc-import name="Scene" scene="orbits" tone="green" controls="{{ false }}" w="{{ 800 }}" h="{{ 760 }}" hint-size="800px,760px"></dc-import></div>
+<div style="position: absolute; left: 0; top: 1140px; width: 1600px; height: 130px; display: grid; grid-template-columns: 4fr 2fr 2fr 1.4fr 1.4fr 1.4fr 1.4fr">
+<div style="background: #FF5A00; color: #000000; padding: 14px 16px; display: flex; flex-direction: column; justify-content: flex-end; line-height: 1.25"><span style="font-weight: 700">Orange</span><span>#FF5A00</span></div>
+<div style="background: #1C38E8; color: #FFFFFF; padding: 14px 16px; display: flex; flex-direction: column; justify-content: flex-end; line-height: 1.25"><span style="font-weight: 700">Dark blue</span><span>#1C38E8</span></div>
+<div style="background: #00F5A0; color: #000000; padding: 14px 16px; display: flex; flex-direction: column; justify-content: flex-end; line-height: 1.25"><span style="font-weight: 700">Teal green</span><span>#00F5A0</span></div>
+<div style="background: #8CD2FF; color: #000000; padding: 14px 16px; display: flex; flex-direction: column; justify-content: flex-end; line-height: 1.25"><span style="font-weight: 700">Pale blue</span><span>#8CD2FF</span></div>
+<div style="background: #FF1230; color: #000000; padding: 14px 16px; display: flex; flex-direction: column; justify-content: flex-end; line-height: 1.25"><span style="font-weight: 700">Red</span><span>#FF1230</span></div>
+<div style="background: #FFD92E; color: #000000; padding: 14px 16px; display: flex; flex-direction: column; justify-content: flex-end; line-height: 1.25"><span style="font-weight: 700">Yellow</span><span>#FFD92E</span></div>
+<div style="background: #FFFFFF; color: #000000; padding: 14px 16px; display: flex; flex-direction: column; justify-content: flex-end; line-height: 1.25"><span style="font-weight: 700">White</span><span>#FFFFFF</span></div>
+</div>
+<div style="position: absolute; left: 0px; top: 1270px"><dc-import name="Terrain" shade="slopes" tone="orange" controls="{{ false }}" w="{{ 1600 }}" h="{{ 800 }}" hint-size="1600px,800px"></dc-import></div>
+<div style="position: absolute; left: 48px; top: 2120px; width: 520px"><dc-import name="Slab" text="AXIS 47" ink="#00F5A0" hint-size="100%,74px"></dc-import></div>
+<div style="position: absolute; left: 860px; top: 2120px; width: 692px"><dc-import name="Slab" text="ORBITAL 9" ink="#8CD2FF" hint-size="100%,98px"></dc-import></div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(7, 216px); justify-content: space-between; padding: 40px 12px; height: 382px; box-sizing: border-box"><dc-import name="Card" rank="K" suit="heart" look="full" up="{{ true }}" w="{{ 216 }}" hint-size="216px,302px"></dc-import><dc-import name="Card" rank="Q" suit="diamond" look="full" up="{{ true }}" w="{{ 216 }}" hint-size="216px,302px"></dc-import><dc-import name="Card" rank="J" suit="club" look="full" up="{{ true }}" w="{{ 216 }}" hint-size="216px,302px"></dc-import><dc-import name="Card" rank="A" suit="spade" look="full" up="{{ true }}" w="{{ 216 }}" hint-size="216px,302px"></dc-import><dc-import name="Card" rank="K" suit="heart" look="full" up="{{ false }}" w="{{ 216 }}" hint-size="216px,302px"></dc-import><dc-import name="Card" rank="7" suit="spade" look="simple" up="{{ true }}" w="{{ 216 }}" hint-size="216px,302px"></dc-import><dc-import name="Card" rank="Q" suit="heart" look="simple" up="{{ true }}" w="{{ 216 }}" hint-size="216px,302px"></dc-import></div>
+<div style="position: relative; width: 1600px; height: 1000px; border-top: 6px solid #FF1A24">
+<div style="position: absolute; left: 12px; top: 12px; width: 520px; height: 320px; box-sizing: border-box; background: #FF1A24; padding: 40px; display: flex; flex-direction: column; justify-content: space-between"><dc-import name="Slab" text="HALT" ink="#000000" hint-size="100%,100px"></dc-import><dc-import name="Slab" text="MAYDAY" ink="#FFD92E" hint-size="100%,64px"></dc-import></div>
+<div style="position: absolute; left: 12px; top: 340px"><dc-import name="Countdown" palette="red" seconds="{{ 2538 }}" controls="{{ false }}" w="{{ 520 }}" h="{{ 200 }}" hint-size="520px,200px"></dc-import></div>
+<div style="position: absolute; left: 12px; top: 548px"><dc-import name="Plot" curve="chirp" grid="center" tone="red" gridtone="yellow" w="{{ 256 }}" h="{{ 212 }}" hint-size="256px,212px"></dc-import></div>
+<div style="position: absolute; left: 276px; top: 548px"><dc-import name="Plot" curve="rose" grid="polar" tone="yellow" gridtone="red" w="{{ 256 }}" h="{{ 212 }}" hint-size="256px,212px"></dc-import></div>
+<div style="position: absolute; left: 12px; top: 768px"><dc-import name="Plot" curve="area" grid="rows" tone="yellow" gridtone="red" w="{{ 256 }}" h="{{ 220 }}" hint-size="256px,220px"></dc-import></div>
+<div style="position: absolute; left: 276px; top: 768px"><dc-import name="Plot" curve="beat" grid="crosses" tone="red" gridtone="yellow" w="{{ 256 }}" h="{{ 220 }}" hint-size="256px,220px"></dc-import></div>
+<div style="position: absolute; left: 560px; top: 0px"><dc-import name="Scene" scene="transfer" tone="red" controls="{{ false }}" w="{{ 1040 }}" h="{{ 1000 }}" hint-size="1040px,1000px"></dc-import></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":6148}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

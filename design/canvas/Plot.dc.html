@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>2D graph</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#000}
+</style>
+</helmet>
+<div style="width: {{w}}px; height: {{h}}px; background: #000000; line-height: 0; font-family: Lekton, 'Lucida Console', 'Courier New', monospace">
+<svg role="img" aria-label="{{ spoken }}" width="{{ w }}" height="{{ h }}" viewBox="{{ box }}" style="display: block">
+<path d="{{ faint }}" fill="none" stroke="{{ gridInk }}" stroke-width="1" stroke-opacity="0.45"></path>
+<path d="{{ firm }}" fill="none" stroke="{{ gridInk }}" stroke-width="1.2"></path>
+<path d="{{ dots }}" fill="none" stroke="{{ gridInk }}" stroke-width="2" stroke-linecap="square"></path>
+<path d="{{ hatch }}" fill="none" stroke="{{ ink }}" stroke-width="1.2" stroke-opacity="0.75"></path>
+<path d="{{ second }}" fill="none" stroke="{{ ink }}" stroke-width="1.4" stroke-opacity="0.6" stroke-linejoin="round"></path>
+<path d="{{ main }}" fill="none" stroke="{{ ink }}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="{{ blocks }}" fill="{{ ink }}"></path>
+<path d="{{ edge }}" fill="none" stroke="{{ rim }}" stroke-width="1.5"></path>
+<text x="9" y="17" fill="{{ ink }}" font-size="15" font-weight="700">{{ title }}</text>
+<text x="{{ rx }}" y="17" fill="{{ ink }}" font-size="15" text-anchor="end">{{ note }}</text>
+</svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"curve":{"editor":"enum","options":["sine","pair","beat","damped","chirp","square","saw","steps","peaks","noise","area","bars","scatter","loop","rose","spiral"],"default":"sine"},"grid":{"editor":"enum","options":["center","rows","dots","crosses","fine","log","polar","columns","iso","brackets"],"default":"center"},"tone":{"editor":"enum","options":["orange","green","blue","yellow","white","red"],"default":"orange"},"gridtone":{"editor":"enum","options":["deep","orange","green","blue","yellow","white","red"],"default":"deep"},"rate":{"editor":"range","min":1,"max":8,"step":0.25,"default":3},"amp":{"editor":"range","min":0.1,"max":1,"step":0.05,"default":0.8},"shift":{"editor":"range","min":0,"max":1,"step":0.05,"default":0},"title":{"editor":null,"default":""},"note":{"editor":null,"default":""},"w":{"editor":"int","default":480,"min":100,"max":1600},"h":{"editor":"int","default":280,"min":60,"max":1200},"$preview":{"width":480,"height":280}}'>
+const INK = { orange: '#FF5A00', green: '#00F5A0', blue: '#8CD2FF', yellow: '#FFD92E', white: '#FFFFFF', red: '#FF1A24', deep: '#2443FF' };
+const TAU = Math.PI * 2, S = Math.sin;
+const rnd = (n) => { const v = S(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+const F = {
+  sine: (u, r, s) => S(TAU * (r * u + s)),
+  pair: (u, r, s) => S(TAU * (r * u + s)),
+  beat: (u, r, s) => S(TAU * r * 5 * u) * S(TAU * (u * 1.5 + s)),
+  damped: (u, r, s) => Math.exp(-3.2 * u) * Math.cos(TAU * (r * 2.4 * u + s)),
+  chirp: (u, r, s) => S(TAU * (u + r * 2.6 * u * u + s)),
+  square: (u, r, s) => { const v = S(TAU * (r * u + s)); return v + S(3 * TAU * (r * u + s)) / 3 + S(5 * TAU * (r * u + s)) / 5; },
+  saw: (u, r, s) => 1 - 2 * ((r * u + s) % 1),
+  peaks: (u) => 2 * (0.95 * Math.exp(-(((u - 0.3) / 0.05) ** 2)) + 0.5 * Math.exp(-(((u - 0.52) / 0.08) ** 2)) + 0.75 * Math.exp(-(((u - 0.78) / 0.03) ** 2))) - 0.9,
+  noise: (u) => 0.55 * S(u * 9) + 0.5 * (rnd(Math.floor(u * 90)) - 0.5) + 0.25 * S(u * 47),
+  area: (u, r, s) => S(TAU * (r * 0.5 * u + s)) * 0.7 + S(TAU * (r * 1.1 * u + s)) * 0.3
+};
+class Component extends DCLogic {
+  shouldComponentUpdate(n) { return JSON.stringify(n) !== JSON.stringify(this.props); }
+  renderVals() {
+    const p = this.props, w = +(p.w ?? 480), h = +(p.h ?? 280), curve = p.curve ?? 'sine', grid = p.grid ?? 'center', r = +(p.rate ?? 3), amp = +(p.amp ?? 0.8), sh = +(p.shift ?? 0);
+    const title = p.title ?? '', note = p.note ?? '', top = title || note ? 24 : 0, cx = w / 2, cy = top + (h - top) / 2, H = (h - top) / 2 - 8, f = (n) => n.toFixed(1);
+    let faint = '', firm = '', dots = '', hatch = '', main = '', second = '', blocks = '';
+    const hl = (y) => 'M0 ' + f(y) + 'H' + w, vl = (x) => 'M' + f(x) + ' ' + top + 'V' + h;
+    const tickX = (y, step, a) => { let d = ''; for (let i = 0; i * step < cx; i++) for (const s of i ? [-1, 1] : [1]) { const l = i % 5 ? a : a * 2; d += 'M' + f(cx + s * i * step) + ' ' + f(y - l) + 'v' + 2 * l; } return d; };
+    const tickY = (x, step, a) => { let d = ''; for (let i = 0; i * step < (h - top) / 2; i++) for (const s of i ? [-1, 1] : [1]) { const l = i % 5 ? a : a * 2; d += 'M' + f(x - l) + ' ' + f(cy + s * i * step) + 'h' + 2 * l; } return d; };
+    if (grid === 'center') firm = hl(cy) + vl(cx) + tickX(cy, 10, 3.5) + tickY(cx, 10, 3.5);
+    if (grid === 'rows') for (let i = -2; i <= 2; i++) { const y = cy + i * H * 0.44; faint += hl(y); firm += tickX(y, 12, i ? 2.5 : 4); }
+    if (grid === 'dots') for (let x = cx % 16; x < w; x += 16) for (let y = top + 8; y < h; y += 16) dots += 'M' + f(x) + ' ' + f(y) + 'h0.1';
+    if (grid === 'crosses') for (let x = (cx % 32) || 32; x < w; x += 32) for (let y = cy % 32; y < h; y += 32) if (y > top + 5) firm += 'M' + f(x - 5) + ' ' + f(y) + 'h10M' + f(x) + ' ' + f(y - 5) + 'v10';
+    if (grid === 'fine') { for (let x = 0, i = 0; x <= w; x += 8, i++) i % 5 ? (faint += vl(x)) : (firm += vl(x)); for (let y = h, i = 0; y >= top; y -= 8, i++) i % 5 ? (faint += hl(y)) : (firm += hl(y)); }
+    if (grid === 'log') { for (let d = 0; d < 3; d++) for (let k = 1; k < 10; k++) { const x = (d + Math.log10(k)) / 3 * w; k === 1 ? (firm += vl(x)) : (faint += vl(x)); } for (let i = 1; i < 5; i++) firm += hl(top + (h - top) * i / 5); }
+    if (grid === 'polar') { const R = Math.min(w, h - top) / 2 - 6; for (let i = 1; i <= 4; i++) { const q = R * i / 4, d = 'M' + f(cx - q) + ' ' + f(cy) + 'a' + f(q) + ' ' + f(q) + ' 0 1 0 ' + f(2 * q) + ' 0a' + f(q) + ' ' + f(q) + ' 0 1 0 ' + f(-2 * q) + ' 0'; i === 4 ? (firm += d) : (faint += d); } for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; faint += 'M' + f(cx) + ' ' + f(cy) + 'L' + f(cx + R * Math.cos(a)) + ' ' + f(cy + R * S(a)); } }
+    if (grid === 'columns') { for (let x = cx % 20; x < w; x += 20) faint += vl(x); firm = hl(cy); }
+    if (grid === 'iso') { const t = Math.tan(Math.PI / 6); for (let x = -w; x < w * 2; x += 24) { const a = (h - top) / Math.tan(Math.PI / 6) ; faint += 'M' + f(x) + ' ' + h + 'L' + f(x + a) + ' ' + top + 'M' + f(x) + ' ' + top + 'L' + f(x + a) + ' ' + h; } firm = hl(cy); }
+    if (grid === 'brackets') { const a = 14, x0 = 8, x1 = w - 8, y0 = top + 6, y1 = h - 8; firm = 'M' + x0 + ' ' + (y0 + a) + 'V' + y0 + 'h' + a + 'M' + (x1 - a) + ' ' + y0 + 'h' + a + 'v' + a + 'M' + x1 + ' ' + (y1 - a) + 'v' + a + 'h' + -a + 'M' + (x0 + a) + ' ' + y1 + 'h' + -a + 'v' + -a + 'M' + f(cx - 7) + ' ' + f(cy) + 'h14M' + f(cx) + ' ' + f(cy - 7) + 'v14'; }
+    const Y = (v) => cy - Math.max(-1.05, Math.min(1.05, v)) * H, trace = (fn, n = Math.round(w / 1.6)) => { let d = ''; for (let i = 0; i <= n; i++) d += (i ? 'L' : 'M') + f(i / n * w) + ' ' + f(Y(fn(i / n))); return d; };
+    if (F[curve]) main = trace((u) => amp * F[curve](u, r, sh));
+    if (curve === 'pair') second = trace((u) => amp * 0.7 * S(TAU * (r * u + sh + 0.25)));
+    if (curve === 'beat') { second = trace((u) => amp * S(TAU * (u * 1.5 + sh))) + trace((u) => -amp * S(TAU * (u * 1.5 + sh))); }
+    if (curve === 'area') for (let x = 3; x < w; x += 5) hatch += 'M' + x + ' ' + f(Y(amp * F.area(x / w, r, sh))) + 'V' + h;
+    if (curve === 'steps') { let d = 'M0 ' + f(Y(amp * (rnd(3) * 1.6 - 0.8))); const n = 16; for (let i = 0; i < n; i++) d += 'V' + f(Y(amp * (rnd(i + 3) * 1.6 - 0.8))) + 'H' + f((i + 1) / n * w); main = d; }
+    if (curve === 'bars') { const n = Math.floor(w / 11); for (let i = 0; i < n; i++) { const v = amp * (0.15 + 0.85 * Math.abs(S(i * 0.42 + r + sh * 6) * (0.5 + 0.5 * rnd(i)))), bh = v * 2 * H; blocks += 'M' + f(i * w / n + 2) + ' ' + f(h - 6) + 'v' + f(-bh) + 'h' + f(w / n - 4) + 'v' + f(bh) + 'z'; } }
+    if (curve === 'scatter') for (let i = 0; i < 46; i++) { const u = rnd(i + 1), v = (u - 0.5) * 1.3 + (rnd(i + 70) - 0.5) * 0.8; blocks += 'M' + f(12 + u * (w - 24)) + ' ' + f(Y(v * amp) - 1.8) + 'h3.6v3.6h-3.6z'; }
+    const R = Math.min(w, h - top) / 2 - 8, polar = (fn, n, turns) => { let d = ''; for (let i = 0; i <= n; i++) { const a = i / n * TAU * turns, [x, y] = fn(a, i / n); d += (i ? 'L' : 'M') + f(cx + x * R) + ' ' + f(cy - y * R); } return d; };
+    if (curve === 'loop') main = polar((a) => [amp * S(3 * a + sh * TAU), amp * S(Math.max(1, Math.round(r)) * a + (Math.round(r) === 3 ? 0.8 : 0))], 260, 1);
+    if (curve === 'rose') main = polar((a) => { const q = amp * Math.cos((Math.max(2, Math.round(r)) + 0) * a); return [q * Math.cos(a), q * S(a)]; }, 360, 1);
+    if (curve === 'spiral') main = polar((a, u) => [amp * u * Math.cos(a), amp * u * S(a)], 300, Math.max(2, r));
+    return { w, h, box: '0 0 ' + w + ' ' + h, faint, firm, dots, hatch, main, second, blocks, title, note, rx: w - 9, ink: INK[p.tone] || INK.orange, gridInk: INK[p.gridtone] || INK.deep, rim: INK[p.tone] || INK.orange, edge: 'M0.75 0.75H' + (w - 0.75) + 'V' + (h - 0.75) + 'H0.75Z', spoken: (title || curve) + ' graph' };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jet turbine</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#000}
+.mv{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;margin:0;cursor:pointer}
+.mv::-webkit-slider-runnable-track{height:2px;background:currentColor}
+.mv::-moz-range-track{height:2px;background:currentColor}
+.mv::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:28px;margin-top:-13px;background:#fff;border:0;border-radius:0}
+.mv::-moz-range-thumb{width:12px;height:28px;background:#fff;border:0;border-radius:0}
+.mv:focus-visible,.mr:focus-visible{outline:2px solid #fff;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: {{w}}px; box-sizing: border-box; border: 1.5px solid {{ ink }}; background: #000000; color: {{ ink }}; font: 17px/1.2 Lekton, 'Lucida Console', 'Courier New', monospace">
+<svg role="img" aria-label="{{ spoken }}" viewBox="0 0 640 440" style="display: block; width: 100%; height: auto">
+<path d="{{ thin }}" fill="none" stroke="{{ ink }}" stroke-width="1" stroke-opacity="0.55"></path>
+<path d="{{ hatch }}" fill="none" stroke="{{ ink }}" stroke-width="1.3"></path>
+<path d="{{ solid }}" fill="{{ ink }}"></path>
+<path d="{{ cover }}" fill="#000000" stroke="{{ ink }}" stroke-width="2" stroke-linejoin="round"></path>
+<path d="{{ main }}" fill="none" stroke="{{ ink }}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="{{ white }}" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"></path>
+<path d="{{ spots }}" fill="#FFFFFF"></path>
+<text x="14" y="25" fill="{{ ink }}" font-size="18" font-weight="700">{{ title }}</text>
+<text x="626" y="25" fill="#FFFFFF" font-size="18" text-anchor="end">{{ reading }}</text>
+<sc-for list="{{ texts }}" as="t" hint-placeholder-count="0"><text x="{{ t.x }}" y="{{ t.y }}" fill="{{ t.c }}" font-size="{{ t.s }}" text-anchor="{{ t.a }}">{{ t.t }}</text></sc-for>
+</svg>
+<sc-if value="{{ controls }}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: 76px 84px minmax(0, 1fr); align-items: center; gap: 14px; height: 48px; border-top: 1.5px solid {{ ink }}; padding-right: 16px">
+<button class="mr" type="button" aria-pressed="{{ running }}" onClick="{{ run }}" style="height: 48px; border: 0; border-radius: 0; background: {{ ink }}; color: #000000; font: 700 18px Lekton, 'Lucida Console', 'Courier New', monospace; cursor: pointer">{{ runText }}</button>
+<label for="{{ sid }}">{{ knob }}</label>
+<input id="{{ sid }}" class="mv" type="range" min="0" max="1000" value="{{ v }}" onInput="{{ set }}" onChange="{{ set }}" style="color: {{ ink }}">
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"part":{"editor":"enum","options":["turbine","radial"],"default":"turbine"},"tone":{"editor":"enum","options":["orange","green","blue","yellow","white","red"],"default":"blue"},"controls":{"editor":"boolean","default":true},"start":{"editor":"int","default":-1,"min":-1,"max":1000},"w":{"editor":"int","default":640,"min":320,"max":1600,"step":40},"$preview":{"width":640,"height":491}}'>
+const INK = { orange: '#FF5A00', green: '#00F5A0', blue: '#8CD2FF', yellow: '#FFD92E', white: '#FFFFFF', red: '#FF1A24' };
+const TAU = Math.PI * 2, RAD = Math.PI / 180, cos = Math.cos, sin = Math.sin, f = (n) => (Math.round(n * 10) / 10).toString();
+const sheet = () => {
+  const o = { thin: '', hatch: '', solid: '', cover: '', main: '', white: '', spots: '', texts: [] };
+  o.line = (k, p, shut) => { o[k] += 'M' + p.map((q) => f(q[0]) + ' ' + f(q[1])).join('L') + (shut ? 'Z' : ''); };
+  o.box = (k, x, y, w, h) => { o[k] += 'M' + f(x) + ' ' + f(y) + 'h' + f(w) + 'v' + f(h) + 'h' + f(-w) + 'z'; };
+  o.disc = (k, x, y, r) => { o[k] += 'M' + f(x - r) + ' ' + f(y) + 'a' + f(r) + ' ' + f(r) + ' 0 1 0 ' + f(2 * r) + ' 0a' + f(r) + ' ' + f(r) + ' 0 1 0 ' + f(-2 * r) + ' 0z'; };
+  o.text = (x, y, t, a = 'start', c = '', s = 16) => o.texts.push({ x: f(x), y: f(y), t, a, c, s });
+  return o;
+};
+// cylinder pressure over one four-stroke cycle; 0 degrees is top dead centre at ignition
+const gas = (d) => (d < 180 ? 2 + 60 * Math.exp(-d / 42) : d < 360 ? 2 : d < 540 ? 1 : 1 + 24 * Math.pow((d - 540) / 180, 4));
+const PARTS = {
+  radial: { title: 'Radial engine', knob: 'Crank', from: 20, speed: 6, wrap: true, draw(o, v) {
+    const deg = v * 720, cx = 226, cy = 238, r = 25, L = 88;
+    o.disc('main', cx, cy, 62); o.disc('thin', cx, cy, 74);
+    const th = deg * RAD, bx = cx + r * sin(th), by = cy - r * cos(th);
+    let top = 0;
+    for (let i = 0; i < 9; i++) {
+      const a = i * 40 * RAD, P = (q, s) => [cx + q * sin(a) + s * cos(a), cy - q * cos(a) + s * sin(a)], d = (((deg - i * 40 - (i % 2 ? 360 : 0)) % 720) + 720) % 720, p = gas(d), pin = r * cos(th - a) + Math.sqrt(L * L - (r * sin(th - a)) ** 2), crown = pin + 13;
+      top = Math.max(top, p);
+      o.line('main', [P(70, -19), P(146, -19), P(146, 19), P(70, 19)]);
+      for (let k = 0; k < 7; k++) for (const s of [-1, 1]) o.line('thin', [P(98 + k * 7.5, 19 * s), P(98 + k * 7.5, 26 * s)]);
+      const n = 2 + Math.round(9 * Math.sqrt(p / 62));
+      for (let k = 0; k < n; k++) { const s = -16 + 32 * (k + 0.5) / n; o.line('hatch', [P(crown + 2, s), P(143, s)]); }
+      const e = P(pin, 0);
+      o.line('main', [[bx + 13 * sin(a), by - 13 * cos(a)], e]);
+      o.line('cover', [P(crown, -17), P(crown, 17), P(crown - 22, 17), P(crown - 22, -17)], 1);
+      o.line('main', [P(crown - 6, -17), P(crown - 6, 17)]);
+      const len = 3 + 34 * p / 62; o.line('solid', [P(152, -13), P(152 + len, -13), P(152 + len, 13), P(152, 13)], 1);
+      const y = 72 + i * 38;
+      o.text(462, y + 12, String(i + 1)); o.box('main', 482, y, 104, 15); o.box('solid', 482, y, Math.max(2, 104 * p / 62), 15); o.text(626, y + 13, String(Math.round(p)), 'end', '#FFFFFF');
+    }
+    for (let k = 0; k <= 10; k++) o.line('thin', [[482 + k * 10.4, 410], [482 + k * 10.4, k % 5 ? 404 : 398]]);
+    o.text(482, 428, '0'); o.text(586, 428, '62 bar', 'end');
+    o.disc('cover', bx, by, 13); o.line('white', [[cx, cy], [bx, by]]); o.disc('spots', cx, cy, 4);
+    return Math.round(top) + ' bar peak';
+  } },
+  turbine: { title: 'Jet turbine', knob: 'Throttle', from: 740, speed: 5, draw(o, v) {
+    const cy = 186, k = 0.25 + 0.75 * v, S = [[84, 26, 122, 0.04], [128, 34, 74, 0.1], [150, 36, 70, 0.14], [172, 38, 66, 0.18]];
+    for (let i = 0; i < 8; i++) S.push([204 + i * 15, 42 + i * 1.6, 74 - i * 1.9, 0.24 + i * 0.032]);
+    S.push([414, 40, 72, 0.92], [436, 38, 78, 0.82]);
+    for (let i = 0; i < 4; i++) S.push([468 + i * 21, 36 - i * 2, 84 + i * 7, 0.7 - i * 0.06]);
+    const heat = (x) => { if (x < 80) return 0.02; if (x < 325) return 0.02 + 0.46 * Math.pow((x - 80) / 245, 1.5); if (x < 385) return 0.48 + 0.52 * (1 - cos((x - 325) / 60 * Math.PI)) / 2; return Math.max(0.36, 1 - 0.64 * Math.pow((x - 385) / 175, 0.8)); };
+    for (const s of [-1, 1]) {
+      const Y = (q) => cy + s * q;
+      o.line('main', [[40, Y(118)], [56, Y(130)], [112, Y(130)], [300, Y(122)], [346, Y(116)]]);
+      o.line('main', [[108, Y(88)], [122, Y(80)], [196, Y(74)], [205, Y(80)], [318, Y(64)], [330, Y(84)], [384, Y(84)], [400, Y(76)], [456, Y(86)], [545, Y(110)], [606, Y(88)]]);
+      o.line('main', [[60, Y(0)], [74, Y(20)], [120, Y(32)], [196, Y(40)], [204, Y(41)], [322, Y(55)], [336, Y(46)], [388, Y(42)], [452, Y(37)], [540, Y(28)], [588, Y(0)]]);
+      o.line('main', [[330, Y(54)], [345, Y(50)], [378, Y(52)], [388, Y(60)]]); o.line('main', [[330, Y(74)], [345, Y(78)], [378, Y(76)], [388, Y(68)]]);
+      for (let x = 340; x < 384; x += 9 - 5.5 * v) o.line('hatch', [[x, Y(54)], [x, Y(74)]]);
+      for (let x = 548; x < 632; x += 13 - 8 * v) { const q = 22 + (x - 548) * 0.12; o.line('hatch', [[x, Y(Math.max(0, 26 - (x - 548) * 0.7))], [x, Y((104 - (x - 548) * 0.32) * 0.92)]]); }
+      for (const [x, a, b, t] of S) { const wd = x < 90 ? 13 : x > 400 ? 12 : x < 200 ? 11 : 8; o.box('main', x - wd / 2, s > 0 ? cy + a : cy - b, wd, b - a); const h = (b - a) * Math.min(1, t * k + 0.03); o.box('solid', x - wd / 2, s > 0 ? cy + a : cy - a - h, wd, h); }
+    }
+    o.line('white', [[44, cy], [612, cy]]);
+    for (const x of [84, 150, 256, 358, 425, 500]) o.line('thin', [[x, 320], [x, 424]]);
+    for (let i = 0; i <= 3; i++) { const y = 424 - i * 30; o.line('thin', [[40, y], [620, y]]); }
+    for (let x = 40; x <= 620; x += 10) o.line('thin', [[x, 424], [x, (x - 40) % 50 ? 419 : 413]]);
+    const T = []; for (let x = 40; x <= 620; x += 4) T.push([x, 424 - 96 * heat(x) * k]);
+    o.line('white', T);
+    [['Fan', 84], ['Low', 150], ['Compressor', 256], ['Burner', 358], ['Turbine', 460]].forEach(([t, x]) => o.text(x + 5, 338, t));
+    return Math.round(288 + 1400 * k) + ' K';
+  } }
+};
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { v: null, run: false };
+    this.set = (e) => this.setState({ v: +e.target.value });
+    this.run = () => this.setState((s) => ({ run: !s.run }));
+  }
+  part() { return PARTS[this.props.part] || PARTS.turbine; }
+  value() { const s = +(this.props.start ?? -1); return this.state.v ?? (s >= 0 ? s : this.part().from); }
+  componentDidMount() {
+    this.iv = setInterval(() => {
+      if (!this.state.run || document.hidden) return;
+      const p = this.part(), n = this.value() + p.speed;
+      if (n >= 1000) this.setState(p.wrap ? { v: n - 1000 } : { v: 0 }); else this.setState({ v: n });
+    }, 60);
+  }
+  componentWillUnmount() { clearInterval(this.iv); }
+  renderVals() {
+    const p = this.part(), v = this.value(), o = sheet(), ink = INK[this.props.tone] || INK.blue, reading = p.draw(o, v / 1000);
+    return {
+      w: +(this.props.w ?? 640), ink, thin: o.thin, hatch: o.hatch, solid: o.solid, cover: o.cover, main: o.main, white: o.white, spots: o.spots, texts: o.texts.map((t) => ({ ...t, c: t.c || ink })),
+      title: p.title, reading, spoken: p.title + ', ' + reading, knob: p.knob, v: Math.round(v), set: this.set, run: this.run, running: this.state.run, runText: this.state.run ? 'Stop' : 'Run', sid: 'machine-' + (this.props.part ?? 'turbine'), controls: this.props.controls !== false && this.props.controls !== 'false'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Targeting arrow</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+</style>
+</helmet>
+<div style="width: {{w}}px; height: {{h}}px; line-height: 0">
+<svg aria-hidden="true" width="{{ w }}" height="{{ h }}" viewBox="{{ box }}" style="display: block; overflow: visible">
+<path d="{{ hatch }}" fill="none" stroke="{{ ink }}" stroke-width="1.5" stroke-opacity="0.85"></path>
+<path d="{{ thin }}" fill="none" stroke="{{ ink }}" stroke-width="1.4" stroke-dasharray="{{ dash }}"></path>
+<path d="{{ glow }}" fill="none" stroke="{{ ink }}" stroke-width="10" stroke-opacity="0.2" stroke-linejoin="round"></path>
+<path d="{{ main }}" fill="none" stroke="{{ ink }}" stroke-width="3" stroke-linejoin="miter"></path>
+<path ref="{{ belt }}" d="{{ flow }}" fill="{{ ink }}"></path>
+<path d="{{ solid }}" fill="{{ ink }}"></path>
+<path d="{{ lock }}" fill="none" stroke="#FFFFFF" stroke-width="3"></path>
+</svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"look":{"editor":"enum","options":["beam","block","chevrons","rail","wire","wedge","arc","orbit"],"default":"arc"},"tone":{"editor":"enum","options":["orange","green","blue","yellow","white","red"],"default":"orange"},"state":{"editor":"enum","options":["free","lock","bad"],"default":"free"},"x1":{"editor":null,"default":60},"y1":{"editor":null,"default":240},"x2":{"editor":null,"default":420},"y2":{"editor":null,"default":90},"from":{"editor":null,"default":""},"to":{"editor":null,"default":""},"w":{"editor":null,"default":480},"h":{"editor":null,"default":300},"$preview":{"width":480,"height":300}}'>
+const INK = { orange: '#FF5A00', green: '#00F5A0', blue: '#8CD2FF', yellow: '#FFD92E', white: '#FFFFFF', red: '#FF1A24' };
+const f = (n) => (Math.round(n * 10) / 10).toString(), path = (p, shut) => 'M' + p.map((q) => f(q[0]) + ' ' + f(q[1])).join('L') + (shut ? 'Z' : '');
+const parse = (s) => (s ? String(s).split(',').map(Number) : null);
+// where a line from the middle of a box towards p leaves the box, plus a little air
+const leave = (b, p, air) => { const cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, dx = p[0] - cx, dy = p[1] - cy, k = Math.min((b[2] / 2 + air) / Math.max(0.001, Math.abs(dx)), (b[3] / 2 + air) / Math.max(0.001, Math.abs(dy))); return [cx + dx * k, cy + dy * k]; };
+const vertical = (poly, step) => {
+  let d = ''; const xs = poly.map((p) => p[0]), x1 = Math.max(...xs);
+  for (let x = Math.ceil(Math.min(...xs) / step) * step; x < x1; x += step) {
+    const hit = []; poly.forEach((a, i) => { const b = poly[(i + 1) % poly.length]; if ((a[0] <= x) !== (b[0] <= x)) hit.push(a[1] + (x - a[0]) / (b[0] - a[0]) * (b[1] - a[1])); });
+    hit.sort((p, q) => p - q); for (let i = 0; i + 1 < hit.length; i += 2) d += 'M' + f(x) + ' ' + f(hit[i]) + 'V' + f(hit[i + 1]);
+  }
+  return d;
+};
+const curve = (a, c, b, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]; });
+// same-size chevrons, shifted along by 0 to 1 of a step; they leave the source and slide under the tip
+const flow = (G, go) => { let d = ''; const at = (q, w) => G.at(Math.max(0, q), w); for (let q = go * 32; q < G.len - 36; q += 32) d += path([at(q - 30, -16), at(q - 16, -16), at(q, 0), at(q - 16, 16), at(q - 30, 16), at(q - 14, 0)], 1); return d; };
+const LOOKS = {
+  beam(o, a, b, G) {
+    const end = G.at(G.len - 20);
+    o.main += path([a, end]); o.glow += path([a, end]);
+    for (let s = 14, i = 1; s < G.len - 26; s += 12, i++) { const l = i % 5 ? 5 : 11; o.main += path([G.at(s, -l), G.at(s, l)]); }
+    o.solid += path([G.at(G.len - 26, -13), b, G.at(G.len - 26, 13)], 1) + path([G.at(-5, -7), G.at(9, -7), G.at(9, 7), G.at(-5, 7)], 1);
+  },
+  block(o, a, b, G) { const h = Math.min(44, G.len * 0.6); o.solid += path([G.at(0, -13), G.at(G.len - h, -13), G.at(G.len - h, -32), b, G.at(G.len - h, 32), G.at(G.len - h, 13), G.at(0, 13)], 1); },
+  chevrons(o, a, b, G) { o.flow = flow(G, 0.5); o.solid += path([G.at(Math.max(0, G.len - 54), -34), b, G.at(Math.max(0, G.len - 54), 34)], 1); },
+  rail(o, a, b, G) {
+    const e = Math.max(6, G.len - 34);
+    o.main += path([G.at(0, -9), G.at(e, -9), G.at(e, -22), b, G.at(e, 22), G.at(e, 9), G.at(0, 9)], 1);
+    for (let s = 8, i = 1; s < e - 3; s += 8, i++) o.hatch += path([G.at(s, -9), G.at(s, i % 5 ? -1 : 9)]);
+  },
+  wire(o, a, b, G, F, T) {
+    const s = F || [a[0], a[1], 0, 0], t = T || [b[0], b[1], 0, 0], sx = s[0] + s[2] / 2, sy = s[1] + s[3] / 2, tx = T ? t[0] + t[2] / 2 : b[0], ty = T ? t[1] + t[3] / 2 : b[1], dx = tx - sx, dy = ty - sy, P = [];
+    if (Math.abs(dx) > s[2] / 2 + t[2] / 2 + 50) { const g = Math.sign(dx), x0 = sx + g * (s[2] / 2 + 6), x1 = tx - g * (t[2] / 2 + (T ? 16 : 0)), m = (x0 + x1) / 2; P.push([x0, sy], [m, sy], [m, ty], [x1, ty], g, 0); }
+    else { const g = Math.sign(dy) || 1, y0 = sy + g * (s[3] / 2 + 6), y1 = ty - g * (t[3] / 2 + (T ? 16 : 0)), m = (y0 + y1) / 2; P.push([sx, y0], [sx, m], [tx, m], [tx, y1], 0, g); }
+    const [p, q, r, e, gx, gy] = P, c = [e[0] - gx * 22, e[1] - gy * 22];
+    o.main += path([p, q, r, c]); o.glow += path([p, q, r, c]);
+    for (const [x, y] of [p, q, r]) o.solid += path([[x - 6, y - 6], [x + 6, y - 6], [x + 6, y + 6], [x - 6, y + 6]], 1);
+    o.solid += path([[c[0] + gy * 13, c[1] + gx * 13], e, [c[0] - gy * 13, c[1] - gx * 13]], 1);
+    for (const [u, v] of [[p, q], [q, r]]) { const l = Math.hypot(v[0] - u[0], v[1] - u[1]), nx = (v[0] - u[0]) / l, ny = (v[1] - u[1]) / l; for (let k = 18; k < l - 10; k += 12) o.hatch += path([[u[0] + nx * k - ny * 7, u[1] + ny * k + nx * 7], [u[0] + nx * k + ny * 7, u[1] + ny * k - nx * 7]]); }
+  },
+  wedge(o, a, b, G) { const h = Math.min(46, G.len * 0.5), P = [G.at(0, -30), G.at(G.len - h, -8), G.at(G.len - h, -26), b, G.at(G.len - h, 26), G.at(G.len - h, 8), G.at(0, 30)]; o.hatch += vertical(P, 5); o.main += path(P, 1); },
+  arc(o, a, b, G) {
+    const flat = Math.abs(G.nx), up = Math.min(420, G.len * 0.72) * flat, P = curve(a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - up], b), e = P[36], g = Math.hypot(b[0] - e[0], b[1] - e[1]) || 1, nx = (b[0] - e[0]) / g, ny = (b[1] - e[1]) / g, c = [b[0] - nx * 22, b[1] - ny * 22], line = P.filter((p) => Math.hypot(p[0] - b[0], p[1] - b[1]) > 20);
+    o.main += path([...line, c]); o.glow += path([...line, c]);
+    if (flat > 0.12) { o.thin += path([a, b]); o.hatch += vertical(P, 9); }
+    o.solid += path([[c[0] - ny * 14, c[1] + nx * 14], [b[0], b[1]], [c[0] + ny * 14, c[1] - nx * 14]], 1);
+  },
+  orbit(o, a, b, G) {
+    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], c = (k) => [m[0] + G.ny * G.len * k, m[1] - G.nx * G.len * k], P = curve(a, c(0.42), b, 60);
+    for (const k of [0.72, 0.16, -0.12]) o.thin += path(curve(a, c(k), b));
+    o.main += path(P.slice(0, 57)); o.glow += path(P.slice(0, 57));
+    const e = P[55], g = Math.hypot(b[0] - e[0], b[1] - e[1]) || 1, nx = (b[0] - e[0]) / g, ny = (b[1] - e[1]) / g;
+    o.solid += path([b, [b[0] - nx * 24 - ny * 9, b[1] - ny * 24 + nx * 9], [b[0] - nx * 16, b[1] - ny * 16], [b[0] - nx * 24 + ny * 9, b[1] - ny * 24 - nx * 9]], 1);
+    for (const i of [0, 15, 30, 45]) { const [x, y] = P[i]; o.solid += 'M' + f(x - 5) + ' ' + f(y) + 'a5 5 0 1 0 10 0a5 5 0 1 0 -10 0z'; if (i) o.main += 'M' + f(x - 11) + ' ' + f(y) + 'a11 11 0 1 0 22 0a11 11 0 1 0 -22 0z'; }
+  }
+};
+class Component extends DCLogic {
+  constructor(p) { super(p); this.belt = (el) => { this.el = el; }; }
+  componentDidMount() {
+    this.mq = matchMedia('(prefers-reduced-motion: reduce)');
+    this.seen = true; this.io = new IntersectionObserver((es) => { this.seen = es[es.length - 1].isIntersecting; }); if (this.el) this.io.observe(this.el.ownerSVGElement);
+    this.sync();
+  }
+  componentDidUpdate() { this.sync(); }
+  componentWillUnmount() { cancelAnimationFrame(this.raf); if (this.io) this.io.disconnect(); }
+  // only the chevrons need a clock
+  sync() {
+    if (!this.run) { cancelAnimationFrame(this.raf); this.raf = 0; return; }
+    if (this.raf) return;
+    let last = 0;
+    const tick = (now) => { this.raf = requestAnimationFrame(tick); if (now - last < 32 || !this.seen || document.hidden || this.mq.matches || !this.run || !this.el) return; last = now; this.el.setAttribute('d', flow(this.run, (now / 560) % 1)); };
+    this.raf = requestAnimationFrame(tick);
+  }
+  shouldComponentUpdate(n) { return JSON.stringify(n) !== JSON.stringify(this.props); }
+  renderVals() {
+    const p = this.props, w = +(p.w ?? 480), h = +(p.h ?? 300), state = p.state ?? 'free', F = parse(p.from), T = state === 'free' ? null : parse(p.to), o = { hatch: '', thin: '', glow: '', main: '', solid: '', lock: '', flow: '' };
+    const p1 = F ? [F[0] + F[2] / 2, F[1] + F[3] / 2] : [+(p.x1 ?? 60), +(p.y1 ?? 240)], p2 = T ? [T[0] + T[2] / 2, T[1] + T[3] / 2] : [+(p.x2 ?? 420), +(p.y2 ?? 90)];
+    const a = F ? leave(F, p2, 8) : p1, b = T ? leave(T, p1, 16) : p2, len = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[0] - a[0]) / (len || 1), ny = (b[1] - a[1]) / (len || 1), clear = !F || (p2[0] - p1[0]) * nx + (p2[1] - p1[1]) * ny > Math.hypot(a[0] - p1[0], a[1] - p1[1]) + 30;
+    const G = { len, nx, ny, at: (s, q = 0) => [a[0] + nx * s - ny * q, a[1] + ny * s + nx * q] };
+    if (len > 30 && clear) (LOOKS[p.look] || LOOKS.arc)(o, a, b, G, F, T);
+    this.run = o.flow ? G : null;
+    if (o.flow && this.mq && !this.mq.matches) o.flow = flow(G, (performance.now() / 560) % 1);
+    if (T) {
+      const [x, y, W, H] = [T[0] - 9, T[1] - 9, T[2] + 18, T[3] + 18], c = 20;
+      if (state === 'lock') o.lock = 'M' + x + ' ' + (y + c) + 'v' + -c + 'h' + c + 'M' + (x + W - c) + ' ' + y + 'h' + c + 'v' + c + 'M' + (x + W) + ' ' + (y + H - c) + 'v' + c + 'h' + -c + 'M' + (x + c) + ' ' + (y + H) + 'h' + -c + 'v' + -c;
+      else { const q = Math.min(W, H) * 0.3, [m, n] = [T[0] + T[2] / 2, T[1] + T[3] / 2]; o.solid += path([[m - q - 6, n - q + 6], [m - q + 6, n - q - 6], [m + q + 6, n + q - 6], [m + q - 6, n + q + 6]], 1) + path([[m + q - 6, n - q - 6], [m + q + 6, n - q + 6], [m - q + 6, n + q + 6], [m - q - 6, n + q - 6]], 1); }
+    }
+    return { ...o, belt: this.belt, w, h, box: '0 0 ' + w + ' ' + h, ink: state === 'bad' ? '#FF1230' : INK[p.tone] || INK.orange, dash: '5 7' };
+  }
+}
+</script>
+</body>
+</html>
