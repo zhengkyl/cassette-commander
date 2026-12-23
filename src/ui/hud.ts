@@ -31,6 +31,10 @@ export const panel = () => {
   put($('sname'), b ? b.name : title(l));
   put($('sline'), b ? holding(b) : doing(l));
   hulls($('hulls'), l);
+  // what an enemy fleet is up to, so that you can answer it
+  const spied = l.length > 0 && l.every((s) => s.side === 'them' && s.fleet === l[0].fleet);
+  $('splan').hidden = !spied;
+  if (spied) put($('splan'), TEXT.strategies[G.plans[l[0].fleet].kind]);
 };
 $('c0').onclick = flyOut;
 $('c1').onclick = () => {

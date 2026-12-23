@@ -10,7 +10,7 @@ import { redraw } from '../view/stage.ts';
 import { FLEETS, G, type Strategy } from '../war/fleets.ts';
 import { BODY } from '../war/galaxy.ts';
 import { doing, span } from '../war/names.ts';
-import { answer, call, type Choice, choices, crew, natureOf } from '../war/strategies.ts';
+import { answer, call, type Choice, choices, crew } from '../war/strategies.ts';
 
 const OURS = FLEETS.filter((f) => f.side === 'us'),
   WAVES = '<svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1 5a9 9 0 0 1 14 0M4 8a5 5 0 0 1 8 0M7 11a2 2 0 0 1 2 0"/></svg>',
@@ -100,7 +100,7 @@ const label = ({ kind, b, friend, lock }: Choice) => {
   return TEXT.strategies[kind] + (to && !lock ? ' ' + to : '');
 };
 const reason = ({ kind, lock }: Choice) => {
-  const why: Partial<Record<Strategy, string>> = lock === 'morale' ? TEXT.unwilling[natureOf(open)] : TEXT.nothing;
+  const why: Partial<Record<Strategy, string>> = lock === 'morale' ? TEXT.unwilling[FLEETS[open].nature] : TEXT.nothing;
   return why[kind] ?? '';
 };
 

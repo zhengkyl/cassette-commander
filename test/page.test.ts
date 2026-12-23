@@ -457,6 +457,15 @@ test('a strategy that is closed is dimmed with its reason, and the one being fol
   assert.deepEqual(errors, []);
 });
 
+test('selecting an enemy fleet shows its strategy, and your own does not', async () => {
+  const { page, errors } = await open();
+  await page.evaluate(() => game.pick(game.G.ships.filter((s) => s.fleet === 4).map((s) => s.id)));
+  assert.ok(await page.textContent('#splan'));
+  await page.evaluate(() => game.pick(game.G.ships.filter((s) => s.fleet === 1).map((s) => s.id)));
+  assert.ok(await page.isHidden('#splan'));
+  assert.deepEqual(errors, []);
+});
+
 test('of two things that overlap the nearer is picked, and inside a system what lies far behind it is not', async () => {
   const { page, errors, frames } = await open();
   const behind = await page.evaluate(() => {

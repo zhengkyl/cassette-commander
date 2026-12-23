@@ -8,7 +8,7 @@ import { ACTIONS, actionsFor, fireOn, type Name } from '../src/war/actions.ts';
 import { FLEETS, fresh, G, GOAL, newWar, posOf, send, setWar, SQUADS } from '../src/war/fleets.ts';
 import { type Side, PLANETS, STARS, where } from '../src/war/galaxy.ts';
 import { title } from '../src/war/names.ts';
-import { answer, choices } from '../src/war/strategies.ts';
+import { answer, choices, might } from '../src/war/strategies.ts';
 import { step } from '../src/war/time.ts';
 
 // a new war with repeatable dice, and no fleet under way yet
@@ -329,9 +329,65 @@ test('support goes wherever the other fleet goes, and rush to the enemy', () => 
   run(2000, () => fleet(2).every((s) => !s.mv && s.loc.b === 'p6-0'));
   assert.ok(fleet(2).every((s) => s.loc.b === 'p6-0'));
   const rush = choices(0)[1];
-  assert.ok(rush.foes > 0);
+  assert.equal(G.own[rush.b!], 'them');
   answer(0, rush);
   assert.ok(fleet(0).every((s) => s.loc.b === rush.b));
+});
+
+test('no fleet turns back within a day while its strategy stays the same', () => {
+  war(5);
+  const choose = (f: number) => {
+      const open = choices(f).filter((o) => !o.lock && o.kind !== 'stay');
+      answer(f, open[Math.floor(Math.random() * open.length)]);
+    },
+    plan = (f: number) => G.plans[f].kind + G.plans[f].friend;
+  for (let n = 0; n < 6; n++) {
+    newWar();
+    [0, 1, 2].forEach(choose);
+    const went = FLEETS.map((): { b: string | null; t: number; plan: string }[] => []);
+    for (let h = 0; h < 24 * 200 && !G.over; h++) {
+      step(1);
+      [...G.calls].forEach(choose);
+      went.forEach((w, f) => {
+        const s = fleet(f).find((s) => s.hull > 0);
+        if (!s || w.at(-1)?.b === s.loc.b) return;
+        w.push({ b: s.loc.b, t: G.t, plan: plan(f) });
+        const [x, y, z] = w.slice(-3);
+        if (z && x.plan === z.plan && y.plan === z.plan)
+          assert.ok(x.b !== z.b || z.t - y.t >= 24, `fleet ${f}: ${JSON.stringify([x, y, z])}`);
+      });
+    }
+  }
+});
+
+test('a fleet that expands is not put off by the one supporting it', () => {
+  war();
+  calm();
+  answer(2, choices(2)[0]);
+  answer(0, choices(0).find((o) => o.friend === 2)!);
+  const to = fleet(2)[0].loc.b;
+  run(12);
+  assert.deepEqual([fleet(2)[0].loc.b, fleet(0)[0].loc.b], [to, to]);
+});
+
+test('the enemy chooses strategies of its own, among those open to it', () => {
+  war();
+  G.ai = G.t;
+  run(4);
+  for (const f of [3, 4, 5]) {
+    assert.notEqual(G.plans[f].kind, 'stay');
+    assert.notEqual(choices(f).find((o) => o.kind === G.plans[f].kind)!.lock, 'morale');
+  }
+  assert.deepEqual(G.calls, [], 'only your fleets call');
+});
+
+test('guards hit harder at a world they hold', () => {
+  war();
+  calm();
+  G.plans[0].morale = 100;
+  assert.equal(might(fleet(0)[0]), 1);
+  answer(0, choices(0)[2]);
+  assert.ok(might(fleet(0)[0]) > 1);
 });
 
 test('morale rises with victories, falls with lost ships, and opens and closes strategies', () => {

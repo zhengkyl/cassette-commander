@@ -1,8 +1,7 @@
-import { len, sub } from '../maths.ts';
 import { withdraw } from './actions.ts';
-import { alive, centre, FLEETS, G, GOAL, send, type Ship } from './fleets.ts';
-import { BODY, isStar, type Planet, PLANETS, type Side, where } from './galaxy.ts';
-import { follow, lost, took, won } from './strategies.ts';
+import { alive, G, GOAL, type Ship } from './fleets.ts';
+import { BODY, isStar, PLANETS, type Side } from './galaxy.ts';
+import { follow, lost, might, think, took, won } from './strategies.ts';
 
 type Sides = Record<Side, Ship[]>;
 
@@ -33,7 +32,7 @@ export const step = (dt: number) => {
             q = from[Math.floor(Math.random() * from.length)];
             s.tg = q.id;
           }
-          q.hull -= dt * (1 + Math.random() * 4);
+          q.hull -= dt * (1 + Math.random() * 4) * might(s);
         }
       for (const s of [...us, ...them])
         if (s.hull <= 0) {
@@ -55,7 +54,7 @@ export const step = (dt: number) => {
         if (h.h >= 12) {
           G.own[id] = side;
           delete G.hold[id];
-          if (side === 'us') took(id);
+          took(id, side);
         }
       }
     }
@@ -64,7 +63,7 @@ export const step = (dt: number) => {
   for (const id in G.fights) {
     const h = here[id];
     if (h && h.us.length && h.them.length) continue;
-    if (h?.us.length) won(id);
+    for (const side of ['us', 'them'] as const) if (h?.[side].length) won(id, side);
     delete G.fights[id];
     delete G.skip[id];
     for (const s of G.ships) s.tg = -1;
@@ -78,28 +77,7 @@ export const step = (dt: number) => {
   }
   if (Math.floor(t / 2) > Math.floor((t - dt) / 2)) follow(); // every other hour is enough
   if (t > G.ai) {
-    G.ai = t + 50 + Math.random() * 50;
-    enemy(here);
+    G.ai = t + 24 * (7 + Math.random() * 7);
+    think();
   }
-};
-
-// the enemy is deliberately simple: an idle fleet goes for the nearest world it does not hold and is not outnumbered at
-const enemy = (here: Record<string, Sides>) => {
-  const t = G.t,
-    idle = FLEETS.filter((f) => f.side === 'them')
-      .map((f) => G.ships.filter((s) => s.fleet === f.id && alive(s)))
-      .filter((l) => l.length && l.every((s) => !s.mv && !(s.loc.b && G.fights[s.loc.b])));
-  if (!idle.length) return;
-  const l = idle[Math.floor(Math.random() * idle.length)],
-    c = centre(l, t),
-    pow = l.reduce((a, s) => a + s.hull, 0);
-  if (pow < l.length * 60) return;
-  const pick = PLANETS.filter((p) => G.own[p.id] !== 'them' && !G.ships.some((s) => s.side === 'them' && alive(s) && s.loc.b === p.id))
-    .map((p): [Planet, number] => {
-      const d = (here[p.id]?.us || []).reduce((a, s) => a + s.hull, 0);
-      return [p, len(sub(where(p.id, t), c)) * (0.8 + Math.random() * 0.5) + (d > pow ? 99 : 0)];
-    })
-    .sort((a, b) => a[1] - b[1])[0];
-  if (!pick || pick[1] > 90) return;
-  send(l, { b: pick[0].id });
 };

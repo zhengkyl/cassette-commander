@@ -59,6 +59,7 @@
     "enemy": [
       {
         "name": "Hammer",
+        "nature": "bold",
         "squadrons": {
           "Slag": ["Adder", "Badger", "Cutter", "Drover"],
           "Flint": ["Edge", "Furnace", "Grapnel", "Hatchet"],
@@ -67,6 +68,7 @@
       },
       {
         "name": "Anvil",
+        "nature": "careful",
         "squadrons": {
           "Rivet": ["Mallet", "Nail", "Ore", "Pike"],
           "Forge": ["Quench", "Rasp", "Spike", "Tack"],
@@ -75,6 +77,7 @@
       },
       {
         "name": "Tongs",
+        "nature": "loyal",
         "squadrons": {
           "Tine": ["Bolt", "Clamp", "Drill", "Etcher"],
           "Wedge": ["File", "Gouge", "Hasp", "Iron"],

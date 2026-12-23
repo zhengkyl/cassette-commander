@@ -57,12 +57,16 @@ Ships, squadrons and fleets can do more than go somewhere: stop, withdraw when b
 
 ## Being tried: strategies and fleets that call in
 
-Each of your fleets follows a strategy by itself until you change it. The rules are in `src/war/strategies.ts`.
+Every fleet, yours or the enemy's, follows a strategy by itself until it is changed. The rules are in `src/war/strategies.ts`.
 
-- **Expand** takes the nearest unclaimed world, then the next, and turns to undefended enemy worlds once none is unclaimed. **Rush** goes for the nearest enemy ships. **Guard** goes to a world of yours the enemy is at or making for, and otherwise waits. **Support** goes wherever the fleet it chose goes. **Stay** is no strategy.
+- **Expand** takes the nearest unclaimed world, then the next. **Rush** goes for the nearest enemy ships or enemy world. **Guard** goes to a world of its side the enemy is at or making for, and otherwise waits. **Support** goes wherever the fleet it chose goes. **Stay** is no strategy.
+- **Rush beats Expand, Expand beats Guard, Guard beats Rush.** Rush takes the worlds an expanding side leaves empty. Expand claims the most ground while guards wait. Guards hit 25% harder at worlds they hold. Support doubles up on another fleet, which wins battles but covers less ground. The mix of three fleets matters more than any one of them.
+- **A fleet under way does not think again until it arrives**, except that a supporting fleet turns with the one it follows. Leading fleets take no notice of the ones supporting them. Without these two rules, fleets change their minds because of each other for ever.
+- The enemy's commanders have natures and morale too, and choose among what is open to them, each with their own taste and a lean towards what beats your fleets' strategies now. One of them thinks again every week or two. Selecting an enemy fleet shows its strategy, so that you can answer it.
 - An order given on the map comes first, and the strategy goes on afterwards.
 - A fleet calls in when its strategy has nothing left to do, once when it is badly losing a battle, and, without a strategy, when it takes a world with all its ships.
 - Commanders do not disobey. Each has a nature, set in `text.json`: bold, careful or loyal. With the fleet's morale it decides which strategies are open. Each nature has one that victories open and one that defeats close. A closed one stays in its place, dimmed, with the reason and the morale it takes.
+- Tried in simulated wars and dropped: a combat bonus for Rush over Expand, since the two seldom meet, and faster ships on a rush, which let them slip past the guards.
 - Morale starts at 50 of 100. A battle won adds 15 and a world taken 3, and each ship lost takes 3.
 - During a call time slows to the turtle's speed, unless turtle mode is off. Picking a speed overrides it for that call, as in a battle.
 - Each fleet has a window at the top right, stacked and always there. Closed, it is one line: the fleet and where it is or is going, with waves beside the name of one that is calling. One is open at a time. A call opens its fleet's window by itself, unless you have another open. Closing the window puts the call away without answering it.
@@ -70,8 +74,6 @@ Each of your fleets follows a strategy by itself until you change it. The rules 
 - A commander is three drawings in `faces/`: `NAME-base.svg`, `NAME-blink.svg` and `NAME-open.svg`. `face` in `text.json` says who uses which. They are 320 wide with the same top left corner, and only the eyes or the mouth change. Above 240 down only the eyes may differ, and below it only the mouth and jaw, so that both can move at once.
 - They talk for the first few seconds of a call, nod a few pixels on some words, and blink now and then. All of it moves about six times a second.
 - The `[MOCK: fleet calls]` button makes a fleet call at once. Remove it when this is settled.
-
-In 40 simulated wars each, three fleets on Expand always won and never called. The enemy is too passive for the choice to matter yet.
 
 ## Tried and dropped
 
@@ -83,5 +85,4 @@ In 40 simulated wars each, three fleets on Expand always won and never called. T
 2. **Not proven fun.** Play a full war and note where it gets dull before adding much.
 3. **Slingshots:** drag a course through a planet to save time. Wells are only drawn so far, and do not pull on ships.
 4. **Supply:** fleets weaken far from worlds they hold, so routes and choke points matter.
-5. The enemy only takes the nearest world where it is not outnumbered.
-6. The goal of two thirds of the worlds is not shown until the war ends.
+5. The goal of two thirds of the worlds is not shown until the war ends.

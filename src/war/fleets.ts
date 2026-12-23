@@ -41,8 +41,10 @@ export const moving = (s: Ship): s is Moving => !!s.mv;
 
 // where ships are sent. A body with no offset means the usual formation there
 export type Destination = { b: string; p?: Vec } | { b: null; p: Vec };
-// what a fleet of yours does by itself, and why it is calling in
+// what a fleet does by itself, and why it calls in
 export type Strategy = 'expand' | 'rush' | 'guard' | 'support' | 'stay';
+// how its commander is
+export type Nature = 'bold' | 'careful' | 'loyal';
 export type Reason = 'done' | 'stuck' | 'trouble';
 export interface Plan {
   kind: Strategy;
@@ -65,8 +67,8 @@ export interface War {
   fights: Record<string, { t0: number }>;
   hold: Record<string, { side: Side; h: number }>;
   calls: number[]; // the fleets waiting to be told what to do next, in turn
-  plans: Plan[]; // one for each of your fleets
-  ai: number; // when the enemy next moves
+  plans: Plan[]; // one for each fleet
+  ai: number; // when the enemy next thinks again
   oid: number;
   own: Record<string, Side | ''>;
   ships: Ship[];
@@ -75,9 +77,10 @@ export interface War {
 
 // ---------- the fleets: 3 a side, each 3 squadrons of 4 ships. What they are called is in text.json
 const HOMES = ['p0-1', 'p1-0', 'p2-1', 'p11-1', 'p12-1', 'p13-0'];
-export const FLEETS = [...TEXT.fleets.yours, ...TEXT.fleets.enemy].map(({ name, squadrons }, id) => ({
+export const FLEETS = [...TEXT.fleets.yours, ...TEXT.fleets.enemy].map(({ name, nature, squadrons }, id) => ({
   id,
   name,
+  nature: nature as Nature,
   squadrons,
   side: (id < TEXT.fleets.yours.length ? 'us' : 'them') as Side,
   at: HOMES[id],
@@ -165,7 +168,7 @@ export const setWar = (war: War) => {
 };
 
 export const fresh = (): War => ({
-  v: 3,
+  v: 4,
   t: 24 * 11 + 9,
   sp: 3,
   keep: 3,
@@ -176,7 +179,7 @@ export const fresh = (): War => ({
   fights: {},
   hold: {},
   calls: [],
-  plans: TEXT.fleets.yours.map(() => ({ kind: 'stay', to: null, why: 'done', warned: null, morale: 50 })),
+  plans: FLEETS.map(() => ({ kind: 'stay', to: null, why: 'done', warned: null, morale: 50 })),
   ai: 24 * 13,
   oid: 1,
   own: Object.fromEntries(PLANETS.map((p) => [p.id, STARS[p.star].side || ''])),
