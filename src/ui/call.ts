@@ -1,60 +1,43 @@
 // ---------- a fleet's commander on camera, asking what to do next
 import NAMES from '../../names.json' with { type: 'json' };
-import { $, put, still } from '../page.ts';
+import { $, put } from '../page.ts';
 import { setPlan } from './drag.ts';
-import { drawFace, LOOKS } from './face.ts';
+import { act, cast } from './face.ts';
+import { hulls } from './hulls.ts';
 import { flyShips } from '../view/flight.ts';
 import { redraw } from '../view/stage.ts';
 import { answer, call, type Choice, choices, type Kind } from '../war/calls.ts';
 import { alive, FLEETS, G } from '../war/fleets.ts';
 import { BODY } from '../war/galaxy.ts';
-import { span } from '../war/names.ts';
+import { span, stamp } from '../war/names.ts';
 
 const TEXT: Record<Kind, string> = NAMES.answers;
 
-const cam = $<HTMLCanvasElement>('cam'),
-  list = $('choices'),
-  g = cam.getContext('2d')!,
-  TALK = 3; // seconds
+const list = $('choices');
 let fleet = -1,
-  since = 0,
+  step = 0,
   offers: Choice[] = [],
   shown = '';
 const crew = () => G.ships.filter((s) => s.fleet === fleet && alive(s));
 
-const film = () => {
-  const W = cam.clientWidth,
-    H = cam.clientHeight,
-    r = devicePixelRatio || 1,
-    s = still.matches ? TALK + 1 : (performance.now() - since) / 1000;
-  if (cam.width !== W * r) {
-    cam.width = W * r;
-    cam.height = H * r;
-  }
-  g.setTransform(r, 0, 0, r, 0, 0);
-  drawFace(g, W, H, LOOKS[fleet], {
-    yaw: -0.2 + 0.09 * Math.sin(s * 0.7),
-    tip: 0.05 + 0.03 * Math.sin(s * 1.1),
-    blink: s % 4.1 > 3.9 ? 1 : 0,
-    talk: s < TALK ? Math.abs(Math.sin(s * 9) * Math.sin(s * 3.7)) : 0,
-  });
-};
-
-// drawn at the slow pace of the rest of the interface, like a poor video link
+// moves at the slow pace of the rest of the interface, like a poor video link
 export const showCall = () => {
   G.calls = G.calls.filter((f) => G.ships.some((s) => s.fleet === f && alive(s)));
   const next = G.over ? -1 : (G.calls[0] ?? -1);
   if (next !== fleet) {
     fleet = next;
-    since = performance.now();
+    step = 0;
+    if (fleet >= 0) cast(NAMES.fleets.yours[fleet].face);
     shown = '';
     setPlan(null);
     redraw();
   }
   $('call').hidden = fleet < 0;
   if (fleet < 0) return;
-  film();
+  act(step++);
   put($('cname'), FLEETS[fleet].name);
+  put($('cwhen'), stamp(G.t));
+  hulls($('chulls'), crew());
   put($('cwho'), NAMES.fleets.yours[fleet].commander);
   put($('csays'), NAMES.fleets.yours[fleet].says);
   offers = choices(fleet);

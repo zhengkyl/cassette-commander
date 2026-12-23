@@ -58,14 +58,16 @@ Ships, squadrons and fleets can do more than go somewhere: stop, withdraw when b
 A fleet that takes a world with all its ships calls in and waits to be told what is next. The rules are in `src/war/calls.ts`.
 
 - Time slows to the turtle's speed, unless turtle mode is off. Picking a speed overrides it for that call, as in a battle.
-- The commander appears on camera at the top right, drawn in lines like everything else, at a low frame rate. A click on the picture goes to the fleet. The fleet's dot has waves over it, and the view never moves by itself.
+- The commander appears in a panel at the top right, black lines on orange. A click on the picture goes to the fleet. The fleet's dot has waves over it, and the view never moves by itself.
+- A commander is three drawings in `faces/`: `NAME-base.svg`, `NAME-blink.svg` and `NAME-open.svg`. `face` in `names.json` says who uses which. They are 320 wide with the same top left corner, and only the eyes or the mouth change. Above 240 down only the eyes may differ, and below it only the mouth and jaw, so that both can move at once.
+- They talk for the first few seconds, nod a few pixels on some words, and blink now and then. All of it moves about six times a second.
 - The choices are the nearest world to claim, to attack and to defend, and staying. Each shows how long it takes and the enemy ships there or on their way. Pointing at one shows its course on the map. An order given on the map is an answer too.
 - Several fleets wait their turn.
 - The `[MOCK: fleet calls]` button makes a fleet call at once. Remove it when this is settled.
 
 ## Tried and dropped
 
-3D influence surfaces, contour, band and gas fills, arcs for orders, a mesh per zoom level, zoom-dependent well depths, the camera that picked its own pivot, attaching as a state separate from the selection, and actions shown on a line beside the dot or a ring around it.
+3D influence surfaces, contour, band and gas fills, arcs for orders, a mesh per zoom level, zoom-dependent well depths, the camera that picked its own pivot, attaching as a state separate from the selection, commanders drawn by code or from a 3D head, and actions shown on a line beside the dot or a ring around it.
 
 ## Known gaps and ideas
 

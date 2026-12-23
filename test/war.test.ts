@@ -1,5 +1,6 @@
 // The war itself, run without a browser: orders, orbits, battles, capturing and winning
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import test from 'node:test';
 import NAMES from '../names.json' with { type: 'json' };
 import { len, sub } from '../src/maths.ts';
@@ -36,6 +37,9 @@ test('names.json names every star, fleet, squadron and ship once', () => {
       [4, 4, 4],
       f.name,
     );
+  for (const f of fleets.yours)
+    for (const k of ['base', 'blink', 'open'])
+      assert.ok(existsSync(new URL(`../faces/${f.face}-${k}.svg`, import.meta.url)), `${f.face}-${k}`);
   const names = [
     ...Object.values(stars).flat(),
     ...all.flatMap((f) => [f.name, ...Object.keys(f.squadrons), ...Object.values(f.squadrons).flat()]),

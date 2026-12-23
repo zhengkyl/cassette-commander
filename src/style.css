@@ -128,20 +128,19 @@ canvas:focus-visible {
   font-size: 18px;
   font-weight: 700;
 }
-#hulls {
+.hulls {
   display: grid;
   grid-template-columns: auto auto;
   gap: 3px 10px;
-  margin-top: 6px;
   font-size: 14px;
   width: max-content;
   align-items: center;
 }
-#hulls i {
+.hulls i {
   display: flex;
   gap: 4px;
 }
-#hulls b {
+.hulls b {
   width: 26px;
   height: 4px;
   background: linear-gradient(90deg, currentColor var(--h), #3a3a3a var(--h));
@@ -183,49 +182,93 @@ canvas:focus-visible {
   margin-top: 8px;
   font-size: 14px;
 }
+#hulls {
+  margin-top: 6px;
+}
 #call {
+  --h: clamp(110px, 100vh - 480px, 300px); /* the height of the picture */
   position: absolute;
   top: 14px;
   right: 16px;
-  width: 232px;
+  width: 303px;
   background: var(--bg);
+  border: 1.5px solid var(--ui);
 }
-#call p {
-  margin: 0;
+#call > * + *,
+#choices button + button {
+  border-top: 1.5px solid var(--ui);
+}
+#call header {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 12px;
+  color: var(--ui);
+  font-weight: 700;
 }
 #feed {
   display: block;
+  width: 100%;
+  height: var(--h);
   padding: 0;
-  border: 1.5px solid var(--us);
+  background: var(--ui);
+  overflow: hidden;
 }
-#cam {
+/* the drawings are 320 wide. The mouth's window starts 240 down, and the two overlap by a pixel to hide the join */
+#head {
+  --u: calc(var(--h) * 0.66 / 320);
+  position: relative;
   display: block;
-  width: 180px;
-  height: 180px;
+  width: calc(320 * var(--u));
+  height: 100%;
+  margin: 0 auto;
+  top: calc(var(--h) * 0.045);
 }
-#cname {
-  color: var(--us);
-  font-size: 18px;
-  font-weight: 700;
+#head.nod {
+  top: calc(var(--h) * 0.055);
 }
-#call #cname {
-  margin-top: 6px;
+#eyes,
+#mouth {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+}
+#eyes {
+  height: calc(240 * var(--u) + 1px);
+  overflow: hidden;
+}
+#mouth {
+  clip-path: inset(calc(240 * var(--u)) 0 -100px);
+}
+#head img {
+  display: block;
+  width: 100%;
+}
+#talk,
+#chulls {
+  padding: 9px 12px;
+}
+#talk p {
+  margin: 0;
 }
 #cwho {
   color: var(--dim);
-  font-size: 14px;
 }
-#call #csays {
-  margin: 6px 0;
+#chulls {
+  width: auto;
+  justify-content: space-between;
+  color: var(--us);
+}
+#chulls span {
+  color: var(--names);
 }
 #choices button {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 0 10px;
   width: 100%;
-  padding: 5px 0;
+  padding: 8px 12px;
   text-align: left;
-  border-top: 1.5px solid var(--ui);
 }
 #choices i,
 #choices b {
@@ -479,22 +522,22 @@ canvas:focus-visible {
 }
 @media (max-width: 760px) {
   #call {
+    --h: 128px;
     top: 104px;
     left: 10px;
     right: 10px;
     width: auto;
     display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 12px;
+    grid-template-columns: 128px 1fr;
   }
-  #feed {
-    align-self: start;
+  #call header,
+  #choices {
+    grid-column: 1/3;
   }
-  #call #cname {
-    margin-top: 0;
+  #talk {
+    border-left: 1.5px solid var(--ui);
   }
-  #cam {
-    width: 112px;
-    height: 112px;
+  #chulls {
+    display: none;
   }
 }

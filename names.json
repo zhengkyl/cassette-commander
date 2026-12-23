@@ -10,6 +10,7 @@
       {
         "name": "First Fleet",
         "commander": "[PLACEHOLDER: name 1]",
+        "face": "bald",
         "says": "[PLACEHOLDER: what the commander says]",
         "squadrons": {
           "Ash": ["Resolute", "Dauntless", "Halcyon", "Swift"],
@@ -20,6 +21,7 @@
       {
         "name": "Second Fleet",
         "commander": "[PLACEHOLDER: name 2]",
+        "face": "bald",
         "says": "[PLACEHOLDER: what the commander says]",
         "squadrons": {
           "Dawn": ["Alcyone", "Thunderer", "Hermes", "Orion"],
@@ -30,6 +32,7 @@
       {
         "name": "Third Fleet",
         "commander": "[PLACEHOLDER: name 3]",
+        "face": "bald",
         "says": "[PLACEHOLDER: what the commander says]",
         "squadrons": {
           "Gale": ["Audacious", "Majestic", "Theseus", "Leander"],

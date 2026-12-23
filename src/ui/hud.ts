@@ -3,10 +3,11 @@ import { C, LAY } from '../settings.ts';
 import { ball, showLevel } from './ball.ts';
 import { showCall } from './call.ts';
 import { lights, speed } from './clock.ts';
+import { hulls } from './hulls.ts';
 import { home } from '../view/camera.ts';
 import { flyOut, visit } from '../view/flight.ts';
 import { cv } from '../view/stage.ts';
-import { alive, G, moving, newWar, type Ship, SHIPS, SQUADS } from '../war/fleets.ts';
+import { alive, G, moving, newWar, type Ship } from '../war/fleets.ts';
 import { type Body, BODY, isStar, PLANETS, type Side } from '../war/galaxy.ts';
 import { chosen, placeName, span, stamp, title } from '../war/names.ts';
 
@@ -24,8 +25,6 @@ const holding = (b: Body) => {
   return w.length + ' worlds, ' + n('us') + ' yours, ' + n('them') + ' enemy';
 };
 
-type Row = [name: string, ships: Ship[]];
-let shown = '';
 export const panel = () => {
   const l = chosen(),
     b = G.look && BODY[G.look];
@@ -34,17 +33,7 @@ export const panel = () => {
   $('sname').style.color = $('hulls').style.color = b ? C.names : C[l[0].side];
   put($('sname'), b ? b.name : title(l));
   put($('sline'), b ? holding(b) : doing(l));
-  // a fleet lists its squadrons, a squadron its ships
-  const squads = [...new Set(l.map((s) => s.squad))],
-    rows =
-      squads.length > 1
-        ? squads.map((q): Row => [SQUADS[q], l.filter((s) => s.squad === q)])
-        : l.map((s): Row => [l.length > 1 ? SHIPS[s.id] : 'Hull', [s]]);
-  const key = rows.map(([n, m]) => n + m.map((s) => s.id)).join();
-  if (key !== shown) $('hulls').innerHTML = rows.map(([n, m]) => `<span>${n}</span><i>${'<b></b>'.repeat(m.length)}</i>`).join('');
-  shown = key;
-  const bars = $('hulls').querySelectorAll('b');
-  rows.flatMap((x) => x[1]).forEach((s, i) => bars[i].style.setProperty('--h', Math.round(s.hull) + '%'));
+  hulls($('hulls'), l);
 };
 $('c0').onclick = flyOut;
 $('c1').onclick = () => {

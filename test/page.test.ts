@@ -14,6 +14,7 @@ type Game = typeof import('../src/view/camera.ts') &
   typeof import('../src/settings.ts') &
   typeof import('../src/ui/clock.ts') &
   typeof import('../src/ui/drag.ts') &
+  typeof import('../src/ui/face.ts') &
   typeof import('../src/ui/selection.ts') &
   typeof import('../src/war/time.ts');
 declare const game: Game;
@@ -27,6 +28,7 @@ const MODULES = [
   'settings',
   'ui/clock',
   'ui/drag',
+  'ui/face',
   'ui/selection',
   'war/time',
 ].map((m) => `/src/${m}.ts`);
@@ -411,6 +413,22 @@ test('a fleet calling in slows time, shows where each choice leads, and goes whe
   });
   await page.waitForSelector('#call:not([hidden])');
   assert.equal(await page.evaluate(() => game.pace()), 2);
+  // the commander talks and blinks, one drawing at a time in each window, and keeps still under reduced motion
+  const seen = () =>
+    page.evaluate(async () => {
+      const show = new Set<string>();
+      for (let n = 0; n < 40; n++) {
+        game.act(n);
+        const on = [...document.querySelectorAll<HTMLImageElement>('#head img:not([hidden])')];
+        await Promise.all(on.map((i) => i.decode()));
+        show.add(on.map((i) => i.id).join('+'));
+      }
+      return [...show].sort();
+    });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.deepEqual(await seen(), ['up+up2']);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  assert.deepEqual(await seen(), ['shut+up2', 'up+open', 'up+up2']);
   await page.hover('#choices button');
   await frames();
   const to = await page.evaluate(() => game.ordering()!.to.b);
