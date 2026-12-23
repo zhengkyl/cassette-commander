@@ -1,15 +1,15 @@
-// ---------- pointer. Drag turns, right-drag moves, the wheel zooms, a double-click attaches. Dragging your own ships gives an order
+// ---------- pointer. Drag turns, the wheel zooms, a double-click attaches. The right button only ever moves the camera:
+// a click detaches, a drag detaches and moves. Dragging your own ships gives an order
 import { add, clamp, dot, sub, unit, type Vec, Z } from '../maths.ts';
 import { drag, type Pinch, type Press, setDrag, setHover, type Target } from './drag.ts';
 import { panel } from './hud.ts';
 import { look, pick } from './selection.ts';
-import { cam, eye, home, pan, push, R, roll, see, turn, U, V, zoom } from '../view/camera.ts';
+import { cam, detach, eye, home, pan, push, R, roll, see, turn, U, V, zoom } from '../view/camera.ts';
 import { flyBody, flyShips } from '../view/flight.ts';
 import { groups, under } from '../view/marks.ts';
 import { cv, cx, cy, F, redraw } from '../view/stage.ts';
 import { alive, type Destination, G, send, nearby, type Ship } from '../war/fleets.ts';
 import { BODY, isStar, PLANETS } from '../war/galaxy.ts';
-import { chosen } from '../war/names.ts';
 
 let last: { t: number; x: number; y: number } | null = null;
 const fingers = new Map<number, [number, number]>();
@@ -132,11 +132,7 @@ const lift = (e: PointerEvent) => {
     if (d.to) give(d.ids.map((i) => G.ships[i]).filter(alive), d.to);
     return;
   }
-  if (d.button) {
-    const l = chosen().filter((s) => s.side === 'us');
-    if (h && 'b' in h && l.length) give(l, { b: busiest(h.b), p: [0, 0, 0], hit: true });
-    return;
-  }
+  if (d.button) return detach();
   const twice = last && now - last.t < 380 && Math.hypot(d.x0 - last.x, d.y0 - last.y) < 14;
   last = twice ? null : { t: now, x: d.x0, y: d.y0 };
   if (!h) {

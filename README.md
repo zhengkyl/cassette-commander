@@ -42,7 +42,7 @@ Drag a dot onto a star, a planet or empty space to send it there. You command wh
 | Right-drag or Shift-drag | Move the view, which detaches it |
 | Wheel | Zoom: on the target when attached, at the pointer when detached |
 | Drag your ships | Give an order. Shift raises or lowers a point in empty space |
-| Right-click a star or planet | Send what is selected there |
+| Right-click | [PLACEHOLDER: right-click detaches the view] |
 | Space, 1 to 5 | Pause, speed |
 | Tab | Next fleet |
 | F / Backspace | Attach to the selection / back out one level |

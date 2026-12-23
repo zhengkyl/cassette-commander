@@ -39,6 +39,7 @@ Ships and fleets are always dots with labels.
 
 - **Zooming never slides the view.** Attached, the target stays on its pixel. Detached, whatever is under the pointer stays there.
 - **The camera never guesses.** It turns around what the player attached it to, and does not pick a new target by itself.
+- **The right button is for the camera, never for orders.** A click detaches, a drag detaches and moves. Orders are given by dragging ships.
 - **The horizon moves only when you do.** Auto leans to each system as you fly in. It can also be locked to the cluster or left free.
 - **The gravity mesh belongs to the system.** Its grid, depths and widths are fixed in space. Only the round window follows the view. Finer lines fade in halfway between existing ones, so nothing slides.
 - **Labels stay put.** A label keeps its side of its dot, and only changes sides while it is hidden. In the cluster only the nearest are named.

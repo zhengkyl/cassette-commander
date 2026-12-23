@@ -50,9 +50,9 @@ interface Saved {
 }
 
 interface Hot {
-  data?: Saved;
+  data?: Partial<Saved>; // empty on a first visit
   snapshot?: (take: () => Saved) => void;
-  ready?: (start: (saved?: Saved) => void) => void;
+  ready?: (start: (saved?: Partial<Saved>) => void) => void;
 }
 declare global {
   interface Window {
@@ -60,10 +60,10 @@ declare global {
   }
 }
 
-const start = (saved?: Saved) => {
-  if (saved?.G.v === 3) {
+const start = (saved?: Partial<Saved>) => {
+  if (saved?.G?.v === 3) {
     setWar(saved.G);
-    if (saved.cam.V) Object.assign(cam, saved.cam);
+    if (saved.cam?.V) Object.assign(cam, saved.cam);
     ended();
   } else newWar();
   lookAt(spotOf(cam.at));

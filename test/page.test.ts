@@ -160,6 +160,60 @@ test('dragging a fleet onto a star sends it there', async () => {
   }
 });
 
+test('a right-click detaches without moving the view, and never sends ships', async () => {
+  const { page, frames } = await open();
+  await page.evaluate(() => game.goTo(game.onBody('p0-1'), 1));
+  await page.keyboard.press('Tab'); // selects a fleet and attaches to it
+  await page.evaluate(() => game.goTo(game.onBody('p0-1'), 1));
+  await frames();
+  const look = () =>
+      page.evaluate(() => ({ eye: game.eye, d: game.cam.d, orders: game.G.oid, picked: game.G.sel.length, fix: !!game.cam.at.fix })),
+    before = await look(),
+    at = await page.evaluate(() => game.see(game.where('p0-1', game.G.t))!);
+  assert.ok(before.fix && before.picked === 12);
+  await page.mouse.click(at[0], at[1], { button: 'right' });
+  await frames();
+  const after = await look();
+  assert.ok(!after.fix);
+  assert.equal(after.orders, before.orders);
+  assert.equal(after.picked, 12);
+  assert.equal(after.d, before.d);
+  near(after.eye, before.eye, 1e-9, 'the view');
+});
+
+test('an order can reach a world that was off screen, by zooming while dragging', async () => {
+  const { page, frames } = await open();
+  await page.keyboard.press('Tab');
+  await frames();
+  const from = await page.evaluate(() => {
+    const g = game.groups.find((g) => g.side === 'us' && g.x > 100 && g.x < 1100 && g.y > 100 && g.y < 700)!;
+    return { x: g.x, y: g.y, ids: g.ids };
+  });
+  await page.mouse.click(5, 400, { button: 'right' });
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + 40, { steps: 4 });
+  const wheel = async (by: number, until: () => Promise<boolean>) => {
+    for (let i = 0; i < 40 && !(await until()); i++) {
+      await page.mouse.wheel(0, by);
+      await frames();
+    }
+  };
+  await wheel(240, () => page.evaluate(() => game.cam.d > 55));
+  const spot = (id: string) => page.evaluate((id) => game.see(game.where(id, game.G.t)), id);
+  const star = (await spot('s3'))!;
+  await page.mouse.move(star[0], star[1], { steps: 4 });
+  await wheel(-240, () => page.evaluate(() => game.cam.d < 3));
+  const world = (await spot('p3-2'))!;
+  await page.mouse.move(world[0], world[1], { steps: 4 });
+  await page.mouse.up();
+  const bound = await page.evaluate((ids) => ids.map((i) => game.G.ships[i].loc.b), from.ids);
+  assert.ok(
+    bound.every((b) => b === 'p3-2'),
+    String(bound),
+  );
+});
+
 test('layers and colors are remembered', async () => {
   const { page, frames, context } = await open();
   await page.keyboard.press('l');
@@ -178,4 +232,27 @@ test('the built site runs from the folder GitHub Pages serves it in', async () =
   await page.keyboard.press(' ');
   assert.match((await page.textContent('#time'))!, /^Day \d+, \d\d:\d\d$/);
   assert.deepEqual(errors, []);
+});
+
+test('as a Claude artifact it starts fresh, and carries the war over to a new version', async () => {
+  const visit = async (saved: object) => {
+    const context = await browser.newContext();
+    await context.addInitScript((data) => {
+      const hot = {
+        snapshot: (take: unknown) => Object.assign(globalThis, { take }),
+        ready: (start: (s: object) => void) => setTimeout(start, 0, data),
+      };
+      Object.assign(globalThis, { claude: { hot } });
+    }, saved);
+    const { page, errors, frames } = await open(context, new URL('/cassette-commander/', site.resolvedUrls!.local[0]).href);
+    await page.waitForFunction(() => document.getElementById('time')!.textContent);
+    await frames();
+    assert.deepEqual(errors, []);
+    return page;
+  };
+  const first = await visit({}),
+    state = await first.evaluate(() => JSON.parse(JSON.stringify((globalThis as any).take())));
+  state.G.t = 24 * 99;
+  const next = await visit(state);
+  assert.match((await next.textContent('#time'))!, /^Day 100,/);
 });
