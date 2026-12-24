@@ -1,11 +1,13 @@
-import { clamp, len, sub } from '../maths.ts';
+import { clamp } from '../maths.ts';
 import { still } from '../page.ts';
 import { C, LAY } from '../settings.ts';
 import { see, type Seen } from './camera.ts';
 import { ink } from './draw.ts';
 import { g, H, redraw, W } from './stage.ts';
+import { lines } from './supply.ts';
 import { G } from '../war/fleets.ts';
-import { PLANETS, type Side, STARS } from '../war/galaxy.ts';
+import { type Side, STARS } from '../war/galaxy.ts';
+import { LINKED, WORLDS } from '../war/supply.ts';
 
 type Points = (Seen | null)[]; // the stars on screen
 interface Shape {
@@ -15,6 +17,7 @@ interface Shape {
   joins: [number, number, number][];
   z: number;
   k: number;
+  cut: boolean;
 }
 
 interface Grid {
@@ -27,16 +30,13 @@ interface Grid {
 // ---------- influence: how far each side's hold on a star reaches. A ball looks like a circle from anywhere, so this is
 // worked out flat on the screen. Near neighbours melt into one shape; shapes that are not neighbours overlap, nearest on top
 const reach = { us: STARS.map(() => 0), them: STARS.map(() => 0) };
-const PAIRS = STARS.flatMap((a, i) =>
-  STARS.slice(i + 1).map((b, k): [number, number, number] => [i, i + 1 + k, len(sub(a.at, b.at))]),
-).filter((p) => p[2] < 14.5);
 const CELL = 9; // screen pixels between samples
 let settled = false,
   depth = new Float32Array(0);
 const spread = () => {
   for (const side of ['us', 'them'] as const)
     STARS.forEach((_, i) => {
-      const worlds = PLANETS.filter((p) => p.star === i),
+      const worlds = WORLDS[i],
         n = worlds.filter((p) => G.own[p.id] === side).length / worlds.length;
       const now = reach[side][i],
         to = n ? 2.6 + 2.5 * n : 0;
@@ -49,12 +49,12 @@ const spread = () => {
   settled = true;
 };
 
-// stars of one side, gathered with the neighbours they reach
+// stars of one side, gathered with the neighbours they reach. What is cut off comes apart from the rest
 const shapesOf = (side: Side, at: Points): Shape[] => {
   const r = reach[side],
     root = STARS.map((_, i) => i),
     find = (i: number): number => (root[i] === i ? i : find(root[i]));
-  const joins = PAIRS.filter(([i, j]) => r[i] >= 1 && r[j] >= 1 && at[i] && at[j]),
+  const joins = LINKED.filter(([i, j]) => r[i] >= 1 && r[j] >= 1 && at[i] && at[j] && lines[side].has(i) === lines[side].has(j)),
     sets = new Map<number, number[]>();
   for (const [i, j] of joins) root[find(i)] = find(j);
   STARS.forEach((_, i) => {
@@ -67,6 +67,7 @@ const shapesOf = (side: Side, at: Points): Shape[] => {
     joins: joins.filter(([i]) => stars.includes(i)),
     z: stars.reduce((q, i) => q + at[i]![3], 0) / stars.length,
     k: stars.reduce((q, i) => q + at[i]![2], 0) / stars.length,
+    cut: !stars.some((i) => lines[side].has(i)),
   }));
 };
 
@@ -252,8 +253,8 @@ export const influence = (a: number) => {
     g.fillStyle = C.bg;
     g.globalAlpha = a * (0.3 + 0.55 * strong);
     g.fill(edge, 'evenodd');
-    squares(grid, shape, at, a * strong);
-    ink(C[shape.side], a * (0.35 + 0.6 * strong), 1.5);
+    if (!shape.cut) squares(grid, shape, at, a * strong);
+    ink(C[shape.side], a * (0.35 + 0.6 * strong), 1.5, shape.cut ? [3, 6] : undefined);
     g.stroke(edge);
   }
 };

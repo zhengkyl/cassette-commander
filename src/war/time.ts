@@ -2,9 +2,14 @@ import { withdraw } from './actions.ts';
 import { alive, G, GOAL, type Ship } from './fleets.ts';
 import { passed } from './front.ts';
 import { BODY, isStar, PLANETS, type Side } from './galaxy.ts';
-import { follow, lost, might, think, took, won } from './strategies.ts';
+import { follow, lost, think, took, won } from './pitches.ts';
+import { HOME, inReach, linesOf, starOf } from './supply.ts';
 
 type Sides = Record<Side, Ship[]>;
+const TAKE = 12, // hours to take a world, and one at the other side's home
+  SIEGE = 48,
+  DRAIN = 4 / 24, // the hull a ship that is cut off loses in an hour
+  SPENT = 10; // and how much it is left with
 
 // ---------- time passing
 export const step = (dt: number) => {
@@ -16,6 +21,7 @@ export const step = (dt: number) => {
     if (s.mv && t >= s.mv.t1) s.mv = null;
     if (!s.mv && s.loc.b) (here[s.loc.b] ??= { us: [], them: [] })[s.side].push(s);
   }
+  const lines = { us: linesOf('us'), them: linesOf('them') };
   for (const id in here) {
     const { us, them } = here[id],
       b = BODY[id];
@@ -33,7 +39,7 @@ export const step = (dt: number) => {
             q = from[Math.floor(Math.random() * from.length)];
             s.tg = q.id;
           }
-          q.hull -= dt * (1 + Math.random() * 4) * might(s);
+          q.hull -= dt * (1 + Math.random() * 4);
         }
       for (const s of [...us, ...them])
         if (s.hull <= 0) {
@@ -44,15 +50,17 @@ export const step = (dt: number) => {
     } else {
       const side: Side = us.length ? 'us' : 'them',
         l = us.length ? us : them;
+      const fed = inReach(side, lines[side], starOf(id));
       l.forEach((s) => {
         s.tg = -1;
-        if (G.own[id] === side) s.hull = Math.min(100, s.hull + dt);
+        if (!fed) s.hull = Math.min(s.hull, Math.max(SPENT, s.hull - DRAIN * dt));
+        else if (G.own[id] === side) s.hull = Math.min(100, s.hull + dt);
       });
-      if (!isStar(b) && G.own[id] !== side) {
+      if (!isStar(b) && fed && G.own[id] !== side) {
         const h = (G.hold[id] ??= { side, h: 0 });
         if (h.side !== side) Object.assign(h, { side, h: 0 });
         h.h += dt;
-        if (h.h >= 12) {
+        if (h.h >= (starOf(id) === HOME[side === 'us' ? 'them' : 'us'] ? SIEGE : TAKE)) {
           G.own[id] = side;
           delete G.hold[id];
           took(id, side);
@@ -79,7 +87,7 @@ export const step = (dt: number) => {
   if (Math.floor(t / 2) > Math.floor((t - dt) / 2)) follow(); // every other hour is enough
   passed(G.front, t);
   if (t > G.ai) {
-    G.ai = t + 24 * (7 + Math.random() * 7);
+    G.ai = t + 24 * (2 + Math.random() * 3);
     think();
   }
 };

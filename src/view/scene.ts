@@ -1,7 +1,7 @@
 import { add, clamp, cross, dot, len, mul, ramp, sub, TAU, unit, type Vec, X, Y, Z } from '../maths.ts';
 import { C, LAY } from '../settings.ts';
 import { ballShows } from '../ui/ball.ts';
-import { gunners, hover, ordering, turning } from '../ui/drag.ts';
+import { gunners, hover, ordering, told, turning } from '../ui/drag.ts';
 import {
   type Anchor,
   BALL,
@@ -30,6 +30,7 @@ import { mesh } from './mesh.ts';
 import { drawGalaxy, drawGates } from './milkyway.ts';
 import { drawCourses, drawFleetOrbits, drawFollowed, drawOrder, drawShips, gather } from './ships.ts';
 import { F, g, H, W } from './stage.ts';
+import { drawSupply, survey } from './supply.ts';
 import { alive, centre, G, place, posOf, type Ship } from '../war/fleets.ts';
 import { BODY, DUST, type Planet, PLANETS, type Star, STARS, where } from '../war/galaxy.ts';
 import { nearestSector } from '../war/milkyway.ts';
@@ -61,10 +62,12 @@ export const draw = () => {
   g.globalAlpha = 1;
   g.clearRect(0, 0, W, H); // the background and the stars of the galaxy are behind
   g.lineJoin = 'round';
+  survey();
   if (LAY.infl) influence(ramp(9, 26, cam.d) * near);
   drawDust(out * (1 - mapped() * 0.55)); // the map is for reading
   if (LAY.sky && near) drawSky(far, near, mid);
   if (far && near && LAY.axes) drawAxes(far * near, mid, !!turning() || !!ordering());
+  if (far && near && LAY.infl && !sector.i) drawSupply(far * near);
   if (far && near && LAY.guides) drawTies(far * near, t);
   drawGalaxy(out, t);
   if (far && near) drawGates(sector, far * near);
@@ -233,7 +236,10 @@ const drawSystem = (s: Star, q: Seen | null, here: Here, far: number, t: number)
   if (!q) return;
   const own = worlds.map((p) => G.own[p.id]),
     who = own.every((o) => o === own[0]) ? own[0] : 'mixed';
-  tag(q[0], q[1], Math.max(7, s.r * q[2]), s.name, 4, { holder: who, of: bodies.find((o) => o.b === s.id) });
+  tag(q[0], q[1], Math.max(7, s.r * q[2]), s.name, told.includes(s.star) && s.star !== ordering()?.pitch?.star ? 9 : 4, {
+    holder: who,
+    of: bodies.find((o) => o.b === s.id),
+  });
 };
 
 const drawStar = (s: Star, q: Seen, far: number) => {

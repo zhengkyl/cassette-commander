@@ -1,16 +1,16 @@
-// ---------- a window for each of your fleets, stacked at the top right: its commander on camera, its ships, and the
-// strategies it can follow
+// ---------- a window for each of your fleets, stacked at the top right: its commander on camera, its ships, and the plans the
+// commander pitches
 import { $, put } from '../page.ts';
-import { safe, TEXT } from '../text.ts';
-import { setPlan } from './drag.ts';
+import { fill, safe, TEXT } from '../text.ts';
+import { setPlan, setTold } from './drag.ts';
 import { act, cast } from './face.ts';
 import { hulls } from './hulls.ts';
 import { flyShips } from '../view/flight.ts';
 import { redraw } from '../view/stage.ts';
-import { FLEETS, G, type Strategy } from '../war/fleets.ts';
-import { BODY } from '../war/galaxy.ts';
+import { FLEETS, G } from '../war/fleets.ts';
+import { STARS } from '../war/galaxy.ts';
 import { doing, span } from '../war/names.ts';
-import { answer, call, type Choice, choices, crew } from '../war/strategies.ts';
+import { answer, call, crew, type Pitch, pitches, stay } from '../war/pitches.ts';
 
 const OURS = FLEETS.filter((f) => f.side === 'us'),
   WAVES = '<svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1 5a9 9 0 0 1 14 0M4 8a5 5 0 0 1 8 0M7 11a2 2 0 0 1 2 0"/></svg>',
@@ -19,7 +19,8 @@ const OURS = FLEETS.filter((f) => f.side === 'us'),
 let open = -1, // the fleet whose window is open
   asked = false, // whether that fleet is calling
   step = 0,
-  offers: Choice[] = [],
+  offers: Pitch[] = [],
+  heard = { t: 0, of: '' }, // when they were worked out, and for what
   shown = '';
 put($('morale').querySelector('span')!, TEXT.morale);
 $('fleets').insertAdjacentHTML(
@@ -34,9 +35,11 @@ const bars = OURS.map(({ id }) => $('fleets').querySelector<HTMLElement>(`[data-
 const show = (fleet: number) => {
   open = fleet;
   asked = G.calls.includes(fleet);
+  heard.of = '';
   step = 0;
   shown = '';
   setPlan(null);
+  setTold([]);
   redraw();
   if (fleet < 0) return;
   cast(TEXT.fleets.yours[fleet].face);
@@ -46,7 +49,6 @@ const show = (fleet: number) => {
 // only fleets that call in are listed, each on one line, and the one you are talking to is open below its line. Nothing opens by
 // itself
 export const showFleets = () => {
-  G.calls = G.calls.filter((f) => crew(f).length);
   const done = asked && !G.calls.includes(open),
     next = done || (open >= 0 && !crew(open).length) ? -1 : open;
   if (next !== open || asked !== G.calls.includes(open)) show(next);
@@ -64,7 +66,7 @@ export const showFleets = () => {
 // moves at the slow pace of the rest of the interface, like a poor video link
 const fillIn = () => {
   act(step++, asked);
-  const { morale, kind, why } = G.plans[open],
+  const { morale, why } = G.plans[open],
     { commander, says } = TEXT.fleets.yours[open];
   hulls($('chulls'), crew(open));
   $('morale')
@@ -72,34 +74,57 @@ const fillIn = () => {
     .style.setProperty('--h', morale + '%');
   put($('cwho'), commander);
   put($('csays'), asked ? says[why] : '');
-  offers = choices(open);
-  const key = offers.map((o) => o.kind + o.b + o.lock).join();
+  listen();
+  const key = offers.map((o) => o.kind + o.star + o.fleets + o.need).join();
   if (key !== shown) {
     setPlan(null);
     list.innerHTML = offers
       .map(
-        (o, i) => `<button type="button" data-i="${i}" ${o.lock ? 'disabled' : ''}><span>${safe(label(o))}</span><i></i><b></b></button>`,
+        (o, i) =>
+          `<button type="button" data-i="${i}" ${o.need ? 'disabled' : ''}><span>${safe(planName(o))}</span><i></i><b></b></button>`,
       )
       .join('');
   }
   shown = key;
   offers.forEach((o, i) => {
     const b = list.children[i];
-    b.setAttribute('aria-pressed', String(o.kind === kind));
-    put(b.querySelector('i')!, o.lock ? reason(o) : o.h ? span(o.h) : '');
+    b.setAttribute('aria-pressed', String(follows(o) && !(asked && o.kind === 'stay')));
+    put(
+      b.querySelector('i')!,
+      o.need ? TEXT.unwilling[FLEETS[open].nature] : [o.h ? span(o.h) : '', ...details(o)].filter(Boolean).join(', '),
+    );
     put(b.querySelector('b')!, o.need ? morale + '/' + o.need : o.foes ? String(o.foes) : '');
-    b.classList.toggle('foes', !o.lock && o.foes > 0);
+    b.classList.toggle('foes', !o.need && o.foes > 0);
   });
 };
 
-// a strategy, and the world or the fleet it leads to now
-const label = ({ kind, b, friend, lock }: Choice) => {
-  const to = friend !== undefined ? FLEETS[friend].name : b && BODY[b].name;
-  return TEXT.strategies[kind] + (to && !lock ? ' ' + to : '');
+// A commander's pitches hold for half a day, so that they do not change while you are reading them. A plan under way comes first
+const HOLD = 12;
+const follows = ({ kind, star }: Pitch) => star === G.plans[open].star && (star !== null || kind === 'stay');
+const listen = () => {
+  const { kind, star, why } = G.plans[open],
+    of = [open, asked, kind, star, why].join();
+  if (of === heard.of && G.t >= heard.t && G.t < heard.t + HOLD) return;
+  heard = { t: G.t, of };
+  const made = pitches(open),
+    now = made.find(follows) ?? { ...stay(open), kind, star };
+  offers = star === null ? [...made, stay(open)] : [now, ...made.filter((p) => p !== now), stay(open)];
+  setTold(offers.flatMap((o) => [o.star, ...o.opens]));
+  redraw();
 };
-const reason = ({ kind, lock }: Choice) => {
-  const why: Partial<Record<Strategy, string>> = lock === 'morale' ? TEXT.unwilling[FLEETS[open].nature] : TEXT.nothing;
-  return why[kind] ?? '';
+
+// a plan, and the star it is for
+export const planName = ({ kind, star }: { kind: Pitch['kind']; star: number | null }) =>
+  TEXT.pitches[kind] + (star === null ? '' : ' ' + STARS[star].name);
+// what else there is to know about it
+const details = ({ fleets, cuts, frees, opens }: Pitch) => {
+  const say = (sentence: string, l: number[]) => (l.length ? fill(sentence, { fleet: l.map((f) => FLEETS[f].name).join(', ') }) : '');
+  return [
+    say(TEXT.details.with, fleets.slice(1)),
+    say(TEXT.details.cuts, cuts),
+    say(TEXT.details.frees, frees),
+    ...opens.map((i) => fill(TEXT.details.opens, { star: STARS[i].name })),
+  ];
 };
 
 // open a fleet's window, or close it again
@@ -117,7 +142,7 @@ const offer = (e: Event) => offers[Number((e.target as Element).closest('button'
 // pointing at a choice shows its course on the map
 const preview = (e: Event) => {
   const o = offer(e);
-  setPlan(o?.b && !o.lock ? { to: { b: o.b, p: [0, 0, 0], hit: true }, ids: crew(open).map((s) => s.id) } : null);
+  setPlan(o?.b && !o.need ? { to: { b: o.b, p: [0, 0, 0], hit: true }, ids: o.fleets.flatMap(crew).map((s) => s.id), pitch: o } : null);
   redraw();
 };
 const unpreview = () => {
@@ -131,7 +156,7 @@ list.addEventListener('focusout', unpreview);
 list.addEventListener('click', (e) => {
   const o = offer(e);
   if (!o) return;
-  answer(open, o);
+  if (o.b || o.kind === 'stay') answer(o);
   showFleets();
   redraw();
 });

@@ -3,6 +3,7 @@
 import { type Vec } from '../maths.ts';
 import { type Anchor } from '../view/camera.ts';
 import { type Hit } from '../view/marks.ts';
+import { type Pitch } from '../war/pitches.ts';
 
 export interface Target {
   b: string | null;
@@ -69,7 +70,14 @@ export const turning = () => (drag?.kind === 'turn' ? { about: drag.about, held:
 export interface Order {
   to: Target;
   ids: number[];
+  pitch?: Pitch; // the plan it belongs to
 }
+
+// the stars a commander is talking about, which are named on the map
+export let told: (number | null)[] = [];
+export const setTold = (stars: (number | null)[]) => {
+  told = stars;
+};
 
 // an order being thought about, shown as if it were aimed
 let plan: Order | null = null;

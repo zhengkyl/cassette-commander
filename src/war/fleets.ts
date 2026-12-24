@@ -42,17 +42,20 @@ export const moving = (s: Ship): s is Moving => !!s.mv;
 
 // where ships are sent. A body with no offset means the usual formation there
 export type Destination = { b: string; p?: Vec } | { b: null; p: Vec };
-// what a fleet does by itself, and why it calls in
-export type Strategy = 'expand' | 'rush' | 'guard' | 'support' | 'stay';
+// what a fleet is doing, and why it calls in
+export type Kind = 'take' | 'cut' | 'strike' | 'relieve' | 'defend' | 'mend' | 'stay';
 // how its commander is
 export type Nature = 'bold' | 'careful' | 'loyal';
-export type Reason = 'done' | 'stuck' | 'trouble';
+export type Reason = 'done' | 'trouble' | 'cut';
 export interface Plan {
-  kind: Strategy;
-  to: string | null; // where its strategy last sent it
-  friend?: number; // the fleet it supports
+  kind: Kind;
+  star: number | null; // the star it is for
+  go: number; // when it sets off, so that fleets going together arrive together
+  since: number; // the next order when it was picked. Later ones are yours
   why: Reason;
   warned: string | null; // the battle it already called about
+  cut: boolean; // it already called about being cut off
+  asks?: boolean; // an enemy fleet that wants a new plan
   morale: number; // up to 100
 }
 
@@ -169,8 +172,9 @@ export const setWar = (war: War) => {
   G = war;
 };
 
+export const VERSION = 10; // of a saved war. An older one is dropped
 export const fresh = (): War => ({
-  v: 9,
+  v: VERSION,
   t: 24 * 11 + 9,
   sp: 3,
   keep: 3,
@@ -181,7 +185,7 @@ export const fresh = (): War => ({
   fights: {},
   hold: {},
   calls: [],
-  plans: FLEETS.map(() => ({ kind: 'stay', to: null, why: 'done', warned: null, morale: 50 })),
+  plans: FLEETS.map(() => ({ kind: 'stay', star: null, go: 0, since: 0, why: 'done', warned: null, cut: false, morale: 50 })),
   ai: 24 * 13,
   oid: 1,
   front: freshFront(),
@@ -222,6 +226,7 @@ export const nearby = (p: Vec, t: number): Loc => {
   return d < 0.1 ? { b: b.id, p: sub(p, where(b.id, t)) } : { b: null, p };
 };
 
+const PARTING = 25;
 // give ships an order. Returns how many hours it takes
 export const send = (list: Ship[], to: Destination) => {
   if (!list.length) return;
@@ -234,6 +239,8 @@ export const send = (list: Ship[], to: Destination) => {
     id = G.oid++;
   const spots = berths(list, to, t + T, id);
   list.forEach((s, i) => {
+    // leaving a battle costs a parting shot, which can be the end of a badly hit ship
+    if (!s.mv && s.loc.b && G.fights[s.loc.b]) s.hull = Math.max(0, s.hull - PARTING);
     s.mv = { from: s.mv ? nearby(posOf(s, t), t) : s.loc, t0: t, t1: t + T, n, o: id };
     s.loc = spots[i];
     s.tg = -1;
@@ -258,4 +265,5 @@ export const newWar = () => {
     );
   }
   G.t = t;
+  G.calls = [0, 1]; // the ones still at home ask what to do
 };

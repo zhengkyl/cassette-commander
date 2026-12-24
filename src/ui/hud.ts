@@ -2,7 +2,7 @@ import { $, put } from '../page.ts';
 import { C, LAY } from '../settings.ts';
 import { fill, TEXT } from '../text.ts';
 import { ball, showLevel } from './ball.ts';
-import { showFleets, talking, talkTo } from './windows.ts';
+import { planName, showFleets, talking, talkTo } from './windows.ts';
 import { lights, speed } from './clock.ts';
 import { hulls } from './hulls.ts';
 import { home, mapped } from '../view/camera.ts';
@@ -14,6 +14,7 @@ import { type Body, BODY, isStar, PLANETS, type Side } from '../war/galaxy.ts';
 import { canDo, contested, crewAt, holds, orderGate, toGo } from '../war/front.ts';
 import { linkOf, type Sector, sectorOf, SECTORS } from '../war/milkyway.ts';
 import { chosen, doing, span, stamp, title } from '../war/names.ts';
+import { holder, linesOf } from '../war/supply.ts';
 
 const { selection, places, end, galaxy } = TEXT;
 
@@ -29,6 +30,13 @@ const held = ({ i }: Sector) => {
   const p = G.front.posts[i],
     who = holds(p);
   return who === 'mixed' ? fill(galaxy.mixed, { share: Math.round(p.ours * 100) }) : galaxy[who || 'free'];
+};
+
+// whether supply reaches a star someone holds
+const supplyLine = (star: number) => {
+  const who = holder(star);
+  $('splan').hidden = !who;
+  if (who) put($('splan'), linesOf(who).has(star) ? TEXT.supply.fed : TEXT.supply.cut);
 };
 
 // how the fleets there stand
@@ -98,7 +106,8 @@ export const panel = () => {
   const spied = l.length > 0 && l.every((s) => s.side === 'them' && s.fleet === l[0].fleet);
   $('splan').hidden = !spied && !sector;
   if (sector) put($('splan'), standing(sector));
-  if (spied) put($('splan'), TEXT.strategies[G.plans[l[0].fleet].kind]);
+  if (spied) put($('splan'), planName(G.plans[l[0].fleet]));
+  if (b && !sector) supplyLine((b as Body).star);
 };
 $('cg').onclick = flyOut;
 $('flat').onclick = flyMap;

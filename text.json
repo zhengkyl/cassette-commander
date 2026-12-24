@@ -14,8 +14,8 @@
         "nature": "bold",
         "says": {
           "done": "[PLACEHOLDER: name 1 took a world and asks what is next]",
-          "stuck": "[PLACEHOLDER: name 1 has nothing left to do]",
-          "trouble": "[PLACEHOLDER: name 1 is losing a battle]"
+          "trouble": "[PLACEHOLDER: name 1 is losing a battle]",
+          "cut": "[PLACEHOLDER: name 1 is cut off from supply]"
         },
         "squadrons": {
           "Ash": ["Resolute", "Dauntless", "Halcyon", "Swift"],
@@ -30,8 +30,8 @@
         "nature": "careful",
         "says": {
           "done": "[PLACEHOLDER: name 2 took a world and asks what is next]",
-          "stuck": "[PLACEHOLDER: name 2 has nothing left to do]",
-          "trouble": "[PLACEHOLDER: name 2 is losing a battle]"
+          "trouble": "[PLACEHOLDER: name 2 is losing a battle]",
+          "cut": "[PLACEHOLDER: name 2 is cut off from supply]"
         },
         "squadrons": {
           "Dawn": ["Alcyone", "Thunderer", "Hermes", "Orion"],
@@ -46,8 +46,8 @@
         "nature": "loyal",
         "says": {
           "done": "[PLACEHOLDER: name 3 took a world and asks what is next]",
-          "stuck": "[PLACEHOLDER: name 3 has nothing left to do]",
-          "trouble": "[PLACEHOLDER: name 3 is losing a battle]"
+          "trouble": "[PLACEHOLDER: name 3 is losing a battle]",
+          "cut": "[PLACEHOLDER: name 3 is cut off from supply]"
         },
         "squadrons": {
           "Gale": ["Audacious", "Majestic", "Theseus", "Leander"],
@@ -93,33 +93,31 @@
     "target": "[Target]",
     "burn": "[Burn]"
   },
-  "strategies": {
-    "expand": "[Expand]",
-    "rush": "[Rush]",
-    "guard": "[Guard]",
-    "support": "[Support]",
+  "pitches": {
+    "take": "[Take]",
+    "cut": "[Cut off]",
+    "strike": "[Strike]",
+    "relieve": "[Relieve]",
+    "defend": "[Defend]",
+    "mend": "[Repair at]",
     "stay": "[Stay]"
+  },
+  "details": {
+    "with": "[with {fleet}]",
+    "cuts": "[cuts off {fleet}]",
+    "frees": "[resupplies {fleet}]",
+    "opens": "[leaves {star} open]"
+  },
+  "supply": {
+    "cut": "[Cut off]",
+    "fed": "[In supply]"
   },
   "commander": "[Commander]",
   "morale": "[Morale]",
   "unwilling": {
-    "bold": {
-      "guard": "[PLACEHOLDER: why the bold one won't guard]",
-      "support": "[PLACEHOLDER: why the bold one won't support]"
-    },
-    "careful": {
-      "rush": "[PLACEHOLDER: why the careful one won't rush]",
-      "expand": "[PLACEHOLDER: why the careful one won't expand]"
-    },
-    "loyal": {
-      "rush": "[PLACEHOLDER: why the loyal one won't rush]",
-      "expand": "[PLACEHOLDER: why the loyal one won't expand]"
-    }
-  },
-  "nothing": {
-    "expand": "[PLACEHOLDER: no world left to take]",
-    "rush": "[PLACEHOLDER: no enemy left to rush]",
-    "support": "[PLACEHOLDER: no fleet to support]"
+    "bold": "[PLACEHOLDER: why the bold one won't risk it yet]",
+    "careful": "[PLACEHOLDER: why the careful one won't risk it yet]",
+    "loyal": "[PLACEHOLDER: why the loyal one won't risk it yet]"
   },
   "page": {
     "language": "en",

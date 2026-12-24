@@ -69,22 +69,25 @@ What shows depends on how far out you are, then on what is selected. Anything th
 
 Ships, squadrons and fleets can do more than go somewhere: stop, withdraw when badly hit, gather, fire on one target and, for squadrons and ships, burn. The rules are in `src/war/actions.ts`. They are listed under the hulls of what is selected, each with a key. An action that cannot be used now stays in its place, dimmed.
 
-## Being tried: strategies and fleets that call in
+## Being tried: supply, and plans that commanders pitch
 
-Every fleet, yours or the enemy's, follows a strategy by itself until it is changed. The rules are in `src/war/strategies.ts`.
+These replace the four strategies. The rules are in `src/war/supply.ts` and `src/war/pitches.ts`.
 
-- **Expand** takes the nearest unclaimed world, then the next. **Rush** goes for the nearest enemy ships or enemy world. **Guard** goes to a world of its side the enemy is at or making for, and otherwise waits. **Support** goes wherever the fleet it chose goes. **Stay** is no strategy.
-- **Rush beats Expand, Expand beats Guard, Guard beats Rush.** Rush takes the worlds an expanding side leaves empty. Expand claims the most ground while guards wait. Guards hit 25% harder at worlds they hold. Support doubles up on another fleet, which wins battles but covers less ground. The mix of three fleets matters more than any one of them.
-- **A fleet under way does not think again until it arrives**, except that a supporting fleet turns with the one it follows. Leading fleets take no notice of the ones supporting them. Without these two rules, fleets change their minds because of each other for ever.
-- The enemy's commanders have natures and morale too, and choose among what is open to them, each with their own taste and a lean towards what beats your fleets' strategies now. One of them thinks again every week or two. Selecting an enemy fleet shows its strategy, so that you can answer it.
-- An order given on the map comes first, and the strategy goes on afterwards.
-- A fleet calls in when its strategy has nothing left to do, once when it is badly losing a battle, and, without a strategy, when it takes a world with all its ships.
-- Commanders do not disobey. Each has a nature, set in `text.json`: bold, careful or loyal. With the fleet's morale it decides which strategies are open. Each nature has one that victories open and one that defeats close. A closed one stays in its place, dimmed, with the reason and the morale it takes.
-- Tried in simulated wars and dropped: a combat bonus for Rush over Expand, since the two seldom meet, and faster ships on a rush, which let them slip past the guards.
-- Morale starts at 50 of 100. A battle won adds 15 and a world taken 3, and each ship lost takes 3.
+- **Supply runs along stars.** Stars near each other are linked while the same side holds more of their worlds than the other, back to that side's home star. A star with the enemy's ships and none of its own passes nothing on. Home does until it is taken, and its worlds take four times as long to take.
+- A fleet at a linked star, or one star further on, is in supply. Anywhere else it is cut off: it loses 4% of its hull a day, down to 10%, is not repaired, and takes no worlds. Under way a fleet needs none.
+- Linked stars are joined by a hollow line, and home has a ring. Ground that is cut off has a dotted edge and no grid.
+- **Commanders pitch plans for the map as it is.** Take, cut off, strike, relieve, defend, repair or stay, each at a named star. A pitch says how long it takes, how many enemy ships are there, which fleets it cuts off or puts back in supply, and which stars it leaves open. It can bring a second fleet, timed so that both arrive together.
+- Pointing at a pitch shows all of it on the map: the courses, the enemy's ground breaking off, and a dotted ring on each star left open.
+- A fleet gets up to three pitches for different stars and of different kinds where it can, and one its commander won't risk yet, dimmed, with the reason and the morale it takes. Bold ones take worse odds than careful ones, and morale moves that. They hold for half a day, so that they do not change while you read.
+- The enemy's commanders choose among the same pitches, not always the best. Selecting an enemy fleet shows its plan.
+- An order given on the map to a whole fleet ends its plan.
+- A fleet calls in when its plan is done, once when it is badly losing a battle, once when it is cut off, and, without a plan, when it takes a world with all its ships. Two fleets call when a war begins.
+- Leaving a battle costs each ship 25% of its hull, which can be the end of it. Without that nobody lost ships.
+- In simulated wars, always taking new ground wins fewer than 1 in 10, picking at random 1 in 3, and always the first pitch 4 in 10. Waiting when nothing on offer is worth it does better, about half.
+- Commanders do not disobey. Each has a nature, set in `text.json`: bold, careful or loyal.
 - During a call time slows to the turtle's speed, unless turtle mode is off. Picking a speed overrides it for that call, as in a battle.
 - Nothing opens by itself. A fleet that calls gets one line at the top right, with waves beside its name, and pressing it opens the window below. The commander of a selected fleet can also be opened from its panel, or with Enter. One window is open at a time. Closing it does not answer the call.
-- An open window shows the commander, black lines on orange, then morale, ships and strategies. Each strategy shows where it leads now, how long that takes and the enemy ships there. Pointing at one shows its course on the map. A click on the picture goes to the fleet. The view never moves by itself.
+- An open window shows the commander, black lines on orange, then morale, ships and pitches. A click on the picture goes to the fleet. The view never moves by itself.
 - A commander is three drawings in `faces/`: `NAME-base.svg`, `NAME-blink.svg` and `NAME-open.svg`. `face` in `text.json` says who uses which. They are 320 wide with the same top left corner, and only the eyes or the mouth change. Above 240 down only the eyes may differ, and below it only the mouth and jaw, so that both can move at once.
 - They talk for the first few seconds of a call, nod a few pixels on some words, and blink now and then. All of it moves about six times a second.
 - The `[MOCK: fleet calls]` button makes a fleet call at once. Remove it when this is settled.
@@ -109,6 +112,8 @@ The levels are galaxy, sector, system and planet. What used to be the cluster is
 
 ## Tried and dropped
 
+Standing strategies for fleets, Expand, Rush, Guard and Support, where each beat another: which was best hardly depended on the map, and expanding with all three did about as well as a random mix.
+
 Other ways to turn the view: holding whatever is under the pointer, on a ball or on the disc, since then the same drag goes different ways and you cannot tell which before you press; turning less from straight above; tipping over freely there and levelling out afterwards; and an arcball, which never comes level. 3D influence surfaces, contour, band and gas fills, arcs for orders, a mesh per zoom level, zoom-dependent well depths, the camera that picked its own pivot, attaching as a state separate from the selection, commanders drawn by code or from a 3D head, and actions shown on a line beside the dot or a ring around it.
 
 ## Known gaps and ideas
@@ -116,5 +121,4 @@ Other ways to turn the view: holding whatever is under the pointer, on a ball or
 1. **No save game.** Closing the page loses the war. Only colors and layers are remembered.
 2. **Not proven fun.** Play a full war and note where it gets dull before adding much.
 3. **Slingshots:** drag a course through a planet to save time. Wells are only drawn so far, and do not pull on ships.
-4. **Supply:** fleets weaken far from worlds they hold, so routes and choke points matter.
-5. The goal of two thirds of the worlds is not shown until the war ends.
+4. The goal of two thirds of the worlds is not shown until the war ends.

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test, { after, before } from 'node:test';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright';
 import { build, createServer, preview, type PreviewServer, type ViteDevServer } from 'vite';
+import { TEXT } from '../src/text.ts';
 
 // the dev server hands out each module once, so a test can import the very ones the game is running on
 type Game = typeof import('../src/view/camera.ts') &
@@ -418,6 +419,7 @@ test('a target is chosen by pressing T and clicking an enemy, and Escape only ca
 test('a fleet calling in slows time, shows where each choice leads, and goes where it is told', async () => {
   const { page, errors, frames } = await open();
   await page.evaluate(() => {
+    game.G.calls = [];
     game.speed(4);
     game.G.calls = [0];
   });
@@ -443,10 +445,10 @@ test('a fleet calling in slows time, shows where each choice leads, and goes whe
   assert.deepEqual(await seen(), ['shut+up2', 'up+open', 'up+up2']);
   await page.hover('#choices button');
   await frames();
-  const to = await page.evaluate(() => game.ordering()!.to.b);
+  const star = await page.evaluate(() => game.ordering()!.pitch!.star);
   await page.click('#choices button');
   assert.ok(await page.isHidden('#call'));
-  assert.ok(await page.evaluate((b) => game.G.ships.filter((s) => s.fleet === 0).every((s) => s.mv && s.loc.b === b), to));
+  assert.equal(await page.evaluate(() => game.G.plans[0].star), star);
   assert.deepEqual(await page.evaluate(() => [game.pace(), game.ordering()]), [4, null]);
   // a speed picked during a call holds until the next one
   await page.evaluate(() => (game.G.calls = [1]));
@@ -456,25 +458,38 @@ test('a fleet calling in slows time, shows where each choice leads, and goes whe
   assert.deepEqual(errors, []);
 });
 
-test('a strategy that is closed is dimmed with its reason, and the one being followed is marked', async () => {
+test('a plan the commander will not follow is dimmed with its reason, and the one being followed is marked', async () => {
   const { page, errors } = await open();
-  await page.evaluate(() => game.pick(game.G.ships.filter((s) => s.fleet === 1).map((s) => s.id)));
+  await page.evaluate(() => {
+    game.G.calls = [];
+    game.pick(game.G.ships.filter((s) => s.fleet === 1).map((s) => s.id));
+  });
   await page.click('#meet');
-  const rush = page.locator('#choices button').nth(1);
-  assert.ok(await rush.isDisabled());
-  assert.ok(await rush.locator('i').textContent());
+  const shut = page.locator('#choices button:disabled');
+  assert.equal(await shut.count(), 1);
+  assert.ok(await shut.locator('i').textContent());
+  const name = await page.locator('#choices button:first-child span').textContent();
   await page.click('#choices button:first-child');
-  assert.equal(await page.getAttribute('#choices button:first-child', 'aria-pressed'), 'true');
-  await page.evaluate(() => (game.G.plans[1].morale = 100));
-  await page.waitForSelector('#choices button:nth-child(2):enabled');
+  await page.waitForSelector('#choices button:first-child[aria-pressed=true]');
+  assert.equal(await page.locator('#choices button:first-child span').textContent(), name);
   assert.deepEqual(errors, []);
 });
 
-test('selecting an enemy fleet shows its strategy, and your own does not', async () => {
-  const { page, errors } = await open();
-  await page.evaluate(() => game.pick(game.G.ships.filter((s) => s.fleet === 4).map((s) => s.id)));
-  assert.ok(await page.textContent('#splan'));
-  await page.evaluate(() => game.pick(game.G.ships.filter((s) => s.fleet === 1).map((s) => s.id)));
+test('selecting an enemy fleet shows its plan, a star its supply, and your own fleet neither', async () => {
+  const { page, errors } = await open(),
+    line = () => page.textContent('#splan'),
+    { pitches, supply } = TEXT;
+  const fleet = (f: number) => page.evaluate((f) => game.pick(game.G.ships.filter((s) => s.fleet === f).map((s) => s.id)), f);
+  await fleet(4);
+  assert.equal(await line(), pitches.stay);
+  await page.evaluate(() => game.look('s1'));
+  assert.equal(await line(), supply.fed);
+  await page.evaluate(() => {
+    for (const p of game.PLANETS) if (p.star === 0) game.G.own[p.id] = 'them';
+    game.look('s1');
+  });
+  assert.equal(await line(), supply.cut);
+  await fleet(1);
   assert.ok(await page.isHidden('#splan'));
   assert.deepEqual(errors, []);
 });
@@ -593,6 +608,7 @@ test('nothing opens by itself, one fleet window is open at a time, and only flee
       await page.waitForFunction((n) => document.querySelectorAll('.bar.calling').length === n, fleets.length);
     },
     press = (f: number) => page.click(`.bar[data-f="${f}"]`);
+  await call();
   assert.deepEqual(await now(), ['', '']);
   assert.ok(await page.isHidden('#fleets'));
   await page.evaluate(() => game.pick(game.G.ships.filter((s) => s.fleet === 1).map((s) => s.id)));
@@ -649,7 +665,9 @@ test('the speeds, the menu and the ball stay out of the way until they are neede
       ['spd', 'opts', 'fleets', 'sel'].filter((i) => document.getElementById(i)!.checkVisibility({ visibilityProperty: true })),
     );
   await page.mouse.move(640, 400);
-  assert.deepEqual(await seen(), []);
+  assert.deepEqual(await seen(), ['fleets']); // the ones that call when a war begins
+  await page.evaluate(() => (game.G.calls = []));
+  await page.waitForSelector('#fleets', { state: 'hidden' });
   await page.hover('#clock');
   assert.deepEqual(await seen(), ['spd']);
   await page.click('#spd [data-i="1"]');

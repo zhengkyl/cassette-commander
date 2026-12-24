@@ -5,12 +5,13 @@ import test from 'node:test';
 import { len, sub } from '../src/maths.ts';
 import { fill, TEXT } from '../src/text.ts';
 import { ACTIONS, actionsFor, fireOn, type Name } from '../src/war/actions.ts';
-import { FLEETS, fresh, G, GOAL, newWar, posOf, send, setWar, SQUADS } from '../src/war/fleets.ts';
+import { centre, FLEETS, fresh, G, GOAL, hours, newWar, posOf, send, setWar, SQUADS } from '../src/war/fleets.ts';
 import { dispatch, freshFront, orderGate, passed, toGo, travel, wayFor } from '../src/war/front.ts';
 import { type Side, PLANETS, STARS, where } from '../src/war/galaxy.ts';
 import { NEXT, SECTORS } from '../src/war/milkyway.ts';
 import { title } from '../src/war/names.ts';
-import { answer, choices, might } from '../src/war/strategies.ts';
+import { answer, pitches, stay } from '../src/war/pitches.ts';
+import { cutOff, HOME, linesOf } from '../src/war/supply.ts';
 import { step } from '../src/war/time.ts';
 
 // a new war with repeatable dice, and no fleet under way yet
@@ -70,6 +71,10 @@ test('every slot in text.json is one the game fills', () => {
       'selection.fighting': 'place',
       'selection.at': 'place',
       'selection.system': 'total yours enemy',
+      'details.with': 'fleet',
+      'details.cuts': 'fleet',
+      'details.frees': 'fleet',
+      'details.opens': 'star',
       'galaxy.sector': 'n',
       'galaxy.gate': 'a b',
       'galaxy.gates.wreck': 'time',
@@ -278,142 +283,181 @@ test('ships fire on the enemy they are told to, and withdraw when badly hit', ()
   assert.ok(gone.length && gone.every((s) => s.hull < 40 && G.own[s.loc.b!] === 'us'));
 });
 
-test('a fleet with no strategy that takes a world calls in, and an order or an answer ends the call', () => {
+const plan = (f: number, kind?: string) => pitches(f).find((p) => !p.need && (!kind || p.kind === kind))!;
+const hold = (side: Side, ...stars: number[]) => {
+  for (const p of PLANETS) if (stars.includes(p.star)) G.own[p.id] = side;
+};
+const park = (f: number, b: string) => {
+  for (const s of fleet(f)) Object.assign(s, { mv: null, loc: { b, p: [0, 0, 0] } });
+};
+
+test('supply runs from home through linked stars, and an enemy fleet alone at one of them breaks it', () => {
+  war();
+  calm();
+  for (const side of ['us', 'them'] as const) assert.equal(linesOf(side).size, 3, side + ' begins with every star in supply');
+  const [home, , tansy] = [HOME.us, 1, 2];
+  park(1, 'p0-0');
+  park(2, 'p0-0');
+  park(0, 'p0-0');
+  park(3, `p${tansy}-0`);
+  assert.deepEqual([...linesOf('us')], [home], 'Halden is only linked through Tansy');
+  park(1, `p${tansy}-1`);
+  assert.equal(linesOf('us').size, 3, 'with ships of both sides there it still gets through');
+  hold('them', home);
+  assert.equal(linesOf('us').size, 0, 'without home there is none');
+});
+
+test('a fleet that is cut off gets weaker, takes no worlds and calls once, and one in supply is repaired', () => {
+  war();
+  calm();
+  park(0, 'p8-0');
+  for (const s of fleet(1)) s.hull = 50;
+  assert.ok(cutOff(fleet(0)[0]) && !cutOff(fleet(1)[0]));
+  run(24 * 5);
+  assert.ok(fleet(0).every((s) => Math.abs(s.hull - 80) < 1));
+  assert.ok(fleet(1).every((s) => s.hull === 100));
+  assert.deepEqual([G.own['p8-0'], G.calls, G.plans[0].why], ['', [0], 'cut']);
+  run(24 * 60);
+  assert.ok(fleet(0).every((s) => s.hull === 10));
+});
+
+test('worlds at home take longer to lose, and can always be taken back', () => {
+  war();
+  calm();
+  hold('them', 7, 5, 4, 8);
+  hold('us', 11);
+  G.own['p11-0'] = 'them';
+  for (const f of [1, 2]) park(f, 'p1-0');
+  park(3, 'p11-0');
+  park(0, 'p11-0');
+  for (const s of fleet(3)) s.hull = 0;
+  hold('us', 5);
+  run(24);
+  assert.equal(G.own['p11-0'], 'them');
+  run(30);
+  assert.equal(G.own['p11-0'], 'us');
+});
+
+test('commanders pitch up to three plans they would follow, each for another star, and at most one they would not', () => {
+  for (const seed of [1, 2, 3, 4]) {
+    war(seed);
+    for (let h = 0; h < 24 * 80; h++) {
+      step(1);
+      for (const f of [...G.calls]) {
+        const all = pitches(f),
+          open = all.filter((p) => !p.need);
+        assert.ok(open.length <= 3 && all.length - open.length <= 1);
+        assert.equal(new Set(all.map((p) => p.star)).size, all.length);
+        for (const p of all) assert.ok(p.fleets[0] === f && p.b && Number.isFinite(p.h + p.score));
+        answer(open[Math.floor(Math.random() * open.length)] ?? stay(f));
+      }
+    }
+  }
+});
+
+test('fleets in one plan arrive together, take the whole star, and then call', () => {
+  war();
+  calm();
+  const p = { ...stay(0), kind: 'take' as const, star: 4, fleets: [0, 1] };
+  const b = 'p4-0',
+    far = (f: number) => hours(len(sub(where(b, G.t), centre(fleet(f), G.t))));
+  answer({ ...p, b, h: Math.max(far(0), far(1)) });
+  const came: number[] = [];
+  run(24 * 60, () => {
+    for (const f of [0, 1]) if (came[f] === undefined && fleet(f).every((s) => !s.mv && s.loc.b?.startsWith('p4-'))) came[f] = G.t;
+    return G.calls.length > 1;
+  });
+  assert.ok(Math.abs(came[0] - came[1]) < 12, String(came));
+  assert.ok(PLANETS.filter((q) => q.star === 4).every((q) => G.own[q.id] === 'us'));
+  assert.deepEqual([...G.calls].sort(), [0, 1]);
+});
+
+test('a plan that breaks the enemy up says whom it cuts off', () => {
+  war();
+  calm();
+  // Thole hangs on Cinder alone, once Ironwood is out of reach of it
+  park(5, 'p13-0');
+  const without = linesOf('them', { lost: 12 });
+  assert.ok(!without.has(13));
+  hold('us', 5, 3);
+  park(0, 'p5-0');
+  park(4, 'p11-0');
+  G.plans[0].morale = 100;
+  const cut = pitches(0).find((p) => p.star === 12)!;
+  assert.deepEqual([cut.kind, cut.cuts], ['cut', [5]]);
+});
+
+test('an order you give a whole fleet replaces its plan', () => {
+  war();
+  calm();
+  answer(plan(0));
+  send(fleet(0), { b: 'p2-0' });
+  run(2000, () => fleet(0).every((s) => !s.mv));
+  run(48);
+  assert.ok(fleet(0).every((s) => s.loc.b === 'p2-0'));
+  assert.equal(G.plans[0].star, null);
+});
+
+test('a fleet with no plan that takes a world calls in, and an order or an answer ends the call', () => {
   war();
   calm();
   send(fleet(2), { b: 'p4-1' });
   run(2000, () => G.calls.length);
   assert.equal(G.own['p4-1'], 'us');
   assert.deepEqual([G.calls, G.plans[2].why], [[2], 'done']);
-  const [expand] = choices(2);
-  assert.equal(G.own[expand.b!], '');
-  send(fleet(0), { b: expand.b! });
-  assert.deepEqual(G.calls, [2], 'another fleet was given the order');
-  answer(2, choices(2).at(-1)!);
+  answer(stay(2));
   assert.deepEqual(G.calls, []);
   G.calls = [2];
-  answer(2, choices(2)[0]);
+  answer(plan(2, 'take'));
   assert.deepEqual(G.calls, []);
-  assert.ok(fleet(2).every((s) => s.mv));
+  assert.notEqual(G.plans[2].star, null);
 });
 
-test('a fleet that expands takes one unclaimed world after another without calling', () => {
-  war();
-  calm();
-  const had = PLANETS.filter((p) => G.own[p.id] === 'us').length;
-  answer(0, choices(0)[0]);
-  run(24 * 90);
-  assert.ok(PLANETS.filter((p) => G.own[p.id] === 'us').length > had + 3);
-  assert.deepEqual(G.calls, []);
-});
-
-test('an order you give comes before the strategy, which goes on afterwards', () => {
-  war();
-  calm();
-  answer(0, choices(0)[0]);
-  send(fleet(0), { b: 'p2-0' });
-  run(6);
-  assert.ok(fleet(0).every((s) => s.mv && s.loc.b === 'p2-0'));
-  run(2000, () => fleet(0).every((s) => s.loc.b !== 'p2-0'));
-  assert.ok(fleet(0).every((s) => s.mv));
-});
-
-test('guard goes to a world of yours the enemy is making for, and waits when there is none', () => {
-  war();
-  calm();
-  G.plans[0].morale = 100;
-  answer(0, choices(0)[2]);
-  run(48);
-  assert.deepEqual([fleet(0).some((s) => s.mv), G.calls], [false, []]);
-  send(fleet(3), { b: 'p1-0' });
-  run(4);
-  assert.ok(fleet(0).every((s) => s.mv && s.loc.b === 'p1-0'));
-});
-
-test('support goes wherever the other fleet goes, and rush to the enemy', () => {
-  war();
-  calm();
-  answer(2, choices(2)[3]);
-  const friend = choices(2)[3].friend!;
-  send(fleet(friend), { b: 'p6-0' });
-  run(2000, () => fleet(2).every((s) => !s.mv && s.loc.b === 'p6-0'));
-  assert.ok(fleet(2).every((s) => s.loc.b === 'p6-0'));
-  const rush = choices(0)[1];
-  assert.equal(G.own[rush.b!], 'them');
-  answer(0, rush);
-  assert.ok(fleet(0).every((s) => s.loc.b === rush.b));
-});
-
-test('no fleet turns back within a day while its strategy stays the same', () => {
-  war(5);
-  const choose = (f: number) => {
-      const open = choices(f).filter((o) => !o.lock && o.kind !== 'stay');
-      answer(f, open[Math.floor(Math.random() * open.length)]);
-    },
-    plan = (f: number) => G.plans[f].kind + G.plans[f].friend;
-  for (let n = 0; n < 6; n++) {
-    newWar();
-    [0, 1, 2].forEach(choose);
-    const went = FLEETS.map((): { b: string | null; t: number; plan: string }[] => []);
-    for (let h = 0; h < 24 * 200 && !G.over; h++) {
-      step(1);
-      [...G.calls].forEach(choose);
-      went.forEach((w, f) => {
-        const s = fleet(f).find((s) => s.hull > 0);
-        if (!s || w.at(-1)?.b === s.loc.b) return;
-        w.push({ b: s.loc.b, t: G.t, plan: plan(f) });
-        const [x, y, z] = w.slice(-3);
-        if (z && x.plan === z.plan && y.plan === z.plan)
-          assert.ok(x.b !== z.b || z.t - y.t >= 24, `fleet ${f}: ${JSON.stringify([x, y, z])}`);
-      });
-    }
-  }
-});
-
-test('a fleet that expands is not put off by the one supporting it', () => {
-  war();
-  calm();
-  answer(2, choices(2)[0]);
-  answer(0, choices(0).find((o) => o.friend === 2)!);
-  const to = fleet(2)[0].loc.b;
-  run(12);
-  assert.deepEqual([fleet(2)[0].loc.b, fleet(0)[0].loc.b], [to, to]);
-});
-
-test('the enemy chooses strategies of its own, among those open to it', () => {
+test('the enemy picks plans of its own, among those its commanders would follow', () => {
   war();
   G.ai = G.t;
-  run(4);
-  for (const f of [3, 4, 5]) {
-    assert.notEqual(G.plans[f].kind, 'stay');
-    assert.notEqual(choices(f).find((o) => o.kind === G.plans[f].kind)!.lock, 'morale');
-  }
+  run(24 * 3);
+  assert.ok([3, 4, 5].some((f) => G.plans[f].star !== null));
   assert.deepEqual(G.calls, [], 'only your fleets call');
 });
 
-test('guards hit harder at a world they hold', () => {
+test('morale rises with victories, falls with lost ships, and decides what a commander will risk', () => {
   war();
   calm();
-  G.plans[0].morale = 100;
-  assert.equal(might(fleet(0)[0]), 1);
-  answer(0, choices(0)[2]);
-  assert.ok(might(fleet(0)[0]) > 1);
+  send([...fleet(0), ...fleet(1)], { b: FLEETS[3].at });
+  run(3000, () => G.fights[FLEETS[3].at]);
+  run(3000, () => !G.fights[FLEETS[3].at]);
+  assert.ok(G.plans[0].morale > 50 && G.plans[1].morale > 50);
+  war();
+  calm();
+  const shut = () => pitches(1).find((p) => p.need);
+  const p = shut()!;
+  assert.ok(p.need! > 50);
+  answer(p);
+  assert.equal(G.plans[1].star, null, 'what a commander will not do cannot be chosen');
+  G.plans[1].morale = p.need!;
+  assert.notEqual(shut()?.star, p.star);
 });
 
-test('morale rises with victories, falls with lost ships, and opens and closes strategies', () => {
+test('a fleet that is lost no longer calls', () => {
   war();
   calm();
-  const lock = (f: number, k: number) => choices(f)[k].lock;
-  assert.deepEqual([lock(0, 2), lock(1, 1), lock(2, 1)], ['morale', 'morale', 'morale']);
-  answer(1, choices(1)[1]);
-  assert.equal(G.plans[1].kind, 'stay', 'a strategy that is closed cannot be chosen');
-  send([...fleet(0), ...fleet(1)], { b: FLEETS[3].at });
-  run(3000, () => !fleet(3).some((s) => s.hull > 0));
-  run(2);
-  assert.ok(G.plans[0].morale > 50 && G.plans[1].morale > 50);
-  assert.equal(lock(0, 2), undefined);
-  G.plans[0].morale = 0;
-  assert.equal(lock(0, 3), 'morale');
+  G.calls = [0, 1];
+  park(0, FLEETS[3].at);
+  for (const s of fleet(0)) s.hull = 0.1;
+  run(100, () => fleet(0).every((s) => !s.hull));
+  assert.ok(fleet(0).every((s) => !s.hull));
+  assert.deepEqual(G.calls, [1]);
+});
+
+test('leaving a battle costs a parting shot', () => {
+  war();
+  calm();
+  park(0, FLEETS[3].at);
+  run(1);
+  const had = fleet(0).map((s) => s.hull);
+  send(fleet(0), { b: 'p0-0' });
+  fleet(0).forEach((s, i) => assert.ok(Math.abs(s.hull - Math.max(0, had[i] - 25)) < 1e-9));
 });
 
 test('a fleet calls once when it is badly losing a battle, and an answer pulls it out', () => {
@@ -423,7 +467,7 @@ test('a fleet calls once when it is badly losing a battle, and an answer pulls i
   send(fleet(0), { b: FLEETS[3].at });
   run(3000, () => G.calls.length);
   assert.deepEqual([G.calls, G.plans[0].why], [[0], 'trouble']);
-  answer(0, choices(0)[0]);
+  answer(plan(0, 'mend'));
   assert.ok(
     fleet(0)
       .filter((s) => s.hull > 0)

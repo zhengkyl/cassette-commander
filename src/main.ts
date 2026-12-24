@@ -1,6 +1,6 @@
 // ---------- one loop. Nothing is redrawn while time is paused and nothing moves
 import { showActions } from './ui/actions.ts';
-import { pace, speed, SPEED } from './ui/clock.ts';
+import { lights, pace, speed, SPEED } from './ui/clock.ts';
 import './ui/colors.ts';
 import { ended, hud } from './ui/hud.ts';
 import './ui/keys.ts';
@@ -11,7 +11,7 @@ import { cam, type Camera, EDGE, coast, detach, fly, frame, gone, lookAt, settle
 import { flying } from './view/flight.ts';
 import { draw } from './view/scene.ts';
 import { cv, dirty, drawn, redraw, size } from './view/stage.ts';
-import { fresh, G, newWar, setWar, type War } from './war/fleets.ts';
+import { fresh, G, newWar, setWar, type War, VERSION } from './war/fleets.ts';
 import { step } from './war/time.ts';
 
 // how long a change that only time made can wait to be drawn, in milliseconds. From far out nothing moves far in that long
@@ -71,7 +71,7 @@ declare global {
 }
 
 const start = (saved?: Partial<Saved>) => {
-  if (saved?.G?.v === 9) {
+  if (saved?.G?.v === VERSION) {
     setWar({ ...fresh(), ...saved.G });
     if (saved.cam?.V) Object.assign(cam, saved.cam);
     ended();
@@ -79,7 +79,7 @@ const start = (saved?: Partial<Saved>) => {
   lookAt(spotOf(cam.at));
   size();
   frame();
-  speed(G.sp);
+  lights();
   hud();
   cv.focus({ preventScroll: true });
   requestAnimationFrame(tick);
