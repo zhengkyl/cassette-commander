@@ -25,6 +25,7 @@ export interface Press {
   base?: Vec;
   baseY: number;
   about?: Anchor; // the origin, while turning
+  held?: Vec; // and the way from there to the point held on the ball around it
 }
 
 interface Fingers {
@@ -52,7 +53,7 @@ export const setHover = (at: [number, number] | null) => {
   hover = at;
 };
 
-export const turning = () => (drag?.kind === 'turn' ? drag.about : undefined);
+export const turning = () => (drag?.kind === 'turn' ? { about: drag.about, held: drag.held } : undefined);
 
 // the order being aimed, if there is one
 export interface Order {

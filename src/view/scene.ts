@@ -1,7 +1,23 @@
-import { add, clamp, cross, len, ramp, sub, TAU, type Vec, X, Y, Z } from '../maths.ts';
+import { add, clamp, cross, dot, len, mul, ramp, sub, TAU, unit, type Vec, X, Y, Z } from '../maths.ts';
 import { C, LAY } from '../settings.ts';
 import { ordering, turning } from '../ui/drag.ts';
-import { type Anchor, cam, EDGE, eye, gone, type Here, home, mapped, onScreen, R, see, type Seen, selected, spotOf } from './camera.ts';
+import {
+  type Anchor,
+  BALL,
+  cam,
+  EDGE,
+  eye,
+  gone,
+  type Here,
+  home,
+  mapped,
+  onScreen,
+  see,
+  type Seen,
+  selected,
+  spotOf,
+  V,
+} from './camera.ts';
 import { APART, brackets, clearOf, disc, globe, ink, line, pieces, pointTo, ring, spot, SYSTEM } from './draw.ts';
 import { drawDust } from './dust.ts';
 import { drawHorizon } from './horizon.ts';
@@ -70,30 +86,44 @@ export const draw = () => {
   if (order) drawOrder(order, t);
   const body = G.look && disc(G.look),
     pick = selected(),
-    about = turning();
+    turned = turning();
   if (body) brackets(body.x, body.y, body.r + 7);
   if (pick && !cam.at.fix && !onScreen(see(spotOf(pick)))) pointTo(spotOf(pick));
   if (cam.at.fix) drawFollowed();
-  if (about) drawOrigin(about);
+  if (turned?.about && turned.held) drawBall(turned.about, turned.held);
   labels(tags);
   if (LAY.horizon) drawHorizon();
 };
 
-// a ring lying level around the origin, on the axis the view turns around
-const drawOrigin = (about: Anchor) => {
+// The ball a drag rolls: its axis, a faint net over the side that faces you, and the point you hold with the lines through it.
+// The net keeps its place in space, so it turns with everything else
+const drawBall = (about: Anchor, held: Vec) => {
   if (gone(about)) return;
   const c = spotOf(about),
     q = see(c);
   if (!q) return;
-  const body = about.fix && about.b && BODY[about.b] ? BODY[about.b].r * q[2] : 0,
-    r = (body + 26) / q[2], // outside the marks for selecting and following
-    clear = clearOf(q, body),
-    pole = (k: number): Vec[] => [add(c, cam.n, k * Math.max(body / q[2], r * 0.4)), add(c, cam.n, k * r * 1.25)];
+  const { n } = cam,
+    r = BALL / q[2],
+    up = dot(held, n),
+    u = unit(sub(held, mul(n, up))),
+    v = cross(n, u),
+    out = sub(add(eye, V, -cam.d), c),
+    near = (p: Vec) => dot(sub(p, c), out) > r * r,
+    level = (h: number) => pieces(ring(add(c, n, h), u, v, Math.sqrt(Math.max(0, r * r - h * h)), 96), near),
+    upright = (a: number) => pieces(ring(c, add(mul(u, Math.cos(a)), v, Math.sin(a)), n, r, 96), near),
+    hand = see(add(c, held, r));
+  ink(C.names, 0.3, 1);
+  g.beginPath();
+  for (let i = 1; i < 6; i++) upright((i * TAU) / 12);
+  for (let i = -2; i < 3; i++) level(r * Math.sin((i * TAU) / 12));
+  g.stroke();
   ink(C.names, 1, 1.8);
   g.beginPath();
-  pieces(ring(c, R, cross(cam.n, R), r), clear);
-  for (const k of [-1, 1]) pieces(pole(k), clear);
+  upright(0);
+  level(up * r);
+  for (const k of [-1, 1]) line([add(c, n, k * r), add(c, n, k * r * 1.15)]);
   g.stroke();
+  if (hand) spot(hand[0], hand[1], 5, C.names);
 };
 
 // stars nobody fights over: arms of the galaxy from outside, the night sky from inside

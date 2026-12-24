@@ -183,13 +183,21 @@ export const roll = (a: number) => {
 };
 
 // ---------- moving
+const TURN = 0.006; // radians for each pixel
+
+// Turning feels like rolling a ball around the origin by the point of it that faces you. It is always as big on screen as the ball
+// that rolls under the pointer at this speed, this many pixels from its middle
+export const BALL = 1 / TURN;
+// the way to that point from the origin
+export const facing = (about: Anchor) => unit(sub(add(eye, V, -cam.d), spotOf(about)));
+
 export const turn = (dx: number, dy: number, about = origin()) => {
   const p = gone(about) ? eye : spotOf(about),
     o = sub(p, eye),
     [x, y, z] = [dot(o, R), dot(o, U), dot(o, V)],
     pitch = Math.asin(clamp(-dot(cam.V, cam.n), -1, 1)),
-    to = clamp(pitch + dy * 0.006, -1.47, 1.47);
-  cam.V = unit(spin(spin(cam.V, R, pitch - to), cam.n, -dx * 0.006));
+    to = clamp(pitch + dy * TURN, -1.47, 1.47);
+  cam.V = unit(spin(spin(cam.V, R, pitch - to), cam.n, -dx * TURN));
   frame();
   redraw();
   if (cam.at.fix || fly) return;
