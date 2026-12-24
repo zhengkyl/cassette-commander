@@ -6,6 +6,7 @@ export const ROLES = [
   ['planets', 'Planets', '#FF5A00'],
   ['orbits', 'Orbits', '#FF5A00'],
   ['mesh', 'Gravity mesh', '#2443FF'],
+  ['gates', '[Jump gates]', '#8CD2FF'],
   ['us', 'Your ships', '#00F5A0'],
   ['them', 'Enemy ships', '#FF1230'],
   ['orders', 'Orders', '#FFD92E'],

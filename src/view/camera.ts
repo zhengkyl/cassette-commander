@@ -1,12 +1,15 @@
 import { add, clamp, cross, dot, len, mix, mul, ramp, spin, sub, unit, type Vec, Z } from '../maths.ts';
 import { still } from '../page.ts';
+import { ordering } from '../ui/drag.ts';
 import { groups, under } from './marks.ts';
 import { cx, cy, F, H, redraw, W } from './stage.ts';
 import { alive, centre, G, place } from '../war/fleets.ts';
 import { BODY, nearest, type Planet, PLANETS, type Star, STARS, where } from '../war/galaxy.ts';
+import { MIDDLE, nearestSector, type Sector } from '../war/milkyway.ts';
 import { chosen } from '../war/names.ts';
 
-export const FAR = 62;
+export const FAR = 62, // where the whole cluster shows, and the whole galaxy
+  OUT = 36000;
 
 // a place the view can hold on to: beside a body, on some ships, or a spot in space. With `fix` the view follows it
 export interface Anchor {
@@ -45,6 +48,7 @@ export interface Flight {
   l1: number;
   rise: number;
   covered: number[];
+  turn?: [from: Vec, to: Vec]; // the way it looks, if that changes too
 }
 
 export let fly: Flight | null = null;
@@ -65,16 +69,23 @@ export const see = (p: Vec): Seen | null => {
 };
 
 export interface Here {
+  g: Sector | null;
   s: Star | null;
   p: Planet | null;
 }
 
-// the star and planet you are at, if you are close enough to be at one
+// from here out you see the galaxy, and its sectors stand for the stars in them
+export const EDGE = 230;
+
+// the sector, star and planet you are at, if you are close enough to be at one
 export const home = (): Here => {
   const [s, a] = nearest(STARS, eye, G.t),
     [p, b] = nearest(PLANETS, eye, G.t);
-  return { s: cam.d < 9 && a < 2.6 ? s : null, p: cam.d < 0.6 && b < 0.16 ? p : null };
+  return { g: cam.d < EDGE ? nearestSector(eye) : null, s: cam.d < 9 && a < 2.6 ? s : null, p: cam.d < 0.6 && b < 0.16 ? p : null };
 };
+
+// the galaxy is flat, so from straight above it works as a map. 1 there, and 0 once you tilt it or go into a sector
+export const mapped = () => ramp(80, EDGE * 1.6, cam.d) * ramp(0.93, 0.985, -cam.V[2]);
 
 // ---------- following
 export const onBody = (id: string): Anchor => ({ b: id, p: [0, 0, 0], fix: true });
@@ -110,13 +121,13 @@ const inReach = (at: Anchor) => {
   return onScreen(q) && q[3] < cam.d * 3;
 };
 
-// What you follow, or else the first of these that is in reach: the selection, the middle of the planet, system or cluster you
-// are in, and the middle of the screen
+// What you follow, or else the first of these that is in reach: the selection, the middle of the planet, system, cluster or
+// galaxy you are in, and the middle of the screen
 export const origin = (): Anchor => {
   if (cam.at.fix || fly) return cam.at;
-  const { s, p } = home(),
-    here = p || s,
-    list = [selected(), here ? onBody(here.id) : { b: null, p: [0, 0, 0] as Vec }];
+  const { g, s, p } = home(),
+    here = p || s || g,
+    list = [selected(), here ? onBody(here.id) : { b: null, p: MIDDLE }];
   return list.find((at) => at && inReach(at)) || loose(eye);
 };
 
@@ -197,17 +208,19 @@ export const pan = (dx: number, dy: number) => {
   redraw();
 };
 
-const closest = (at: Anchor) => (at.fix && at.b ? BODY[at.b].r * 4 : 0.02);
+const closest = (at: Anchor) => (at.fix && at.b && BODY[at.b] ? BODY[at.b].r * 4 : 0.02);
+// ships cannot leave the cluster, so while you aim an order the view does not either
+const farthest = () => (ordering() ? Math.max(cam.d, FAR * 1.3) : OUT * 1.1);
 
 // What you follow keeps its place on screen, or else what is under the pointer does, or else the origin
 export const zoom = (k: number, x?: number, y?: number) => {
   redraw();
   if (fly) {
-    fly.l1 = clamp(fly.l1 + Math.log(k), Math.log(closest(cam.at)), Math.log(FAR * 1.3));
+    fly.l1 = clamp(fly.l1 + Math.log(k), Math.log(closest(cam.at)), Math.log(farthest()));
     return;
   }
   const held = hold(x, y),
-    d = clamp(cam.d * k, Math.min(cam.d, closest(held.at)), FAR * 1.3),
+    d = clamp(cam.d * k, Math.min(cam.d, closest(held.at)), farthest()),
     q = d / cam.d;
   if (held.at === cam.at || q === 1) {
     cam.d = d;

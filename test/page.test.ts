@@ -11,12 +11,21 @@ type Game = typeof import('../src/view/camera.ts') &
   typeof import('../src/view/mesh.ts') &
   typeof import('../src/war/fleets.ts') &
   typeof import('../src/war/galaxy.ts') &
+  typeof import('../src/war/milkyway.ts') &
   typeof import('../src/settings.ts') &
   typeof import('../src/ui/clock.ts');
 declare const game: Game;
-const MODULES = ['view/camera', 'view/flight', 'view/marks', 'view/mesh', 'war/fleets', 'war/galaxy', 'settings', 'ui/clock'].map(
-  (m) => `/src/${m}.ts`,
-);
+const MODULES = [
+  'view/camera',
+  'view/flight',
+  'view/marks',
+  'view/mesh',
+  'war/fleets',
+  'war/galaxy',
+  'war/milkyway',
+  'settings',
+  'ui/clock',
+].map((m) => `/src/${m}.ts`);
 
 let browser: Browser, server: ViteDevServer, site: PreviewServer;
 before(async () => {
@@ -52,8 +61,8 @@ const near = (a: number[], b: number[], by: number, what: string) =>
 
 test('it starts, draws and logs no errors at every zoom level', async () => {
   const { page, errors, frames } = await open();
-  for (const at of [null, 's0', 'p0-1']) {
-    await page.evaluate((id) => (id ? game.goTo(game.onBody(id), id[0] === 's' ? 4.3 : 0.2) : game.flyOut()), at);
+  for (const at of [null, 'g0', 's0', 'p0-1']) {
+    await page.evaluate((id) => (id ? game.visit(id) : game.flyOut()), at);
     await frames();
     const lit = await page.evaluate(() => {
       const c = document.getElementById('map') as HTMLCanvasElement,
@@ -62,7 +71,8 @@ test('it starts, draws and logs no errors at every zoom level', async () => {
       for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 60) n++;
       return n;
     });
-    assert.ok(lit > 2000, `${at}: only ${lit} pixels drawn`);
+    // the stars of the galaxy are on a canvas of their own, and only the cluster's name is on this one
+    assert.ok(lit > (at ? 2000 : 500), `${at}: only ${lit} pixels drawn`);
   }
   assert.deepEqual(errors, []);
 });
@@ -104,7 +114,13 @@ test('a drag turns around the selection, wherever it is on screen, and so does t
     () =>
       game.bodies.find(
         (q) =>
-          q.x > 250 && q.x < 1000 && q.y > 200 && q.y < 600 && Math.hypot(q.x - 640, q.y - 416) > 150 && 'b' in game.under(q.x, q.y, 1)!,
+          q.b[0] === 's' &&
+          q.x > 250 &&
+          q.x < 1000 &&
+          q.y > 200 &&
+          q.y < 600 &&
+          Math.hypot(q.x - 640, q.y - 416) > 150 &&
+          'b' in game.under(q.x, q.y, 1)!,
       )!,
   );
   await page.mouse.click(star.x, star.y);
@@ -221,17 +237,18 @@ test('dragging a fleet onto a star sends it there', async () => {
   }
 });
 
-test('F with nothing selected centers the planet, system or cluster you are in', async () => {
+test('F with nothing selected centers the planet, system, cluster or galaxy you are in', async () => {
   const { page, frames } = await open();
-  for (const id of [null, 's0', 'p0-1']) {
+  const far: Record<string, number> = { g0: 62, s0: 4.3, 'p0-1': 0.2 };
+  for (const id of [null, 'g0', 's0', 'p0-1']) {
     await page.evaluate((b) => (b ? game.visit(b) : game.flyOut()), id);
     await frames();
     await page.evaluate(() => game.pan(200, 90));
     await page.keyboard.press('f');
     await frames();
-    const [middle, eye, d] = await page.evaluate((b) => [b ? game.where(b, game.G.t) : [0, 0, 0], game.eye, game.cam.d] as const, id);
+    const [middle, eye, d] = await page.evaluate((b) => [b ? game.where(b, game.G.t) : game.MIDDLE, game.eye, game.cam.d] as const, id);
     near(eye, middle, 1e-9, String(id));
-    assert.equal(d, id ? (id === 's0' ? 4.3 : 0.2) : 62);
+    assert.equal(d, id ? far[id] : 36000);
   }
 });
 
@@ -286,7 +303,9 @@ test('an order can reach a world that was off screen, by zooming while dragging'
       await frames();
     }
   };
-  await wheel(240, () => page.evaluate(() => game.cam.d > 55));
+  // but not out of the cluster, where there is nowhere to send it
+  await wheel(240, () => Promise.resolve(false));
+  assert.ok((await page.evaluate(() => game.cam.d)) < 81);
   // a star in plain sight, which was off screen before
   const star = await page.evaluate((from) => {
     const home = game.G.ships[from.ids[0]].loc.b!.split('-')[0].slice(1);
@@ -306,6 +325,94 @@ test('an order can reach a world that was off screen, by zooming while dragging'
     bound.every((b) => b === goal),
     String(bound),
   );
+});
+
+test('from furthest out only the stars show, and the network comes up faintly as you zoom in', async () => {
+  const { page, errors, frames } = await open();
+  await page.mouse.move(5, 400);
+  // how many pixels are of the network's color, however faint
+  const lines = (d: number) =>
+    page
+      .evaluate((d) => {
+        game.goTo({ b: null, p: game.MIDDLE }, d, true, [0, 0.66, -0.75]);
+      }, d)
+      .then(frames)
+      .then(() =>
+        page.evaluate(() => {
+          const c = document.getElementById('map') as HTMLCanvasElement,
+            px = c.getContext('2d')!.getImageData(0, 100, c.width, c.height - 200).data;
+          let [n, most] = [0, 0];
+          for (let i = 0; i < px.length; i += 4)
+            if (px[i + 2] - px[i] > 30 && px[i + 3] > 30) {
+              n++;
+              most = Math.max(most, px[i + 3]);
+            }
+          return { n, most };
+        }),
+      );
+  assert.equal((await lines(36000)).n, 0);
+  const near = await lines(22000);
+  assert.ok(near.n > 1000 && near.most < 200, JSON.stringify(near));
+  assert.deepEqual(errors, []);
+});
+
+test('M shows the galaxy as a flat map, and a drag or M again tilts it back', async () => {
+  const { page, errors, frames } = await open();
+  await page.keyboard.press('m');
+  await frames();
+  assert.equal(await page.evaluate(() => game.mapped()), 1);
+  // the first sector is below the middle
+  const [x, y] = await spotAt(page, 'g0');
+  assert.ok(Math.abs(x - 640) < 1 && y > 500, String([x, y]));
+  const at = await empty(page);
+  await page.mouse.move(at[0], at[1]);
+  await page.mouse.down();
+  await page.mouse.move(at[0], at[1] - 120, { steps: 6 });
+  await page.mouse.up();
+  await frames();
+  assert.equal(await page.evaluate(() => game.mapped()), 0);
+  await page.keyboard.press('m');
+  await frames();
+  await page.click('#flat');
+  assert.equal(await page.evaluate(() => game.mapped()), 0);
+  // going into a sector from the map tilts the view as well
+  await page.keyboard.press('m');
+  await page.evaluate(() => game.visit('g0'));
+  assert.ok((await page.evaluate(() => game.cam.V[2])) > -0.6);
+  await page.waitForSelector('#flat', { state: 'hidden' });
+  assert.deepEqual(errors, []);
+});
+
+test('a sector is named and lights up its surroundings while you point at it, a click selects it and a double-click goes there', async () => {
+  const { page, errors, frames } = await open();
+  await page.evaluate(() => game.goTo({ b: null, p: game.where('g0', 0) }, 9000, true));
+  await frames();
+  const at = await page.evaluate(() => game.bodies.find((q) => q.b !== 'g0' && q.x > 200 && q.x < 1080 && q.y > 150 && q.y < 600)!),
+    names = () => page.evaluate(() => game.tags.map((l) => l.text)),
+    name = `[Sector ${Number(at.b.slice(1)) + 1}]`;
+  assert.deepEqual(await names(), ['Cluster']);
+  await page.mouse.move(at.x, at.y);
+  await frames();
+  assert.deepEqual((await names()).sort(), ['Cluster', name]);
+  await page.mouse.click(at.x, at.y);
+  assert.equal(await page.textContent('#sname'), name);
+  await page.waitForTimeout(500);
+  await page.mouse.dblclick(at.x, at.y);
+  await page.waitForFunction((n) => document.getElementById('c0')!.textContent === '/ ' + n, name);
+  assert.equal(await page.evaluate(() => game.cam.d), 62);
+  assert.equal(await page.evaluate(() => game.groups.length), 0); // the war is only in the cluster
+  const white = await page.evaluate((id) => {
+    const map = document.getElementById('map') as HTMLCanvasElement,
+      { at, stars } = game.sectorOf(id)!;
+    return stars.filter((s) => {
+      const q = game.see([at[0] + s[0], at[1] + s[1], at[2] + s[2]])!;
+      return map.getContext('2d')!.getImageData(q[0], q[1], 1, 1).data[2] > 200;
+    }).length;
+  }, at.b);
+  assert.ok(white > 7, `only ${white} of its stars show`);
+  await page.keyboard.press('Tab');
+  await page.waitForFunction(() => document.getElementById('c0')!.textContent === '/ Cluster');
+  assert.deepEqual(errors, []);
 });
 
 test('layers and colors are remembered', async () => {

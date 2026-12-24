@@ -5,6 +5,6 @@ Read `DESIGN.md` before changing how anything looks or how the camera behaves. I
 - Only the file that declares a shared `let` can change it. Others call its setter, such as `setWar` or `lookAt`. After changing anything visible, call `redraw()`.
 - Every push to `main` deploys to GitHub Pages.
 - Keep the code clean and simple. Replace old approaches instead of layering fixes on them.
-- After a visual change, look at a screenshot at all three zoom levels: cluster, system and planet.
+- After a visual change, look at a screenshot at all four zoom levels: galaxy, cluster, system and planet.
 - `design/canvas/` is reference only.
 - Never write user-facing prose, such as text in the game or the readme. The owner writes it. Where text is needed, put in an obvious placeholder, like `[PLACEHOLDER: battle won]`, and tell them where it is.

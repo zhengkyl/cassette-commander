@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
+    <canvas id="dust" aria-hidden="true"></canvas>
     <canvas id="map" tabindex="0" aria-label="3D star map with your fleets"></canvas>
     <div id="top">
       <div id="time"></div>
@@ -19,8 +20,8 @@
       <button id="fight" type="button" hidden></button>
     </div>
     <nav id="crumbs" aria-label="Where you are">
-      <button id="c0" type="button">Cluster</button><button id="c1" type="button" hidden></button
-      ><button id="c2" type="button" hidden></button>
+      <button id="cg" type="button">[Galaxy]</button><button id="c0" type="button" hidden></button
+      ><button id="c1" type="button" hidden></button><button id="c2" type="button" hidden></button>
     </nav>
     <section id="sel" aria-label="Selection" aria-live="polite" hidden>
       <p id="sname"></p>
@@ -34,7 +35,8 @@
     </section>
     <button id="ball" type="button"><span id="level"></span></button>
     <div id="opts">
-      <button id="layers-b" type="button" aria-expanded="false" aria-controls="layers">Layers</button
+      <button id="flat" type="button" aria-pressed="false" hidden>[Map]</button
+      ><button id="layers-b" type="button" aria-expanded="false" aria-controls="layers">Layers</button
       ><button id="colors-b" type="button" aria-expanded="false" aria-controls="colors">Colors</button>
     </div>
     <section id="layers" aria-label="Layers" hidden></section>

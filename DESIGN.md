@@ -18,7 +18,7 @@ Cassette futurism, by way of old vector displays: bright flat lines on black.
 | Teal | `#00F5A0` | Your ships |
 | Red | `#FF1230` | Enemy ships |
 | Yellow | `#FFD92E` | Orders and selected courses |
-| Pale blue | `#8CD2FF` | Spare |
+| Pale blue | `#8CD2FF` | Jump gates |
 | Dark blue | `#1C38E8` | Spare |
 
 The defaults live in `ROLES` in `src/settings.ts`. Players can change them in the Colors panel.
@@ -31,14 +31,15 @@ Ships and fleets are always dots with labels.
 
 ## Each zoom level has its own shape
 
+- **Galaxy:** a flat disc of sectors joined by jump gates. The cluster is one of its 170 sectors, and the only one with a war in it.
 - **Cluster:** a 3D blob of stars around three axes that run both ways.
 - **System:** a flat disc of orbits over the gravity mesh.
 - **Planet:** the same mesh close up, with fleets on rings tilted in any direction.
 
 ## Rules learned by trying
 
-- **A click selects and never moves the view.** A double-click goes there, and follows anything that moves. Following ends when something else is selected, or the view is panned away. The wheel never ends it, except while aiming an order, so that an order can zoom in on somewhere else. F does the same as a double-click, and with nothing selected it centers the planet, system or cluster you are in.
-- **The view turns around the origin.** That is what you follow, or else the first of these that is on screen and no more than three times as deep as the view: the selection, the middle of the planet, system or cluster you are in, and the middle of the screen. The origin never jumps: changing it does not move the view.
+- **A click selects and never moves the view.** A double-click goes there, and follows anything that moves. Following ends when something else is selected, or the view is panned away. The wheel never ends it, except while aiming an order, so that an order can zoom in on somewhere else. F does the same as a double-click, and with nothing selected it centers the planet, system, cluster or galaxy you are in.
+- **The view turns around the origin.** That is what you follow, or else the first of these that is on screen and no more than three times as deep as the view: the selection, the middle of the planet, system, cluster or galaxy you are in, and the middle of the screen. The origin never jumps: changing it does not move the view.
 - **Three marks.** Brackets are the selection, a broken circle is what you follow, and a level ring on an axis is the origin, shown while turning. An arrow near the edge of the screen points to a selection that is out of sight.
 - **Zooming never slides the view.** What you follow keeps its place on screen. Otherwise what is under the pointer does, or over nothing, the origin. Zooming in and out follow the same rule, so one undoes the other.
 - **The middle button always turns the view**, even from your own ships, where the left button gives an order. **The right button is for the camera, never for orders:** a drag moves the view and a click deselects.
@@ -47,6 +48,16 @@ Ships and fleets are always dots with labels.
 - **Labels stay put.** A label keeps its side of its dot, and only changes sides while it is hidden. In the cluster only the nearest are named.
 - **Courses are straight lines** until slingshots exist.
 - **Influence is worked out in 2D.** A ball's outline is a circle from any angle. Neighbouring stars on one side join, and everything else overlaps without melting together. The fill is a faint grid.
+
+## The galaxy
+
+- `src/war/milkyway.ts` lays out the disc and its sectors. The arms and the bar follow the real Milky Way, and the cluster sits where the Sun does. The arms are only names, not a level.
+- **Arms and spokes.** `src/war/links.ts` joins everything in the middle, runs a road along each arm, and crosses from arm to arm with spokes. Hubs, inner and outer zones, an even web, spokes alone and arms alone were tried and dropped.
+- **Seen from the side, it is there to admire.** From furthest out there are only stars. Closer in, the network shows faintly behind them, and then fully. Pointing at a sector brings up its name and what is up to three jumps from it.
+- **From straight above, it is a map**, and the reverse of the view from the side: a bright network over faint stars. It is the only level flat enough for that. M, or the button at the bottom right, goes there and back. A drag tilts it out of the map, one fading into the other, and going into a sector does too.
+- **It has to feel vast.** From far out a sector is a point, and finer stars fade in as you come closer. The stars keep one color. The graphics card draws them (`src/view/dust.ts`), on a canvas behind the map, at one pixel each.
+- **Orders stay in the cluster.** The view does not leave it while one is being aimed.
+- Not settled, so not here: the war between sectors, sending fleets through the gates, and attacking gates.
 
 ## Tried and dropped
 

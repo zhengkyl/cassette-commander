@@ -45,7 +45,7 @@ export interface War {
   keep: number;
   turtle: boolean;
   skip: Record<string, number>; // battles where turtle mode was overridden
-  look: string | null; // the body selected
+  look: string | null; // the body or sector selected
   sel: number[]; // the ships selected
   fights: Record<string, { t0: number }>;
   hold: Record<string, { side: Side; h: number }>;

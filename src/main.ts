@@ -6,7 +6,7 @@ import './ui/keys.ts';
 import './ui/layers.ts';
 import './ui/menus.ts';
 import './ui/pointer.ts';
-import { cam, type Camera, coast, detach, fly, frame, gone, lookAt, settle, spotOf } from './view/camera.ts';
+import { cam, type Camera, coast, detach, EDGE, fly, frame, gone, lookAt, settle, spotOf } from './view/camera.ts';
 import { flying } from './view/flight.ts';
 import { draw } from './view/scene.ts';
 import { cv, dirty, drawn, redraw, size } from './view/stage.ts';
@@ -22,7 +22,7 @@ const tick = (now: number) => {
   const over = G.over;
   for (let h = (SPEED[pace()][1] / 3600) * dt; h > 0 && G.over === over; h -= 0.5) {
     step(Math.min(h, 0.5));
-    redraw();
+    if (cam.d < EDGE) redraw(); // the war does not show from out in the galaxy
   }
   if (G.over !== over) {
     speed(0);

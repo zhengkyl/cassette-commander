@@ -2,11 +2,12 @@ import { $, put } from '../page.ts';
 import { C, LAY } from '../settings.ts';
 import { ball, showLevel } from './ball.ts';
 import { lights, speed } from './clock.ts';
-import { home } from '../view/camera.ts';
-import { flyOut, visit } from '../view/flight.ts';
+import { home, mapped } from '../view/camera.ts';
+import { flyMap, flyOut, visit } from '../view/flight.ts';
 import { cv } from '../view/stage.ts';
 import { alive, G, moving, newWar, type Ship, SQUADS } from '../war/fleets.ts';
 import { type Body, BODY, isStar, PLANETS, type Side } from '../war/galaxy.ts';
+import { sectorOf, SECTORS } from '../war/milkyway.ts';
 import { chosen, placeName, span, stamp, title } from '../war/names.ts';
 
 // what is selected, bottom left
@@ -27,12 +28,13 @@ type Row = [name: string, ships: Ship[]];
 let shown = '';
 export const panel = () => {
   const l = chosen(),
-    b = G.look && BODY[G.look];
+    sector = sectorOf(G.look),
+    b = sector ?? (G.look && BODY[G.look]);
   $('sel').hidden = !b && !l.length;
   if ($('sel').hidden) return;
   $('sname').style.color = $('hulls').style.color = b ? C.names : C[l[0].side];
   put($('sname'), b ? b.name : title(l));
-  put($('sline'), b ? holding(b) : doing(l));
+  put($('sline'), sector ? '' : b ? holding(b as Body) : doing(l));
   // a fleet lists its squadrons, a squadron its ships
   const squads = [...new Set(l.map((s) => s.squad))],
     rows =
@@ -45,7 +47,12 @@ export const panel = () => {
   const bars = $('hulls').querySelectorAll('b');
   rows.flatMap((x) => x[1]).forEach((s, i) => bars[i].style.setProperty('--h', Math.round(s.hull) + '%'));
 };
-$('c0').onclick = flyOut;
+$('cg').onclick = flyOut;
+$('flat').onclick = flyMap;
+$('c0').onclick = () => {
+  const { g } = home();
+  if (g) visit(g.id);
+};
 $('c1').onclick = () => {
   const { s } = home();
   if (s) visit(s.id);
@@ -60,20 +67,24 @@ $('fight').onclick = () => {
 };
 
 export const hud = () => {
-  const { s, p } = home(),
+  const { g, s, p } = home(),
     id = Object.keys(G.fights)[0];
   put($('time'), stamp(G.t));
   lights();
   showLevel();
   panel();
+  $('c0').hidden = !g;
   $('c1').hidden = !s;
   $('c2').hidden = !p;
   $('fight').hidden = !id;
+  $('flat').hidden = !!g;
+  $('flat').setAttribute('aria-pressed', String(mapped() > 0.5));
   ball.hidden = !LAY.horizon;
+  if (g) put($('c0'), '/ ' + g.name);
   if (s) put($('c1'), '/ ' + s.name);
   if (p) put($('c2'), '/ ' + p.name.split(' ').pop());
   if (id) put($('fight'), 'Battle at ' + BODY[id].name);
-  ['c0', 'c1', 'c2'].forEach((c, i) => $(c).classList.toggle('on', i === (p ? 2 : s ? 1 : 0)));
+  ['cg', 'c0', 'c1', 'c2'].forEach((c, i) => $(c).classList.toggle('on', i === (p ? 3 : s ? 2 : g ? 1 : 0)));
 };
 
 export const ended = () => {
@@ -98,6 +109,6 @@ $('again').onclick = () => {
   newWar();
   $('end').hidden = true;
   speed(G.sp);
-  flyOut();
+  visit(SECTORS[0].id);
   cv.focus();
 };

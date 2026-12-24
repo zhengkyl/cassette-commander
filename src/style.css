@@ -56,6 +56,14 @@ canvas:focus-visible {
     transition: none !important;
   }
 }
+#dust {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
 #map {
   position: absolute;
   inset: 0;
@@ -175,6 +183,7 @@ canvas:focus-visible {
   color: var(--dim);
 }
 #opts button:hover,
+#opts [aria-pressed='true'],
 #opts [aria-expanded='true'] {
   color: var(--ui);
 }

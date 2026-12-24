@@ -1,8 +1,8 @@
 import { add, type Axes, cross, dot, len, mix, ramp, sub, TAU, unit, type Vec } from '../maths.ts';
 import { C } from '../settings.ts';
 import { cam, eye, R, see, type Seen, U, V } from './camera.ts';
-import { balls, type Mark } from './marks.ts';
-import { cx, cy, g, H } from './stage.ts';
+import { balls, bodies, type Mark } from './marks.ts';
+import { cx, cy, g, H, W } from './stage.ts';
 import { G } from '../war/fleets.ts';
 import { BODY, STARS, where } from '../war/galaxy.ts';
 
@@ -25,6 +25,35 @@ export const line = (pts: Vec[]) => {
     else g.moveTo(q[0], q[1]);
     on = true;
   }
+};
+
+// a straight line that may run past the camera: cut off where it would go behind, and then at the edges of the screen
+export const long = (a: Vec, b: Vec) => {
+  const depth = (p: Vec) => dot(sub(p, eye), V) + cam.d,
+    near = cam.d * 0.05,
+    [da, db] = [depth(a), depth(b)];
+  if (da < near && db < near) return;
+  const cut = mix(a, b, (near - da) / (db - da)),
+    p = see(da < near ? cut : a),
+    q = see(db < near ? cut : b);
+  if (!p || !q) return;
+  let [from, to] = [0, 1];
+  for (const [i, most] of [
+    [0, W],
+    [1, H],
+  ]) {
+    const way = q[i] - p[i],
+      ends = [(-20 - p[i]) / way, (most + 20 - p[i]) / way];
+    if (!way) {
+      if (p[i] < -20 || p[i] > most + 20) return;
+      continue;
+    }
+    from = Math.max(from, Math.min(...ends));
+    to = Math.min(to, Math.max(...ends));
+  }
+  if (from >= to) return;
+  g.moveTo(p[0] + (q[0] - p[0]) * from, p[1] + (q[1] - p[1]) * from);
+  g.lineTo(p[0] + (q[0] - p[0]) * to, p[1] + (q[1] - p[1]) * to);
 };
 
 // draw only the stretches of a line where `shown` holds
@@ -85,6 +114,7 @@ export const SYSTEM = 1.35,
 
 // where a star or planet is on screen. From too far out to tell them apart, a planet's star stands for it
 export const disc = (id: string): Mark | null => {
+  if (!BODY[id]) return bodies.find((q) => q.b === id) ?? null; // a sector
   const star = STARS[BODY[id].star],
     s = see(star.at);
   if (s && SYSTEM * s[2] < APART) id = star.id;

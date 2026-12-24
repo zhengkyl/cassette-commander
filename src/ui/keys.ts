@@ -5,7 +5,7 @@ import { setDrag } from './drag.ts';
 import { show } from './menus.ts';
 import { flyChosen, look, nextFleet } from './selection.ts';
 import { roll, turn, zoom } from '../view/camera.ts';
-import { back } from '../view/flight.ts';
+import { back, flyMap } from '../view/flight.ts';
 import { remeasure } from '../view/labels.ts';
 import { cv, size } from '../view/stage.ts';
 import { G } from '../war/fleets.ts';
@@ -16,6 +16,7 @@ const KEYS: Record<string, () => void> = {
   f: flyChosen,
   Backspace: back,
   h: nextLevel,
+  m: flyMap,
   q: () => roll(-0.12),
   e: () => roll(0.12),
   ArrowLeft: () => turn(-13, 0),

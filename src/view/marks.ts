@@ -9,7 +9,7 @@ export interface Mark {
   r: number;
 }
 
-// a star or planet
+// a star, a planet or a sector
 export interface Spot extends Mark {
   b: string;
 }

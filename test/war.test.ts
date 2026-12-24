@@ -4,6 +4,7 @@ import test from 'node:test';
 import { len, sub } from '../src/maths.ts';
 import { fresh, G, GOAL, newWar, posOf, send, setWar } from '../src/war/fleets.ts';
 import { type Side, PLANETS, STARS, where } from '../src/war/galaxy.ts';
+import { jumps, SECTORS } from '../src/war/milkyway.ts';
 import { title } from '../src/war/names.ts';
 import { step } from '../src/war/time.ts';
 
@@ -30,6 +31,11 @@ test('the cluster is the same every time', () => {
     where('p0-0', 0).map((x) => x.toFixed(4)),
     ['-7.9085', '7.2548', '-11.5515'],
   );
+});
+
+test('jump gates join every sector', () => {
+  assert.equal(SECTORS.length, 170);
+  assert.ok(jumps(0).every((n) => n < 40));
 });
 
 test('a war begins with one fleet a side under way', () => {

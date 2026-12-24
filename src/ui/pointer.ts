@@ -43,7 +43,7 @@ const busiest = (id: string) => {
 const aim = (d: Press, e: PointerEvent) => {
   const foe = groups.find((q) => q.side === 'them' && Math.hypot(q.x - e.clientX, q.y - e.clientY) < 22);
   const body = under(e.clientX, e.clientY, 22, true),
-    b = body && 'b' in body ? body.b : foe && G.ships[foe.ids[0]].loc.b,
+    b = body && 'b' in body && BODY[body.b] ? body.b : foe && G.ships[foe.ids[0]].loc.b,
     lifting = e.shiftKey && !!d.base;
   d.to = b && !lifting ? { b: busiest(b), p: [0, 0, 0], hit: true } : freePoint(d, e.clientX, e.clientY, lifting);
   redraw();
