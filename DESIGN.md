@@ -51,9 +51,9 @@ What shows depends on how far out you are, then on what is selected. Anything th
 
 ## Rules learned by trying
 
-- **A click selects and never moves the view.** A double-click goes there, and follows anything that moves. Following ends when something else is selected, or the view is panned away. The wheel never ends it, except while aiming an order, so that an order can zoom in on somewhere else. F does the same as a double-click, and with nothing selected it centers the planet, system or cluster you are in.
-- **The view turns around the origin.** That is what you follow, or else the first of these that is on screen and no more than three times as deep as the view: the selection, the middle of the planet, system or cluster you are in, and the middle of the screen. The origin never jumps: changing it does not move the view.
-- **Three marks.** Brackets are the selection, a broken circle is what you follow, and a level ring on an axis is the origin, shown while turning. An arrow near the edge of the screen points to a selection that is out of sight.
+- **A click selects and never moves the view.** A double-click goes there, and follows anything that moves. Following ends when something else is selected, or the view is panned away. The wheel never ends it, except while aiming an order, so that an order can zoom in on somewhere else. F does the same as a double-click, and with nothing selected it centers the planet, system, cluster or galaxy you are in.
+- **The view turns around the origin.** That is what you follow, or else the first of these that is on screen and no more than three times as deep as the view: the selection, the middle of the planet, system, cluster or galaxy you are in, and the middle of the screen. The origin never jumps: changing it does not move the view.
+- **Three marks.** Brackets are the selection, a broken circle is what you follow, and a ball is the origin, shown while turning. The ball is always the same size, about as big as one that would roll under the pointer at the speed the view turns, and its bright point is what you hold: the side facing you, wherever the pointer is. An arrow near the edge of the screen points to a selection that is out of sight.
 - **Zooming never slides the view.** What you follow keeps its place on screen. Otherwise what is under the pointer does, or over nothing, the origin. Zooming in and out follow the same rule, so one undoes the other.
 - **The middle button always turns the view**, even from your own ships, where the left button gives an order. **The right button is for the camera, never for orders:** a drag moves the view and a click deselects.
 - **The horizon moves only when you do.** Auto leans to each system as you fly in. It can also be locked to the cluster or left free. Auto is level with the system whenever the gravity mesh shows, so the orbits lie flat on it.
@@ -109,7 +109,7 @@ The levels are galaxy, sector, system and planet. What used to be the cluster is
 
 ## Tried and dropped
 
-3D influence surfaces, contour, band and gas fills, arcs for orders, a mesh per zoom level, zoom-dependent well depths, the camera that picked its own pivot, attaching as a state separate from the selection, commanders drawn by code or from a 3D head, and actions shown on a line beside the dot or a ring around it.
+Other ways to turn the view: holding whatever is under the pointer, on a ball or on the disc, since then the same drag goes different ways and you cannot tell which before you press; turning less from straight above; tipping over freely there and levelling out afterwards; and an arcball, which never comes level. 3D influence surfaces, contour, band and gas fills, arcs for orders, a mesh per zoom level, zoom-dependent well depths, the camera that picked its own pivot, attaching as a state separate from the selection, commanders drawn by code or from a 3D head, and actions shown on a line beside the dot or a ring around it.
 
 ## Known gaps and ideas
 

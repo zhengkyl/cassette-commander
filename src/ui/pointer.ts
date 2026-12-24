@@ -4,7 +4,7 @@ import { add, clamp, dot, sub, unit, type Vec, Z } from '../maths.ts';
 import { drag, gunners, type Pinch, type Press, setDrag, setGunners, setHover, type Target } from './drag.ts';
 import { panel } from './hud.ts';
 import { look, pick } from './selection.ts';
-import { cam, detach, eye, home, origin, pan, push, R, roll, see, turn, U, V, zoom } from '../view/camera.ts';
+import { cam, detach, eye, facing, home, origin, pan, push, R, roll, see, turn, U, V, zoom } from '../view/camera.ts';
 import { flyBody, flyShips } from '../view/flight.ts';
 import { type Hit, isFoe, REACH, same, under } from '../view/marks.ts';
 import { cv, cx, cy, F, redraw } from '../view/stage.ts';
@@ -97,6 +97,7 @@ cv.addEventListener('pointerdown', (e) => {
     sector = sectorAt(hit),
     lends = !!sector && G.front.posts[sector.i].us > 0 && !e.button && !e.shiftKey,
     kind = own ? 'order' : lends ? 'lend' : e.button === 2 || e.shiftKey ? 'pan' : 'turn';
+  const about = kind === 'turn' ? origin() : undefined;
   setDrag({
     kind,
     x: e.clientX,
@@ -108,7 +109,8 @@ cv.addEventListener('pointerdown', (e) => {
     moved: false,
     ids: !own ? [] : hit.on && !e.shiftKey && hit.ids.every((i) => G.sel.includes(i)) ? G.sel.slice() : hit.ids,
     baseY: 0,
-    about: kind === 'turn' ? origin() : undefined,
+    about,
+    held: about && facing(about),
   });
   redraw();
 });

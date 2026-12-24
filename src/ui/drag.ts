@@ -26,6 +26,7 @@ export interface Press {
   baseY: number;
   about?: Anchor; // the origin, while turning
   way?: number[]; // the sectors a fleet would go through
+  held?: Vec; // and the way from there to the point held on the ball around it
 }
 
 interface Fingers {
@@ -62,7 +63,7 @@ export const setGunners = (ids: number[] | null) => {
 // a fleet being sent to another sector
 export const lending = () => (drag?.kind === 'lend' && drag.moved && drag.way ? { x: drag.x, y: drag.y, way: drag.way } : null);
 
-export const turning = () => (drag?.kind === 'turn' ? drag.about : undefined);
+export const turning = () => (drag?.kind === 'turn' ? { about: drag.about, held: drag.held } : undefined);
 
 // the order being aimed or thought about, if there is one
 export interface Order {
