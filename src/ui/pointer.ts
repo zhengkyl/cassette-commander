@@ -1,10 +1,10 @@
 // ---------- pointer. A click selects and never moves the view, a double-click goes there and follows. Drag turns, the wheel
-// zooms, right-drag moves, a right-click deselects. On the map of the galaxy any drag but the middle button's moves. Dragging your own ships gives an order; the middle button turns even there
+// zooms, right-drag moves, a right-click deselects. Dragging your own ships gives an order; the middle button turns even there
 import { add, clamp, dot, sub, unit, type Vec, Z } from '../maths.ts';
 import { drag, gunners, type Pinch, type Press, setDrag, setGunners, setHover, type Target } from './drag.ts';
 import { panel } from './hud.ts';
 import { look, pick } from './selection.ts';
-import { cam, detach, eye, home, mapped, origin, pan, push, R, roll, see, turn, U, V, zoom } from '../view/camera.ts';
+import { cam, detach, eye, home, origin, pan, push, R, roll, see, turn, U, V, zoom } from '../view/camera.ts';
 import { flyBody, flyShips } from '../view/flight.ts';
 import { type Hit, isFoe, REACH, same, under } from '../view/marks.ts';
 import { cv, cx, cy, F, redraw } from '../view/stage.ts';
@@ -96,7 +96,7 @@ cv.addEventListener('pointerdown', (e) => {
     own = !!hit && 'ids' in hit && hit.side === 'us' && !e.button,
     sector = sectorAt(hit),
     lends = !!sector && G.front.posts[sector.i].us > 0 && !e.button && !e.shiftKey,
-    kind = own ? 'order' : lends ? 'lend' : e.button === 2 || e.shiftKey || (!e.button && mapped()) ? 'pan' : 'turn';
+    kind = own ? 'order' : lends ? 'lend' : e.button === 2 || e.shiftKey ? 'pan' : 'turn';
   setDrag({
     kind,
     x: e.clientX,

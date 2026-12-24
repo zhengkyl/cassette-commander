@@ -3,7 +3,7 @@
 import { add, len, mul, sub, TAU, type Vec } from '../maths.ts';
 import { TEXT } from '../text.ts';
 import type { Side } from './galaxy.ts';
-import { type Link, linksFor, PLACES, type Shape } from './shapes.ts';
+import { fits, linksFor } from './links.ts';
 
 export const KPC = 1000, // units of length to a kiloparsec
   RIM = 15 * KPC,
@@ -20,7 +20,7 @@ export interface Sector {
 }
 
 // its own dice, so that the sector you play in stays as it is
-let seed = 5;
+let seed = 9;
 const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296,
   bell = () => rnd() + rnd() + rnd() - 1.5;
 
@@ -70,17 +70,20 @@ const somewhere = (): Vec => {
 
 // ---------- sectors
 const COUNT = 170,
-  APART = 1.15 * KPC,
-  spots: Vec[] = [[0, 0, 0]];
-while (spots.length < COUNT) {
-  const p = somewhere();
-  if (len(sub(p, MIDDLE)) < 14.4 * KPC && spots.every((q) => len(sub(p, q)) > APART)) spots.push(p);
+  spots: Vec[] = [[0, 0, 0]],
+  polar = ([x, y]: Vec) => ({ r: Math.hypot(x - MIDDLE[0], y - MIDDLE[1]) / KPC, b: Math.atan2(MIDDLE[0] - x, MIDDLE[1] - y) }),
+  nearestArm = (r: number, b: number) => WINDS.map((_, arm) => ({ arm, off: aside(arm, r, b) })).reduce((x, y) => (y.off < x.off ? y : x));
+// they crowd closer if they have to
+for (let apart = 1.15 * KPC; spots.length < COUNT; apart *= 0.9995) {
+  const [r, b] = [Math.sqrt(rnd()) * 14.2, rnd() * TAU],
+    p = disc(b, r, bell() * 0.13);
+  if (r > 2.2 && fits(r, nearestArm(r, b).off) && spots.every((q) => len(sub(p, q)) > apart)) spots.push(p);
 }
 const holder = ([x, y]: Vec): Side | '' => {
   const lean = x + 1100 * Math.sin(y / 2600);
   return Math.abs(x) > 11500 ? '' : lean < 700 ? 'us' : 'them';
 };
-export let SECTORS: Sector[] = spots.map((at, i) => ({
+export const SECTORS: Sector[] = spots.map((at, i) => ({
   id: 'g' + i,
   i,
   name: i ? TEXT.galaxy.sector.replace('{n}', String(i + 1)) : TEXT.galaxy.home,
@@ -92,35 +95,16 @@ export const sectorOf = (id: string | null | undefined) => (id?.[0] === 'g' ? SE
 export const nearestSector = (p: Vec) => SECTORS.reduce((a, b) => (len(sub(p, b.at)) < len(sub(p, a.at)) ? b : a));
 
 // ---------- jump gates
-const every = spots.map((_, i) => i),
-  polar = ([x, y]: Vec) => ({ r: Math.hypot(x - MIDDLE[0], y - MIDDLE[1]) / KPC, b: Math.atan2(MIDDLE[0] - x, MIDDLE[1] - y) }),
-  nearestArm = (r: number, b: number) => WINDS.map((_, arm) => ({ arm, off: aside(arm, r, b) })).reduce((x, y) => (y.off < x.off ? y : x));
-// each shape of the network keeps sectors to certain places. They crowd closer if they have to
-const layOut = (shape: Shape): Vec[] => {
-  seed = 9;
-  const list = [spots[0]];
-  for (let apart = APART; list.length < COUNT; apart *= 0.9995) {
-    const [r, b] = [Math.sqrt(rnd()) * 14.2, rnd() * TAU],
-      p = disc(b, r, bell() * 0.13);
-    if (r > 2.2 && PLACES[shape](r, b, nearestArm(r, b).off) && list.every((q) => len(sub(p, q)) > apart)) list.push(p);
-  }
-  return list;
-};
-export let LINKS: Link[] = [],
-  // the gates of each sector: the link they are on, and the sector they lead to
-  NEXT: { link: number; to: number }[][] = [];
-export const setShape = (shape: Shape) => {
-  const at = layOut(shape),
-    flat = at.map(polar);
-  SECTORS = SECTORS.map((s, i) => ({ ...s, at: at[i], side: holder(at[i]) }));
-  LINKS = linksFor(shape, {
-    at,
-    out: flat.map(({ r }) => r),
-    round: flat.map(({ b }) => b),
-    arm: flat.map(({ r, b }) => nearestArm(r, b).arm),
-  });
-  NEXT = every.map((i) => LINKS.flatMap(({ a, b }, link) => (a === i ? [{ link, to: b }] : b === i ? [{ link, to: a }] : [])));
-};
+const every = SECTORS.map((s) => s.i),
+  flat = spots.map(polar);
+export const LINKS = linksFor({
+  at: spots,
+  out: flat.map(({ r }) => r),
+  round: flat.map(({ b }) => b),
+  arm: flat.map(({ r, b }) => nearestArm(r, b).arm),
+});
+// the gates of each sector: the link they are on, and the sector they lead to
+export const NEXT = every.map((i) => LINKS.flatMap(({ a, b }, link) => (a === i ? [{ link, to: b }] : b === i ? [{ link, to: a }] : [])));
 export const linkOf = (id: string | null | undefined) => (id?.[0] === 'l' ? Number(id.slice(1)) : -1);
 
 // how many jumps away every sector is, through sectors that are `open` and gates that `work`, and the one before it on the way

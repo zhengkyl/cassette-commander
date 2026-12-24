@@ -79,7 +79,8 @@ test('it starts, draws and logs no errors at every zoom level', async () => {
       for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 60) n++;
       return n;
     });
-    assert.ok(lit > 2000, `${at}: only ${lit} pixels drawn`);
+    // out at the whole galaxy the stars are on a canvas of their own, and only the first sector's name is on this one
+    assert.ok(lit > (at ? 2000 : 500), `${at}: only ${lit} pixels drawn`);
   }
   assert.deepEqual(errors, []);
 });
@@ -524,20 +525,36 @@ test('inside a system, fleets at other stars show only while you aim an order', 
   assert.deepEqual(errors, []);
 });
 
-test('the shape of the network can be switched out in the galaxy, and only there', async () => {
+test('from furthest out only the stars show, and the network comes up faintly as you zoom in', async () => {
   const { page, errors, frames } = await open();
-  assert.ok(await page.isHidden('#shapes'));
-  await page.click('#cg');
-  for (const shape of ['spokes', 'arms', 'both']) {
-    await page.click(`[data-s=${shape}]`);
-    await frames();
-    assert.equal(await page.getAttribute(`[data-s=${shape}]`, 'aria-pressed'), 'true');
-    assert.equal(await page.evaluate(() => game.G.front.gates.length === game.LINKS.length), true);
-  }
+  await page.mouse.move(5, 400);
+  // how many pixels are in either side's color, however faint
+  const lines = (d: number) =>
+    page
+      .evaluate((d) => {
+        game.goTo({ b: null, p: game.MIDDLE }, d, true, [0, 0.66, -0.75]);
+      }, d)
+      .then(frames)
+      .then(() =>
+        page.evaluate(() => {
+          const c = document.getElementById('map') as HTMLCanvasElement,
+            px = c.getContext('2d')!.getImageData(0, 100, c.width, c.height - 200).data;
+          let [n, most] = [0, 0];
+          for (let i = 0; i < px.length; i += 4)
+            if (Math.abs(px[i] - px[i + 1]) > 30 && px[i + 3] > 30) {
+              n++;
+              most = Math.max(most, px[i + 3]);
+            }
+          return { n, most };
+        }),
+      );
+  assert.equal((await lines(36000)).n, 0);
+  const near = await lines(22000);
+  assert.ok(near.n > 1000 && near.most < 200, JSON.stringify(near));
   assert.deepEqual(errors, []);
 });
 
-test('M shows the galaxy as a flat map, where a drag moves it, and tilts it back', async () => {
+test('M shows the galaxy as a flat map, and a drag or M again tilts it back', async () => {
   const { page, errors, frames } = await open();
   await page.keyboard.press('m');
   await frames();
@@ -545,15 +562,15 @@ test('M shows the galaxy as a flat map, where a drag moves it, and tilts it back
   // the first sector is below the middle
   const [x, y] = await spotAt(page, 'g0');
   assert.ok(Math.abs(x - 640) < 1 && y > 500, String([x, y]));
-  const at = await empty(page),
-    [V, eye] = await page.evaluate(() => [game.cam.V, game.eye]);
+  const at = await empty(page);
   await page.mouse.move(at[0], at[1]);
   await page.mouse.down();
-  await page.mouse.move(at[0] + 60, at[1], { steps: 4 });
+  await page.mouse.move(at[0], at[1] - 120, { steps: 6 });
   await page.mouse.up();
   await frames();
-  assert.deepEqual(await page.evaluate(() => game.cam.V), V);
-  assert.notDeepEqual(await page.evaluate(() => game.eye), eye);
+  assert.equal(await page.evaluate(() => game.mapped()), 0);
+  await page.keyboard.press('m');
+  await frames();
   await page.click('#flat');
   assert.equal(await page.evaluate(() => game.mapped()), 0);
   // going into a sector from the map tilts the view as well

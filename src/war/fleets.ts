@@ -1,7 +1,6 @@
 import { add, clamp, cross, dot, len, mix, mul, ramp, spin, sub, TAU, unit, type Vec, X, Y, Z } from '../maths.ts';
 import { TEXT } from '../text.ts';
 import { type Front, freshFront } from './front.ts';
-import { setShape } from './milkyway.ts';
 import { BODY, isStar, L, nearest, PLANETS, type Side, STARS, where } from './galaxy.ts';
 
 // a place: beside a body, or a spot in space when b is null
@@ -168,11 +167,10 @@ export const GOAL = Math.ceil((PLANETS.length * 2) / 3);
 export let G: War; // everything that changes, as plain data
 export const setWar = (war: War) => {
   G = war;
-  setShape(war.front.shape);
 };
 
 export const fresh = (): War => ({
-  v: 8,
+  v: 9,
   t: 24 * 11 + 9,
   sp: 3,
   keep: 3,

@@ -8,8 +8,7 @@ import { ACTIONS, actionsFor, fireOn, type Name } from '../src/war/actions.ts';
 import { FLEETS, fresh, G, GOAL, newWar, posOf, send, setWar, SQUADS } from '../src/war/fleets.ts';
 import { dispatch, freshFront, orderGate, passed, toGo, travel, wayFor } from '../src/war/front.ts';
 import { type Side, PLANETS, STARS, where } from '../src/war/galaxy.ts';
-import { LINKS, NEXT, SECTORS } from '../src/war/milkyway.ts';
-import { SHAPES } from '../src/war/shapes.ts';
+import { NEXT, SECTORS } from '../src/war/milkyway.ts';
 import { title } from '../src/war/names.ts';
 import { answer, choices, might } from '../src/war/strategies.ts';
 import { step } from '../src/war/time.ts';
@@ -432,30 +431,12 @@ test('a fleet calls once when it is badly losing a battle, and an answer pulls i
   );
 });
 
-test('every shape of the network joins all the sectors, lets your fleets reach the first, and comes back with a saved war', () => {
-  for (const shape of SHAPES) {
-    const f = freshFront(shape),
-      seen = new Set([0]);
-    assert.equal(f.gates.length, LINKS.length);
-    for (const i of seen) for (const { to } of NEXT[i]) seen.add(to);
-    assert.equal(seen.size, 170, shape);
-    assert.deepEqual(SECTORS[0].at, [0, 0, 0]);
-    assert.ok(f.posts.filter((p, i) => i && p.us > 0 && wayFor(f, 'us', i, 0).length > 1).length > 4, shape);
-  }
-  const [gates, saved] = [LINKS, { ...fresh(), front: freshFront('arms') }];
-  newWar();
-  assert.equal(G.front.gates.length, LINKS.length);
-  assert.notEqual(LINKS.length, saved.front.gates.length);
-  setWar(saved);
-  assert.deepEqual(LINKS, gates);
-  newWar();
-});
-
 test('gates join every sector, and fleets do not pass through enemy ones', () => {
   const seen = new Set([0]);
   for (const i of seen) for (const { to } of NEXT[i]) seen.add(to);
   assert.equal(seen.size, SECTORS.length);
   const f = freshFront();
+  assert.ok(f.posts.filter((p, i) => i && p.us > 0 && wayFor(f, 'us', i, 0).length > 1).length > 4, 'fleets can reach the first sector');
   for (const { i } of SECTORS) for (const j of wayFor(f, 'us', 0, i).slice(1, -1)) assert.ok(f.posts[j].theirs < 1, `${j} is the enemy's`);
 });
 
@@ -525,7 +506,7 @@ test('work on a gate needs a fleet at one of its ends, and a fleet on its way st
 
 test('stripping every other sector wins the home sector and loses ground elsewhere', () => {
   const ours = (strip: boolean, dice: number) => {
-    const f = freshFront('both', dice),
+    const f = freshFront(dice),
       start = f.day;
     if (strip) f.posts.forEach((p, i) => i && Array.from({ length: p.us }).forEach(() => dispatch(f, 'us', i, 0, start * 24)));
     for (let d = start; d < start + 180; d++) passed(f, d * 24);

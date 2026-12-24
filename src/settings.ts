@@ -30,10 +30,6 @@ export const SWATCH = [
 ] as const;
 export const C = Object.fromEntries(ROLES) as Record<Role, string>;
 
-// MOCK: how much of the network shows while you look at the galaxy from the side
-export const NETS = ['front', 'dots', 'stars', 'lines'] as const;
-export const MOCK = { net: 'front' as (typeof NETS)[number] };
-
 // what is drawn, and how strongly influence is
 export const LAY = {
   strength: 35,

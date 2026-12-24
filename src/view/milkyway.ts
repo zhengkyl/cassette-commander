@@ -1,5 +1,5 @@
 // ---------- the galaxy from outside: its sectors, the jump gates that join them, and the fleets at each
-import { C, MOCK, type Role } from '../settings.ts';
+import { C, type Role } from '../settings.ts';
 import { fill, TEXT } from '../text.ts';
 import { hover, lending } from '../ui/drag.ts';
 import { cam, EDGE, eye, mapped, see, type Seen } from './camera.ts';
@@ -13,34 +13,36 @@ import { ARMS, LINKS, nearestSector, NEXT, reach, type Sector, SECTORS, WIDE } f
 import { span } from '../war/names.ts';
 import { add, cross, mix, mul, ramp, sub, TAU, unit, type Vec, Z } from '../maths.ts';
 
-// ---------- how much shows. Tilted and from far out the galaxy is there to look at, so only a little of the network does. All of
-// it does on the map, as you come closer, and while you send a fleet. Whatever is a few jumps from the pointer always does
+// ---------- how much shows. The map and the view from the side are opposites: on the map the network is bright and the stars are
+// faint, and from the side it is the other way round. From furthest out there are only stars. What is a few jumps from the pointer
+// is always bright, and so is everything while you send a fleet or are close enough to see fleets
+const FAINT = 0.35;
 let all = 1, // how much of the whole network
-  map = 0,
-  around: number[] = [], // how much of each sector's surroundings, for the pointer
-  live = new Set<number>(); // sectors where the sides meet
-const isFront = (a: Post, b: Post) => (a.ours > 0 && b.theirs > 0) || (a.theirs > 0 && b.ours > 0);
+  around: number[] = []; // how much of each sector's surroundings, for the pointer
 const reveal = () => {
-  const { posts, gates } = G.front,
-    yes = () => true,
+  const { gates } = G.front,
     on =
       hover &&
       SECTORS.map((s) => ({ i: s.i, q: see(s.at) }))
         .map(({ i, q }) => ({ i, far: q ? Math.hypot(q[0] - hover![0], q[1] - hover![1]) : 1e9 }))
         .reduce((a, b) => (b.far < a.far ? b : a)),
-    from = on && on.far < REACH ? on.i : G.look?.[0] === 'g' ? Number(G.look.slice(1)) : -1;
-  map = mapped();
-  all = Math.max(map, ramp(17000, 10000, cam.d), lending() || MOCK.net === 'lines' ? 1 : 0);
-  around = from < 0 ? [] : reach(from, yes, (l) => !gates[l].down).far.map((n) => [1, 1, 0.7, 0.35][n] ?? 0);
-  live = new Set(LINKS.flatMap(({ a, b }, i) => (!gates[i].down && isFront(posts[a], posts[b]) ? [a, b] : [])));
+    from = on && on.far < REACH ? on.i : G.look?.[0] === 'g' ? Number(G.look.slice(1)) : -1,
+    side = FAINT * ramp(34000, 25000, cam.d) + (1 - FAINT) * ramp(11000, 6500, cam.d);
+  all = lending() ? 1 : side + (1 - side) * mapped();
+  around =
+    from < 0
+      ? []
+      : reach(
+          from,
+          () => true,
+          (l) => !gates[l].down,
+        ).far.map((n) => [1, 1, 0.7, 0.35][n] ?? 0);
 };
 const linkShows = (i: number) => {
-  const { a, b } = LINKS[i],
-    front = MOCK.net === 'front' && live.has(a) && live.has(b) && isFront(G.front.posts[a], G.front.posts[b]);
-  return Math.max(all, Math.min(around[a] ?? 0, around[b] ?? 0), front || G.look === 'l' + i ? 1 : 0);
+  const { a, b } = LINKS[i];
+  return Math.max(all, Math.min(around[a] ?? 0, around[b] ?? 0), G.look === 'l' + i ? 1 : 0);
 };
-const sectorShows = (i: number) =>
-  Math.max(all, around[i] ?? 0, !i || MOCK.net === 'dots' || (MOCK.net === 'front' && live.has(i)) ? 1 : 0);
+const sectorShows = (i: number) => Math.max(all, around[i] ?? 0, i ? 0 : 1);
 
 // ---------- the network. Each half of a link has the color of whoever holds the sector at that end, so the front is wherever two
 // colors meet, and the bright links are the ones fought over. An arrowhead points the way it moved over the last month
@@ -58,12 +60,12 @@ const drawLinks = (a: number) => {
       strokes.set(key, o);
       o.halves.push({ from, to });
     },
-    arrows: { at: Vec; way: Vec; col: string }[] = [];
+    arrows: { at: Vec; way: Vec; col: string; a: number }[] = [];
   LINKS.forEach((l, i) => {
     const [p, q] = [posts[l.a], posts[l.b]],
       [A, B] = [SECTORS[l.a].at, SECTORS[l.b].at],
       { down, hp, job } = gates[i],
-      front = isFront(p, q),
+      front = (p.ours > 0 && q.theirs > 0) || (p.theirs > 0 && q.ours > 0),
       shows = linkShows(i),
       // where the colors meet: nearer to whoever is being pushed back
       meet = mix(A, B, 0.5 + (tint(p) === tint(q) ? 0 : (lean(p) + lean(q)) * (lean(p) >= lean(q) ? 0.18 : -0.18))),
@@ -81,11 +83,11 @@ const drawLinks = (a: number) => {
     }
     if (job) crossing(A, B, a * shows, C[job.side === 'us' ? 'orders' : 'them'], job.kind === 'mend');
     else if (down) crossing(A, B, a * shows, C.names);
-    if (front && !down && past[0] && all > 0.5) {
+    if (front && !down && past[0]) {
       const moved = lean(p) + lean(q) - past[0][l.a] - past[0][l.b];
       if (Math.abs(moved) > 0.5) {
         const toB = lean(p) > lean(q) === moved > 0;
-        arrows.push({ at: meet, way: toB ? sub(B, A) : sub(A, B), col: C[moved > 0 ? 'us' : 'them'] });
+        arrows.push({ at: meet, way: toB ? sub(B, A) : sub(A, B), col: C[moved > 0 ? 'us' : 'them'], a: a * shows });
       }
     }
   });
@@ -95,7 +97,7 @@ const drawLinks = (a: number) => {
     for (const h of o.halves) long(h.from, h.to);
     g.stroke();
   }
-  for (const o of arrows) arrowhead(o.at, o.way, o.col, a);
+  for (const o of arrows) arrowhead(o.at, o.way, o.col, o.a);
 };
 
 // two points a little way apart along a line on screen, as where it is and which way it goes
@@ -240,17 +242,17 @@ const drawSector = (s: Sector, q: Seen, a: number, at: Sector) => {
       sight: busy && p.us && detail ? undefined : 'far', // only battles of yours are named
     };
   if (!inside) {
-    // on the map a sector is a square in the color of whoever holds it, as beside its name
+    // from out here a sector is a square in the color of whoever holds it, as beside its name
     g.globalAlpha = shows;
     const held = holds(p),
-      flat = Math.max(map * (1 - detail), all < 0.5 && MOCK.net === 'dots' ? 0.7 : 0),
+      flat = 1 - detail,
       r = 1.3 + detail * 0.9 + flat * 1.7;
     g.fillStyle = flat > 0.3 ? (held === 'mixed' ? C.names : held ? C[held] : C.gates) : C.stars;
     g.beginPath();
     if (flat > 0.3) g.rect(q[0] - r, q[1] - r, r * 2, r * 2);
     else g.arc(q[0], q[1], r, 0, TAU);
     g.fill();
-    if (map > 0.5 && busy && !detail) burst(q[0], q[1], map);
+    if (busy && !detail) burst(q[0], q[1], shows);
   }
   if (detail) {
     if (busy) burst(q[0], y, detail);
@@ -319,7 +321,7 @@ export const drawGalaxy = (a: number, t: number) => {
   drawLoan();
   for (const { name, at } of ARMS) {
     const q = see(at),
-      far = ramp(14000, 22000, cam.d) * (MOCK.net === 'lines' ? 1 : map); // up close they would only be in the way
+      far = ramp(14000, 22000, cam.d) * mapped(); // up close they would only be in the way
     if (q && far) tag(q[0], q[1], 0, name, 2, { a: 0.45 * far });
   }
 };
