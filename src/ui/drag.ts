@@ -18,6 +18,7 @@ export interface Press {
   x0: number;
   y0: number;
   button: number;
+  t: number; // when it was pressed
   hit: Hit | null;
   moved: boolean;
   ids: number[];
@@ -53,7 +54,10 @@ export const setHover = (at: [number, number] | null) => {
   hover = at;
 };
 
-export const turning = () => (drag?.kind === 'turn' ? { about: drag.about, held: drag.held } : undefined);
+// a press may still be a click, and select something else to turn around. It counts as turning once it moves or is held this long
+export const HOLD = 250;
+export const turning = () =>
+  drag?.kind === 'turn' && (drag.moved || performance.now() - drag.t >= HOLD) ? { about: drag.about, held: drag.held } : undefined;
 
 // the order being aimed, if there is one
 export interface Order {

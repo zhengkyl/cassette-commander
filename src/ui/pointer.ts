@@ -1,7 +1,7 @@
 // ---------- pointer. A click selects and never moves the view, a double-click goes there and follows. Drag turns, the wheel
 // zooms, right-drag moves, a right-click deselects. Dragging your own ships gives an order; the middle button turns even there
 import { add, clamp, dot, sub, unit, type Vec, Z } from '../maths.ts';
-import { drag, type Pinch, type Press, setDrag, setHover, type Target } from './drag.ts';
+import { drag, HOLD, type Pinch, type Press, setDrag, setHover, type Target } from './drag.ts';
 import { panel } from './hud.ts';
 import { look, pick } from './selection.ts';
 import { cam, detach, eye, facing, home, origin, pan, push, R, roll, see, turn, U, V, zoom } from '../view/camera.ts';
@@ -91,6 +91,7 @@ cv.addEventListener('pointerdown', (e) => {
     x0: e.clientX,
     y0: e.clientY,
     button: e.button,
+    t: performance.now(),
     hit,
     moved: false,
     ids: !own ? [] : hit.on && !e.shiftKey && hit.ids.every((i) => G.sel.includes(i)) ? G.sel.slice() : hit.ids,
@@ -98,6 +99,7 @@ cv.addEventListener('pointerdown', (e) => {
     about,
     held: about && facing(about),
   });
+  if (about) setTimeout(redraw, HOLD + 10); // the ball comes up
   redraw();
 });
 cv.addEventListener('pointermove', (e) => {

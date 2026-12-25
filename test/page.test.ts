@@ -14,7 +14,8 @@ type Game = typeof import('../src/view/camera.ts') &
   typeof import('../src/war/galaxy.ts') &
   typeof import('../src/war/milkyway.ts') &
   typeof import('../src/settings.ts') &
-  typeof import('../src/ui/clock.ts');
+  typeof import('../src/ui/clock.ts') &
+  typeof import('../src/ui/drag.ts');
 declare const game: Game;
 const MODULES = [
   'view/camera',
@@ -22,6 +23,7 @@ const MODULES = [
   'view/marks',
   'view/mesh',
   'view/stage',
+  'ui/drag',
   'war/fleets',
   'war/galaxy',
   'war/milkyway',
@@ -187,6 +189,27 @@ test('the wheel keeps what is under the pointer there', async () => {
     const now = await page.evaluate((id) => game.see((game.BODY[id] as import('../src/war/galaxy.ts').Star).at)!.slice(0, 2), star.id);
     near(now, star.q, 1, 'the star under the pointer');
   }
+});
+
+test('the ball shows for a drag or a hold, but not for a click', async () => {
+  const { page } = await open();
+  const [x, y] = await empty(page);
+  const shown = () => page.evaluate(() => !!game.turning());
+  await page.evaluate(() => {
+    (globalThis as any).atPress = undefined;
+    addEventListener('pointerdown', () => ((globalThis as any).atPress = !!game.turning()));
+  });
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  assert.equal(await page.evaluate(() => (globalThis as any).atPress), false, 'on pressing');
+  await page.waitForTimeout(300);
+  assert.ok(await shown(), 'after a hold');
+  await page.mouse.up();
+  assert.ok(!(await shown()), 'after letting go');
+  await page.mouse.down();
+  await page.mouse.move(x + 20, y);
+  assert.ok(await shown(), 'on a drag');
+  await page.mouse.up();
 });
 
 test('with nothing selected, the wheel over nothing zooms on the spot the pointer is on', async () => {
