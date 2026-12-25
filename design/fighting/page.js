@@ -4,22 +4,20 @@
     canvas = $('map'),
     g = canvas.getContext('2d'),
     TAU = Math.PI * 2,
-    COL = { us: '#00F5A0', them: '#FF1230', '': '#FFFFFF' },
-    NOUN = { small: 'small', line: 'line', big: 'big', guns: 'guns', mines: 'mines', shield: 'shield' };
-  let idea,
-    on = true, // whether the idea's rules are
-    mixed = [], // the rules ticked in the sandbox
-    chosen = new Set(), // the fleets selected
-    site = null, // the star selected
-    mode = '', // what the next click on a star does, if not move
+    COL = { us: '#00F5A0', them: '#FF1230', '': '#FFFFFF' };
+  let fight,
+    chosen = new Set(), // the leads selected
     paused = false,
     fast = false,
+    flowing = 'near',
     yaw = 0,
     tilt = 0.42,
     size = 12,
     mid = [0, 0, 0],
     wide = 0,
     high = 0,
+    near = 1, // how far in you have zoomed
+    slide = [0, 0], // and moved across
     hover = null;
 
   // ---------- the view
@@ -32,7 +30,7 @@
   const see = (p) => {
     const [x, y, z] = turn(p),
       k = 70 / (70 + z);
-    return [wide / 2 + x * k * size, high / 2 - y * k * size, k];
+    return [wide / 2 + slide[0] + x * k * size * near, high / 2 + slide[1] - y * k * size * near, k * Math.sqrt(near)];
   };
   const fit = () => {
     const r = canvas.getBoundingClientRect(),
@@ -94,72 +92,45 @@
     text(t, a, b + 13);
   };
 
+  const HOME = 6;
   const drawStar = (s) => {
     const [x, y, k] = see(s.p),
       col = COL[s.own];
     ink('#fff');
     g.beginPath();
-    g.arc(x, y, 3.2 * k, 0, TAU);
+    g.arc(x, y, (s.home ? HOME : 3.2) * k, 0, TAU);
     g.fill();
-    ink(col, s.own ? 2 : 1, s.own ? 1 : 0.5);
-    circle(x, y, 10 * k);
-    if (s.home) circle(x, y, 14 * k);
+    if (!s.own) {
+      ink(col, 1, 0.5);
+      circle(x, y, 10 * k);
+    } else {
+      // a ring for each level of defence, that empties from the outside in. Dashes are a planet cut off from home
+      const n = level(s) + 1,
+        full = (s.hp / strong(s).hp) * n;
+      for (let i = 0; i < n; i++) {
+        const r = (10 + i * 5) * k,
+          part = Math.max(0, Math.min(1, full - i)),
+          dash = s.linked ? [] : [3, 4];
+        ink(col, 1, 0.35, dash);
+        circle(x, y, r);
+        ink(col, 2.4, 1, dash);
+        if (part > 0) circle(x, y, r, 0, TAU * part);
+      }
+    }
     if (s.hold > 0) {
       ink(COL[s.taker], 3);
       circle(x, y, 10 * k, 0, TAU * s.hold);
     }
-    if (W.rules.grow && s.own && s.make > 0) {
-      ink(col, 2.5, 1, [3, 3]);
-      circle(x, y, 18 * k, 0, TAU * s.make);
-    }
-    if (s.fort) {
-      const full = s.fort.hp / s.fort.max,
-        c = COL[s.fort.side];
-      if (s.fort.kind === 'guns') {
-        ink(c, 2.5);
-        for (let i = 0; i < 8; i++) {
-          const a = (i / 8) * TAU;
-          line([x + Math.cos(a) * 17, y + Math.sin(a) * 17], [x + Math.cos(a) * 24, y + Math.sin(a) * 24]);
-        }
-        circle(x, y, 28, 0, TAU * full);
-      } else if (s.fort.kind === 'mines') {
-        ink(c);
-        for (let i = 0; i < s.fort.hp; i++) {
-          const a = i * 2.4,
-            r = 18 + (i % 3) * 7;
-          g.fillRect(x + Math.cos(a) * r - 1.5, y + Math.sin(a) * r - 1.5, 3, 3);
-        }
-      } else {
-        ink('#8CD2FF', 1 + 4 * full);
-        circle(x, y, 27);
-      }
-    }
-    if (s === site) {
-      ink('#fff', 1.5);
-      const r = 20;
-      for (const [i, j] of [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ]) {
-        g.beginPath();
-        g.moveTo(x + i * r, y + j * (r - 6));
-        g.lineTo(x + i * r, y + j * r);
-        g.lineTo(x + i * (r - 6), y + j * r);
-        g.stroke();
-      }
-    }
   };
+  const edge = (s) => (s.own ? 10 + level(s) * 5 : 10);
   const nameStar = (s) => {
     const [x, y] = see(s.p);
     ink('#fff');
-    label(s, s.name, x, y, s.fort ? 28 : s.home ? 14 : 10);
+    label(s, s.name, x, y, edge(s) * see(s.p)[2]);
   };
 
   const drawFleet = (f) => {
     const col = COL[f.side],
-      hidden = W.rules.fog && !f.seen,
       m = see(f.mid ?? f.pos);
     if (chosen.has(f) && f.way.length) {
       ink('#FFD92E', 1.5, 0.9, [5, 5]);
@@ -171,72 +142,50 @@
         a = b;
       }
     }
-    if (hidden) {
-      ink(col, 2);
-      circle(m[0], m[1], 9);
-      text('?', m[0], m[1] + 5, 'center');
-      return;
-    }
-    let low = m[1],
+    let low = 0,
       reach = 0;
     for (const s of f.ships) {
       if (!s.pos) continue;
       const [x, y, k] = see(s.pos),
-        r = KIND[s.kind].size * k * Math.max(0.8, Math.min(1.25, size / 13));
-      low = Math.max(low, y + r);
+        r = (s.lead ? 5 : 2.5) * k * Math.max(0.8, Math.min(1.25, size / 13));
+      low = Math.max(low, y + r - m[1]);
       reach = Math.max(reach, Math.abs(x - m[0]) + r);
-      if (f.charge > 0 || (W.rules.run && f.run > 5)) {
-        ink(col, 1, 0.7);
-        const tail = see(add(s.pos, f.from ?? [0, 0, 0], Math.min(2.4, f.run / 9 + f.charge)));
-        line([x, y], tail);
-      }
-      ink(col, 1.3, f.rout ? 0.5 : 1);
-      if (f.cargo) {
-        g.strokeRect(x - 3.5, y - 3.5, 7, 7);
-        continue;
-      }
+      ink(col, 1.3);
       g.beginPath();
-      g.arc(x, y, r, 0, TAU);
+      if (s.lead) {
+        // a lead is a diamond, and its outline is how much it has left
+        g.moveTo(x, y - r * 1.5);
+        g.lineTo(x + r * 1.2, y);
+        g.lineTo(x, y + r * 1.5);
+        g.lineTo(x - r * 1.2, y);
+        g.closePath();
+      } else g.arc(x, y, r, 0, TAU);
       if (f.side === 'us') g.fill();
       else {
         g.fillStyle = '#000';
         g.fill();
         g.stroke();
       }
-      if (s.lead) {
+      if (s.lead && s.hp < s.max) {
         ink('#fff', 1.6);
-        circle(x, y, r + 4);
+        circle(x, y, r * 1.5 + 4, 0, (TAU * s.hp) / s.max);
       }
     }
-    if (f.cargo) return;
+    if (!f.lead) return;
+    f.box = [m, reach, low];
     if (chosen.has(f)) {
       ink('#FFD92E', 1.6, 1, [4, 4]);
       circle(m[0], m[1], reach + 7);
-    }
-    ink(col, 1, f.rout ? 0.6 : 1);
-    f.box = [m, reach, low - m[1]];
-    const bar = W.rules.tired ? 1 - f.tired : W.rules.nerve ? Math.max(0, f.nerve) : null;
-    if (bar !== null) {
-      ink('#fff', 1, 0.35);
-      line([m[0] - 24, low + 6], [m[0] + 24, low + 6]);
-      ink(bar < 0.35 ? '#FF5A00' : '#fff', 3);
-      line([m[0] - 24, low + 6], [m[0] - 24 + 48 * bar, low + 6]);
-    }
-    if (W.rules.missiles) {
-      ink(col);
-      for (let i = 0; i < Math.floor(f.salvos); i++) g.fillRect(m[0] - 9 + i * 7, low + 4, 4, 7);
     }
     if (crossed(f)) {
       ink('#FFD92E', 2);
       circle(m[0], m[1], reach + 12);
     }
   };
-
   const nameFleet = (f) => {
-    const [m, reach, low] = f.box,
-      bar = W.rules.tired || W.rules.nerve || W.rules.missiles;
-    ink(COL[f.side], 1, f.rout ? 0.6 : 1);
-    label(f, f.name === 'New ships' ? `${f.ships.length}` : `${f.name} ${f.ships.length}`, m[0], m[1], reach, low + (bar ? 12 : 0));
+    const [m, reach, low] = f.box;
+    ink(COL[f.side]);
+    label(f, `${f.name} ${f.ships.length - 1}`, m[0], m[1], reach, low);
   };
 
   const draw = () => {
@@ -245,22 +194,17 @@
     g.font = "700 15px Lekton, 'Lucida Console', monospace";
     for (const [a, b] of W.links) {
       const [s, t] = [W.stars[a], W.stars[b]],
-        same = s.own && s.own === t.own;
-      ink(same ? COL[s.own] : '#fff', same ? 1.6 : 1, same ? 0.9 : 0.4);
+        same = s.own && s.own === t.own,
+        cut = same && !(s.linked && t.linked);
+      ink(same ? COL[s.own] : '#fff', same ? 1.6 : 1, same ? 0.9 : 0.4, cut ? [3, 5] : []);
       line(see(s.p), see(t.p));
     }
     for (const s of W.stars) drawStar(s);
-    for (const h of W.hulks) {
-      const [x, y] = see(h.p);
-      ink(h.side ? COL[h.side] : '#a8a8a8', 1.2);
-      line([x - 3, y - 3], [x + 3, y + 3]);
-      line([x - 3, y + 3], [x + 3, y - 3]);
-    }
     taken = [];
     for (const f of W.fleets) {
       f.box = null;
       drawFleet(f);
-      if (f.box) taken.push([f.box[0][0] - f.box[1], f.box[0][1] - f.box[2], f.box[1] * 2, f.box[2] * 2 + (W.rules.tired || W.rules.nerve || W.rules.missiles ? 10 : 0)]);
+      if (f.box) taken.push([f.box[0][0] - f.box[1], f.box[0][1] - f.box[2], f.box[1] * 2, f.box[2] * 2]);
     }
     for (const s of W.stars) {
       const [x, y] = see(s.p);
@@ -270,17 +214,11 @@
       ink(COL[s.side], 1.1, 0.85);
       line(see(s.a ?? s.b), see(s.b));
     }
-    for (const m of W.salvos) {
-      if (!m.p) continue;
-      const [x, y] = see(m.p);
-      ink(COL[m.side]);
-      for (let i = 0; i < m.n; i++) g.fillRect(x + Math.cos(i * 2.4) * (3 + i), y + Math.sin(i * 2.4) * (3 + i), 2.5, 2.5);
-    }
     for (const b of W.bursts) {
       const [x, y] = see(b.p),
-        n = b.huge ? 16 : b.big ? 10 : 5,
-        r = (b.huge ? 60 : b.big ? 34 : 11) * (0.3 + b.t * (b.huge ? 1 : 2));
-      ink(b.huge ? '#FFD92E' : COL[b.side], 1.4, Math.max(0, 1 - b.t / (b.huge ? 1.2 : 0.5)));
+        n = b.big ? 12 : 5,
+        r = (b.big ? 40 : 11) * (0.3 + b.t * 2);
+      ink(COL[b.side], 1.4, Math.max(0, 1 - b.t / 0.55));
       for (let i = 0; i < n; i++) {
         const a = (i / n) * TAU + 0.3;
         line([x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55], [x + Math.cos(a) * r, y + Math.sin(a) * r]);
@@ -292,15 +230,15 @@
     if (hover && chosen.size) {
       const t = target(...hover);
       if (t && !(t.fleet && t.fleet.side === 'us')) {
-        ink(mode ? '#FFD92E' : '#fff', 1.5, 0.9);
-        circle(t.x, t.y, 20);
+        ink('#FFD92E', 1.5, 0.9);
+        circle(t.x, t.y, 27);
       }
     }
     g.globalAlpha = 1;
   };
 
   // ---------- orders
-  const mine = () => W.fleets.filter((f) => f.side === 'us' && !f.cargo);
+  const mine = () => W.fleets.filter((f) => f.side === 'us' && f.lead);
   const target = (x, y) => {
     let best = null,
       d = 24;
@@ -310,7 +248,7 @@
       if (e < d) [best, d] = [{ star: s, x: a, y: b }, e];
     }
     for (const f of W.fleets) {
-      if (f.cargo) continue;
+      if (!f.lead) continue;
       const [a, b] = see(f.mid ?? f.pos),
         e = Math.hypot(a - x, b - y) - 4;
       if (e < d) [best, d] = [{ fleet: f, x: a, y: b }, e];
@@ -327,39 +265,18 @@
     }
     return best;
   };
-  const place = (f) => (f.at !== null ? f.at : { a: f.seg[0], b: f.seg[1], s: f.s });
-  const tap = (x, y) => {
-    const t = target(x, y);
-    for (const f of chosen) if (!W.fleets.includes(f)) chosen.delete(f);
-    if (!t) {
-      chosen.clear();
-      site = null;
-      mode = '';
-      return;
-    }
-    if (mode && (t.star || t.fleet?.at != null)) {
-      const to = t.star?.i ?? t.fleet.at;
-      if (mode === 'sting') sting('us', to);
-      else for (const f of chosen) launch(f, to);
-      mode = '';
-      return;
-    }
-    if (t.fleet?.side === 'us') {
-      const only = chosen.has(t.fleet) && chosen.size === 1;
-      chosen = new Set(only ? [] : [t.fleet]);
-      site = null;
-      return;
-    }
-    if (chosen.size) {
-      const to = t.star ? t.star.i : t.fleet ? place(t.fleet) : t.link;
-      for (const f of chosen) if (!f.rout) send(f, to);
-      return;
-    }
-    if (t.star) site = t.star;
+  const tap = (x, y, more) => {
+    const t = target(x, y),
+      f = t?.fleet;
+    if (!t) chosen.clear();
+    else if (f?.side === 'us') {
+      if (more) chosen.has(f) ? chosen.delete(f) : chosen.add(f);
+      else chosen = new Set(chosen.has(f) && chosen.size === 1 ? [] : [f]);
+    } else if (chosen.size) send([...chosen], t.star ? t.star.i : f ? spot(f) : t.link);
   };
   let press = null;
   canvas.addEventListener('pointerdown', (e) => {
-    press = { x: e.offsetX, y: e.offsetY, yaw, tilt, moved: false };
+    press = { x: e.offsetX, y: e.offsetY, yaw, tilt, slide, pan: e.button === 2, moved: false };
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -367,35 +284,47 @@
     if (!press) return;
     const [dx, dy] = [e.offsetX - press.x, e.offsetY - press.y];
     if (Math.hypot(dx, dy) > 6) press.moved = true;
-    if (press.moved) {
+    if (press.moved && press.pan) slide = [press.slide[0] + dx, press.slide[1] + dy];
+    else if (press.moved) {
       yaw = press.yaw + dx * 0.008;
       tilt = Math.max(-0.2, Math.min(1.45, press.tilt + dy * 0.006));
     }
   });
   canvas.addEventListener('pointerup', (e) => {
-    if (press && !press.moved) tap(e.offsetX, e.offsetY);
+    if (press && !press.moved && !press.pan) tap(e.offsetX, e.offsetY, e.shiftKey);
     press = null;
     bars();
   });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      const was = near,
+        at = [e.offsetX - wide / 2, e.offsetY - high / 2];
+      near = Math.max(0.6, Math.min(4, near * Math.exp(-e.deltaY * 0.0012)));
+      slide = slide.map((s, i) => at[i] - ((at[i] - s) * near) / was);
+    },
+    { passive: false },
+  );
   canvas.addEventListener('pointercancel', () => (press = null));
   canvas.addEventListener('pointerleave', () => (hover = null));
 
   // ---------- the buttons round it
-  const POWER = { C: 'Claws, hit harder', L: 'Legs, fly faster', B: 'Back, repairs', H: 'Head, builds faster', T: 'Tail, stings' };
-  const button = (label, pressed, off, act) => ({ label, pressed, off, act });
+  const button = (label, pressed, act) => ({ label, pressed, act });
   let shown = '';
   // buttons are only made anew when something about them has changed, so that a click is never lost
   const fill = (el, list) => {
-    const was = [...el.children];
-    if (was.length !== list.length) {
-      el.replaceChildren(...list.map(() => Object.assign(document.createElement('button'), { type: 'button' })));
+    if (el.querySelectorAll('button').length !== list.length) {
+      for (const b of el.querySelectorAll('button')) b.remove();
+      el.append(...list.map(() => Object.assign(document.createElement('button'), { type: 'button' })));
     }
+    const all = el.querySelectorAll('button');
     list.forEach((o, i) => {
-      const b = el.children[i];
+      const b = all[i];
       if (b.textContent !== o.label) b.textContent = o.label;
       if (o.pressed !== undefined) b.setAttribute('aria-pressed', String(o.pressed));
       else b.removeAttribute('aria-pressed');
-      b.disabled = !!o.off;
       b.onclick = () => {
         o.act();
         bars();
@@ -404,120 +333,51 @@
   };
   const bars = () => {
     for (const f of chosen) if (!W.fleets.includes(f)) chosen.delete(f);
-    const l = mine(),
-      sel = [...chosen];
+    const l = mine();
     fill($('fleets'), [
-      ...l.map((f) =>
-        button(`${f.name} ${f.ships.length}${f.rout ? ', running' : ''}`, chosen.has(f), false, () => {
-          if (chosen.has(f)) chosen.delete(f);
-          else chosen.add(f);
-          site = null;
-        }),
-      ),
-      ...(l.length > 1 ? [button('All', undefined, false, () => (chosen = new Set(l)))] : []),
+      ...l.map((f) => button(`${f.name} ${f.ships.length - 1}`, chosen.has(f), () => (chosen.has(f) ? chosen.delete(f) : chosen.add(f)))),
+      ...(l.length > 1 ? [button('All', undefined, () => (chosen = new Set(l)))] : []),
     ]);
-    const acts = [];
-    if (W.rules.lead)
-      acts.push(
-        button('Aim at the lead', sel.length > 0 && sel.every((f) => f.aim), !sel.length, () => {
-          const to = !sel.every((f) => f.aim);
-          for (const f of sel) f.aim = to;
-        }),
-      );
-    if (W.rules.missiles)
-      acts.push(button('Missiles', mode === 'missiles', !sel.some((f) => f.salvos >= 1 && f.at !== null), () => (mode = mode === 'missiles' ? '' : 'missiles')));
-    if (W.rules.fog) acts.push(button('Send a decoy', undefined, !sel.some((f) => f.at !== null && !f.fake) || l.some((f) => f.fake), () => {
-      const d = decoy(sel.find((f) => f.at !== null && !f.fake));
-      if (d) chosen = new Set([d]);
-    }));
-    if (W.rules.parts) {
-      const ready = holds('us', 'T') && W.sting.us <= 0;
-      acts.push(button(holds('us', 'T') && W.sting.us > 0 ? `Sting in ${Math.ceil(W.sting.us)} s` : 'Sting', mode === 'sting', !ready, () => (mode = mode === 'sting' ? '' : 'sting')));
-    }
-    if (W.rules.spend)
-      for (const what of Object.keys(PRICE)) {
-        const off = !site || site.own !== 'us' || W.ore.us < PRICE[what] || (FORT[what] && site.fort);
-        acts.push(button(`${NOUN[what]} ${PRICE[what]}`, undefined, off, () => build(site, what)));
-      }
-    const whole = sel.length === 1 && sel[0].at !== null && sel[0].ships.length > 3 && !sel[0].fake && !sel[0].rout && !foes(sel[0]).length;
-    acts.push(button('Split', undefined, !whole, () => halve(sel[0])));
-    fill($('acts'), acts);
-
-    const lines = [];
-    if (W.rules.spend || W.rules.convoys) lines.push(`Ore ${Math.floor(W.ore.us)}` + (W.rules.spend ? (site?.own === 'us' ? `, building at ${site.name}` : ', click a star of yours to build') : ''));
-    if (W.idea.goal) lines.push(`Stars ${W.stars.filter((s) => s.own === 'us').length} to ${W.stars.filter((s) => s.own === 'them').length}, first to ${W.idea.goal}`);
-    if (W.rules.parts)
-      for (const [k, what] of Object.entries(POWER)) {
-        const all = W.stars.filter((s) => s.name[0] === k),
-          us = all.filter((s) => s.own === 'us').length,
-          them = all.filter((s) => s.own === 'them').length;
-        if (all.length) lines.push(`${what}: ${holds('us', k) ? 'yours' : holds('them', k) ? 'theirs' : `${us} of ${all.length}` + (them ? `, they have ${them}` : '')}`);
-      }
-    if (mode) lines.push(mode === 'sting' ? 'Click a star to sting' : 'Click a neighbouring star');
-    const say = lines.join('\n');
+    $('flow').hidden = !!fight.fixed;
+    fill(
+      $('flow'),
+      Object.entries(FLOWS).map(([k, name]) => button(name, W.flow === k, () => (W.flow = flowing = k))),
+    );
+    const say = [
+      fight.fixed ? '' : `Small ships ${count('us')} of ${room('us')}`,
+      ...W.due.filter((d) => d.side === 'us').map((d) => `${d.name} is back in ${Math.ceil(d.t)} s`),
+    ].join('\n');
     if (say !== shown) $('side').textContent = shown = say;
 
     $('over').hidden = !W.over;
     if (W.over) $('result').textContent = W.over === 'won' ? 'You won' : 'You lost';
     $('pause').setAttribute('aria-pressed', String(paused));
     $('fast').setAttribute('aria-pressed', String(fast));
-    $('rule').setAttribute('aria-pressed', String(on));
-    $('rule').textContent = on ? 'Idea on' : 'Idea off, as it is now';
-    $('rule').hidden = !!idea.mix;
   };
 
   const restart = () => {
-    const rules = idea.mix ? mixed : on ? idea.rules : idea.rules.slice(1).filter((r) => r === 'sizes' && idea.id !== 'defences');
-    begin(idea, rules);
-    // a defence that is not there cannot be compared, so without the idea the stars are bare
-    if (!on && !idea.mix) for (const s of W.stars) if (idea.id === 'defences') s.fort = null;
-    idea.start?.();
-    const first = mine()[0];
-    chosen = new Set(first && !W.rules.spend ? [first] : []);
-    site = W.rules.spend ? home('us') : null;
-    mode = '';
+    begin(fight);
+    W.flow = flowing;
+    chosen = new Set(mine().slice(0, 1));
     fit();
     bars();
   };
   const open = () => {
-    idea = IDEAS.find((i) => i.id === location.hash.slice(1)) ?? IDEAS[0];
-    on = true;
+    fight = FIGHTS.find((i) => i.id === location.hash.slice(1)) ?? FIGHTS[0];
     yaw = 0;
     tilt = 0.42;
-    mixed = [...idea.rules];
-    $('name').textContent = idea.name;
-    $('idea').textContent = idea.idea;
-    $('try').textContent = idea.try;
-    $('catch').textContent = 'The catch: ' + idea.catch[0].toLowerCase() + idea.catch.slice(1);
-    $('jump').value = idea.id;
-    for (const a of $('list').querySelectorAll('a')) a.toggleAttribute('aria-current', a.hash === '#' + idea.id);
-    $('rules').hidden = !idea.mix;
-    ticks();
+    near = 1;
+    slide = [0, 0];
+    $('name').textContent = fight.name;
+    $('idea').textContent = fight.idea;
+    $('try').textContent = fight.try;
+    $('jump').value = fight.id;
+    for (const a of $('list').querySelectorAll('a')) a.toggleAttribute('aria-current', a.hash === '#' + fight.id);
     restart();
   };
-  const ticks = () =>
-    fill(
-      $('rules'),
-      idea.mix
-        ? Object.entries(RULES).map(([r, name]) =>
-            button(name, mixed.includes(r), false, () => {
-              mixed = mixed.includes(r) ? mixed.filter((x) => x !== r) : [...mixed, r];
-              ticks();
-              restart();
-            }),
-          )
-        : [],
-    );
-
-  let group;
-  for (const i of IDEAS) {
-    if (i.group !== group) {
-      $('list').append(Object.assign(document.createElement('h2'), { textContent: i.group }));
-      $('jump').append(Object.assign(document.createElement('optgroup'), { label: i.group }));
-      group = i.group;
-    }
+  for (const i of FIGHTS) {
     $('list').append(Object.assign(document.createElement('a'), { href: '#' + i.id, textContent: i.name }));
-    $('jump').lastChild.append(new Option(i.name, i.id));
+    $('jump').append(new Option(i.name, i.id));
   }
   $('jump').onchange = () => (location.hash = $('jump').value);
   $('again').onclick = $('again2').onclick = restart;
@@ -528,10 +388,6 @@
   $('fast').onclick = () => {
     fast = !fast;
     bars();
-  };
-  $('rule').onclick = () => {
-    on = !on;
-    restart();
   };
   addEventListener('hashchange', open);
   addEventListener('keydown', (e) => {

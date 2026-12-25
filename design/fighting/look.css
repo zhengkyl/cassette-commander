@@ -29,15 +29,6 @@ nav {
   overflow-y: auto;
   padding: 16px 8px 16px 20px;
 }
-nav h2 {
-  margin: 18px 0 2px;
-  color: #a8a8a8;
-  font-size: 15px;
-  font-weight: 400;
-}
-nav h2:first-child {
-  margin-top: 0;
-}
 nav a {
   display: block;
   padding: 4px 0;
@@ -68,9 +59,6 @@ p {
 }
 #try {
   color: var(--orders);
-}
-#catch {
-  color: #a8a8a8;
 }
 #field {
   position: relative;
@@ -106,11 +94,12 @@ canvas {
   font-size: 20px;
 }
 #over[hidden],
-footer > [hidden] {
+footer > div[hidden] {
   display: none;
 }
 footer > div {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 6px;
@@ -192,8 +181,5 @@ button:disabled {
   }
   button {
     min-height: 44px;
-  }
-  #catch {
-    font-size: 15px;
   }
 }
