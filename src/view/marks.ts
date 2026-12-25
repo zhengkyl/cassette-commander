@@ -26,6 +26,7 @@ export interface Group extends Mark {
 export type Hit = Spot | Group;
 export interface Tag extends Mark {
   text: string;
+  short?: string; // shown instead, unless the pointer is on it
   pri: number; // the more important keeps its place
   a: number;
   z?: number;

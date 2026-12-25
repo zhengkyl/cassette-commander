@@ -1,6 +1,7 @@
 // ---------- the galaxy: a disc of sectors joined by jump gates. The sector you play in is the first, and sits where the Sun does.
 // The arms and the bar follow the real ones. Sectors are still drawn far too big, or there would be nothing between them and a star
 import { add, len, mul, sub, TAU, type Vec } from '../maths.ts';
+import { CREATURES, linksOf, starsOf } from './creatures.ts';
 import { fits, linksFor } from './links.ts';
 
 export const KPC = 1000, // units of length to a kiloparsec
@@ -14,6 +15,7 @@ export interface Sector {
   name: string;
   at: Vec;
   stars: Vec[]; // where they are, from its middle
+  bones: [number, number][]; // which of them are linked
 }
 
 // its own dice, so that the sector you play in stays as it is
@@ -80,10 +82,14 @@ for (let apart = 1.15 * KPC; spots.length < COUNT; apart *= 0.9995) {
 export const SECTORS: Sector[] = spots.map((at, i) => ({
   id: 'g' + i,
   i,
-  name: i ? `[Sector ${i + 1}]` : 'Cluster',
+  name: `[Sector ${i + 1}]`,
   at,
   stars: Array.from({ length: 14 }, () => mul([bell(), bell(), bell()], WIDE / 1.2)),
+  bones: [],
 }));
+// the sector you play in is the first creature, and those closest to it the others
+const close = SECTORS.slice().sort((a, b) => len(a.at) - len(b.at));
+CREATURES.forEach((c, i) => Object.assign(close[i], { name: c.name, stars: starsOf(c), bones: linksOf(c) }));
 export const sectorOf = (id: string | null | undefined) => (id?.[0] === 'g' ? SECTORS[Number(id.slice(1))] : undefined);
 export const nearestSector = (p: Vec) => SECTORS.reduce((a, b) => (len(sub(p, b.at)) < len(sub(p, a.at)) ? b : a));
 

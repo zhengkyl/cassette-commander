@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { len, sub } from '../src/maths.ts';
 import { fresh, G, GOAL, newWar, posOf, send, setWar } from '../src/war/fleets.ts';
+import { CREATURES, linksOf, starsOf } from '../src/war/creatures.ts';
 import { type Side, PLANETS, STARS, where } from '../src/war/galaxy.ts';
 import { jumps, SECTORS } from '../src/war/milkyway.ts';
 import { title } from '../src/war/names.ts';
@@ -29,8 +30,46 @@ test('the cluster is the same every time', () => {
   assert.equal(GOAL, 39);
   assert.deepEqual(
     where('p0-0', 0).map((x) => x.toFixed(4)),
-    ['-7.9085', '7.2548', '-11.5515'],
+    ['-12.8175', '13.1548', '9.0485'],
   );
+});
+
+// how far round to the left of its heading something is, from the end where you start
+const left = (from: number[], to: number[], [x, y]: number[]) => (to[0] - from[0]) * (y - from[1]) - (to[1] - from[1]) * (x - from[0]);
+test('every creature follows the same rules, so a code says where a star is', () => {
+  for (const c of CREATURES) {
+    const { name, at } = c,
+      codes = Object.keys(at),
+      steps = new Map([[codes.indexOf('H1'), 0]]);
+    for (const [i, n] of steps)
+      for (const [a, b] of linksOf(c)) if ((a === i || b === i) && !steps.has(a + b - i)) steps.set(a + b - i, n + 1);
+    assert.equal(codes.length, 14, name);
+    assert.equal(steps.size, 14, name + ' is all joined up');
+    for (const code of codes) {
+      const part = code[0],
+        n = Number(code.slice(1)),
+        next = part + (n + 1);
+      assert.ok('HABRTWCLPF'.includes(part), code);
+      assert.ok(n === 1 || part + (n - 1) in at, `${name} has no ${part}${n - 1}`);
+      if (!(next in at)) continue;
+      if ('HBRT'.includes(part))
+        assert.ok(steps.get(codes.indexOf(code))! <= steps.get(codes.indexOf(next))!, `${name} counts ${part} from the head`);
+      else if (n % 2)
+        assert.ok(left(at[codes[0]], at.H1, at[code]) > left(at[codes[0]], at.H1, at[next]), `${name} has ${code} on the left`);
+    }
+    assert.ok('TB'.includes(codes[0][0]) && codes.slice(-3).includes('H1'), `in ${name} you start at the tail and the enemy at the head`);
+  }
+});
+
+test('the first creature is the sector you play in, and the sectors closest to it are the others', () => {
+  const close = SECTORS.slice().sort((a, b) => len(a.at) - len(b.at));
+  assert.equal(close[0], SECTORS[0]);
+  CREATURES.forEach((c, i) => assert.deepEqual([close[i].name, close[i].stars], [c.name, starsOf(c)]));
+  assert.deepEqual(
+    STARS.map((s) => s.code),
+    Object.keys(CREATURES[0].at),
+  );
+  assert.equal(new Set(SECTORS.map((s) => s.name)).size, SECTORS.length);
 });
 
 test('jump gates join every sector', () => {

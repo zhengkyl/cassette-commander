@@ -1,10 +1,12 @@
 import { type Axes, cross, len, mul, rnd, sub, TAU, unit, type Vec } from '../maths.ts';
-import { sectorOf } from './milkyway.ts';
+import { CREATURES, partOf } from './creatures.ts';
+import { sectorOf, SECTORS } from './milkyway.ts';
 
 export type Side = 'us' | 'them';
 export interface Star extends Axes {
   id: string;
   name: string;
+  code: string; // the same in short
   at: Vec;
   r: number;
   star: number; // its place in STARS
@@ -14,6 +16,7 @@ export interface Star extends Axes {
 export interface Planet extends Axes {
   id: string;
   name: string;
+  code: string;
   star: number;
   R: number; // the size of its orbit
   a: number; // where on it at time 0
@@ -29,29 +32,14 @@ export interface Planet extends Axes {
 export type Body = Star | Planet;
 export const isStar = (b: Body): b is Star => 'at' in b;
 
-// ---------- the stars of the cluster you play in
+// ---------- the stars of the sector you play in
 export const L = 0.006,
   ROMAN = ['I', 'II', 'III', 'IV', 'V'];
-const PLACES: [string, number, number, number, Side?][] = [
-  ['Kestrel', -8.0, 7.0, -11.6, 'us'],
-  ['Halden', -12.1, 8.2, 8.0, 'us'],
-  ['Tansy', -6.4, 13.1, -0.7, 'us'],
-  ['Marrow', -6.1, -12.7, -0.1],
-  ['Ophir', 1.7, 13.5, -8.8],
-  ['Quill', -2.5, 0.6, -3.8],
-  ['Lumen', 2.7, 3.3, -14.0],
-  ['Anser', -4.0, -5.7, 8.8],
-  ['Corvane', 2.0, -7.9, -10.1],
-  ['Vesper', -1.7, 2.9, 16.6],
-  ['Sable', 2.7, 15.4, 5.9],
-  ['Ironwood', 2.7, 3.5, 6.1, 'them'],
-  ['Cinder', 6.6, -7.2, 3.3, 'them'],
-  ['Thole', 11.2, -1.2, -7.7, 'them'],
-];
-export const STARS: Star[] = PLACES.map(([name, x, y, z, side], i) => {
+export const STARS: Star[] = Object.keys(CREATURES[0].at).map((code, i, { length }) => {
   const n = unit([(rnd() - 0.5) * 0.6, (rnd() - 0.5) * 0.6, 1]),
-    u = unit(cross(n, [0.2, 1, 0.1]));
-  return { id: 's' + i, name, at: [x, y, z], r: 0.03 + rnd() * 0.012, n, u, v: cross(n, u), side, star: i };
+    u = unit(cross(n, [0.2, 1, 0.1])),
+    side = i < 3 ? 'us' : i >= length - 3 ? 'them' : undefined;
+  return { id: 's' + i, name: partOf(code), code, at: SECTORS[0].stars[i], r: 0.03 + rnd() * 0.012, n, u, v: cross(n, u), side, star: i };
 });
 
 // a random direction, and three directions square to each other built on it
@@ -71,6 +59,7 @@ export const PLANETS: Planet[] = STARS.flatMap((s, i) =>
     return {
       id: 'p' + i + '-' + k,
       name: s.name + ' ' + ROMAN[k],
+      code: s.code + ' ' + ROMAN[k],
       star: i,
       R,
       a: rnd() * TAU,
