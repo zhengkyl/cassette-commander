@@ -4,10 +4,10 @@ import { C, LAY } from '../settings.ts';
 import { see, type Seen } from './camera.ts';
 import { ink } from './draw.ts';
 import { g, H, redraw, W } from './stage.ts';
-import { lines } from './supply.ts';
+import { lines } from './groups.ts';
 import { G } from '../war/fleets.ts';
 import { type Side, STARS } from '../war/galaxy.ts';
-import { LINKED, WORLDS } from '../war/supply.ts';
+import { LINKED, WORLDS } from '../war/groups.ts';
 
 type Points = (Seen | null)[]; // the stars on screen
 interface Shape {

@@ -10,11 +10,9 @@ import { balls, bodies, type Group, groups, type Spot, tag, veil } from './marks
 import { flat, floor, lay, press } from './mesh.ts';
 import { type Live } from './scene.ts';
 import { g, redraw } from './stage.ts';
-import { lines } from './supply.ts';
 import { alive, centre, G, hours, moving, normalFor, orbit, pathAt, place, prog, type Ship } from '../war/fleets.ts';
 import { BODY, type Planet, type Side, type Star, STARS, where } from '../war/galaxy.ts';
 import { span, title } from '../war/names.ts';
-import { cutOff } from '../war/supply.ts';
 
 export const drawCourses = (live: Live[], picked: Set<number>, t: number) => {
   const ways = new Map(
@@ -114,10 +112,11 @@ const dotFor = (m: Live[], side: Side): Group => {
         [null, 24],
       ),
       k = side === 'us' ? -1 : 1,
+      clear = 5 * ramp(5, 14, cam.d), // of the rings around a star
       w = 1 - ramp(10, 24, d);
     if (b) {
-      x += (b.x + k * 13 - x) * w;
-      y += (b.y - k * 11 - y) * w;
+      x += (b.x + k * (13 + clear) - x) * w;
+      y += (b.y - k * (11 + clear) - y) * w;
     }
   }
   // each ship slides to its place in the dot instead of jumping
@@ -159,12 +158,6 @@ const calling = (q: Group) => {
   g.stroke();
 };
 
-// a fleet that is cut off says so
-const name = ({ ids, side }: Group) => {
-  const l = ids.map((i) => G.ships[i]);
-  return title(l) + (l.some((s) => cutOff(s, lines[side])) ? ' ' + TEXT.supply.cut : '');
-};
-
 export const drawShips = (picked: Set<number>) => {
   const aims = new Set([...picked].flatMap((i) => G.ships[i].aim || []));
   const called = new Set<number>();
@@ -184,7 +177,7 @@ export const drawShips = (picked: Set<number>) => {
       called.add(caller);
       calling(q);
     }
-    tag(q.x, q.y, q.r + (q.on ? 8 : 2), name(q), q.on ? 9 : q.ids.length > 1 ? 7 : 6, {
+    tag(q.x, q.y, q.r + (q.on ? 8 : 2), title(q.ids.map((i) => G.ships[i])), q.on ? 9 : q.ids.length > 1 ? 7 : 6, {
       col: C[q.side],
       of: q,
     });

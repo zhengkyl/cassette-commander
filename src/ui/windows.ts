@@ -81,7 +81,7 @@ const fillIn = () => {
     list.innerHTML = offers
       .map(
         (o, i) =>
-          `<button type="button" data-i="${i}" ${o.need ? 'disabled' : ''}><span>${safe(planName(o))}</span><i></i><b></b></button>`,
+          `<button type="button" data-i="${i}" ${o.need ? 'disabled' : ''}><span>${o.star === null ? '' : i + 1 + ' '}${safe(planName(o))}</span><i></i><b></b></button>`,
       )
       .join('');
   }
@@ -109,7 +109,7 @@ const listen = () => {
   const made = pitches(open),
     now = made.find(follows) ?? { ...stay(open), kind, star };
   offers = star === null ? [...made, stay(open)] : [now, ...made.filter((p) => p !== now), stay(open)];
-  setTold(offers.flatMap((o) => [o.star, ...o.opens]));
+  setTold(offers.map((o) => o.star));
   redraw();
 };
 
@@ -117,13 +117,13 @@ const listen = () => {
 export const planName = ({ kind, star }: { kind: Pitch['kind']; star: number | null }) =>
   TEXT.pitches[kind] + (star === null ? '' : ' ' + STARS[star].name);
 // what else there is to know about it
-const details = ({ fleets, cuts, frees, opens }: Pitch) => {
-  const say = (sentence: string, l: number[]) => (l.length ? fill(sentence, { fleet: l.map((f) => FLEETS[f].name).join(', ') }) : '');
+const details = ({ fleets, cuts, joins, opens }: Pitch) => {
+  const say = (sentence: string, l: number[]) => (l.length ? fill(sentence, { stars: l.map((i) => STARS[i].name).join(', ') }) : '');
   return [
-    say(TEXT.details.with, fleets.slice(1)),
+    ...fleets.slice(1).map((f) => fill(TEXT.details.with, { fleet: FLEETS[f].name })),
     say(TEXT.details.cuts, cuts),
-    say(TEXT.details.frees, frees),
-    ...opens.map((i) => fill(TEXT.details.opens, { star: STARS[i].name })),
+    say(TEXT.details.joins, joins),
+    say(TEXT.details.opens, opens),
   ];
 };
 

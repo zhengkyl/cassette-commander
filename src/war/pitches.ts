@@ -3,7 +3,7 @@
 import { clamp, len, sub } from '../maths.ts';
 import { alive, centre, FLEETS, G, hours, type Kind, type Nature, type Reason, send, type Ship } from './fleets.ts';
 import { PLANETS, type Side, STARS, where } from './galaxy.ts';
-import { cutOff, holder, HOME, inReach, type Lines, linesOf, other, starOf, WORLDS } from './supply.ts';
+import { holder, HOME, inReach, type Lines, linesOf, other, starOf, WORLDS } from './groups.ts';
 
 export const crew = (fleet: number) => G.ships.filter((s) => s.fleet === fleet && alive(s));
 const strength = (l: Ship[]) => l.reduce((a, s) => a + s.hull, 0);
@@ -27,8 +27,8 @@ const NERVE: Record<Nature, number> = { bold: 0.95, careful: 0.55, loyal: 0.75 }
   STEADY = 0.6; // how much of it goes from the lowest morale to the highest
 const LIKES: Record<Nature, Partial<Record<Kind, number>>> = {
   bold: { strike: 1.6, cut: 1.4 },
-  careful: { take: 1.3, relieve: 1.4, defend: 1.4 },
-  loyal: { defend: 1.3, relieve: 1.3 },
+  careful: { take: 1.3, join: 1.4, defend: 1.4 },
+  loyal: { defend: 1.3, join: 1.3 },
 };
 const TOGETHER = 1.5; // the loyal ones like going with another fleet
 
@@ -58,8 +58,8 @@ export interface Pitch {
   h: number; // until all of them are there
   ours: number; // ships
   foes: number; // enemy ships there, or on their way
-  cuts: number[]; // the enemy fleets it would cut off
-  frees: number[]; // the fleets of its own side it would put back in supply
+  cuts: number[]; // the enemy stars it would cut off
+  joins: number[]; // the stars of its own side it would join up again
   opens: number[]; // the stars it leaves for the enemy to walk into
   need?: number; // the morale it takes, when the commander won't do it
   score: number;
@@ -78,11 +78,6 @@ const aimAt = (star: number, fleet: number, side: Side) => {
 
 // fleets at a star, or on their way there
 const at = (side: Side, star: number) => fleetsOf(side).filter((f) => starFor(f) === star);
-const strandedIn = (side: Side, lines: Lines) =>
-  fleetsOf(side).filter((f) => {
-    const s = starFor(f);
-    return s !== undefined && !inReach(side, lines, s);
-  });
 
 const pitch = (star: number, fleets: number[], lines: Lines, foeLines: Lines): Pitch | undefined => {
   const [fleet] = fleets,
@@ -100,14 +95,11 @@ const pitch = (star: number, fleets: number[], lines: Lines, foeLines: Lines): P
   const free = WORLDS[star].filter((p) => !G.own[p.id]).length,
     theirs = WORLDS[star].filter((p) => G.own[p.id] === foe).length,
     mine = WORLDS[star].length - free - theirs;
-  // what it does to supply on both sides
+  // what it does to the groups on both sides
   const after = holder(star) === foe ? linesOf(foe, { lost: star }) : foeLines,
-    orphans = [...foeLines].filter((i) => i !== star && !after.has(i)),
-    cuts = strandedIn(foe, after).filter((f) => !strandedIn(foe, foeLines).includes(f) && starFor(f) !== star),
-    mended = lines.has(star) ? lines : linesOf(side, { won: star }),
-    adopted = [...mended].filter((i) => i !== star && !lines.has(i)),
-    stranded = strandedIn(side, lines),
-    frees = stranded.filter((f) => !strandedIn(side, mended).includes(f));
+    cuts = [...foeLines].filter((i) => i !== star && !after.has(i)),
+    joined = lines.has(star) ? lines : linesOf(side, { won: star }),
+    joins = [...joined].filter((i) => i !== star && !lines.has(i));
   // stars nobody else is at, that an enemy fleet could be at before they are back
   const opens = [...new Set(fleets.map(starFor))].filter(
     (i): i is number =>
@@ -122,24 +114,13 @@ const pitch = (star: number, fleets: number[], lines: Lines, foeLines: Lines): P
       free +
       theirs * 1.8 +
       (foes.length ? mine * 1.5 + foes.length / 3 : 0) +
-      worlds(orphans) * 0.8 +
-      cuts.length * 4 +
-      worlds(adopted) * 0.8 +
-      frees.length * 5 +
+      worlds(cuts) * 1.4 +
+      worlds(joins) * 1.4 +
       (star === HOME[foe] ? 6 : 0),
     cost =
-      opens.reduce((a, i) => a + WORLDS[i].length * (i === HOME[side] ? 2 : 0.4), 0) +
+      opens.reduce((a, i) => a + WORLDS[i].length * (i === HOME[side] ? 1 : 0.2), 0) +
       fleets.slice(1).filter((f) => G.plans[f].star !== null).length * 3,
-    kind: Kind =
-      frees.length || (adopted.length && !lines.has(star))
-        ? 'relieve'
-        : cuts.length || orphans.length
-          ? 'cut'
-          : foes.length
-            ? mine
-              ? 'defend'
-              : 'strike'
-            : 'take';
+    kind: Kind = joins.length ? 'join' : cuts.length ? 'cut' : foes.length ? (mine ? 'defend' : 'strike') : 'take';
   // with its home lost, a side will try anything to take it back
   const last = !lines.size && star === HOME[side];
   if ((odds > 1.05 && !last) || (!foes.length && !free && !theirs)) return;
@@ -160,7 +141,7 @@ const pitch = (star: number, fleets: number[], lines: Lines, foeLines: Lines): P
     ours: ours.length,
     foes: foes.length,
     cuts,
-    frees,
+    joins,
     opens,
     need: need > morale && !last ? need : undefined,
     score,
@@ -175,7 +156,7 @@ const mending = (fleet: number, lines: Lines): Pitch[] => {
     side = sideOf(fleet),
     here = starFor(fleet),
     battle = !!fighting(fleet);
-  if (hull > WORN && !battle && !l.some((s) => cutOff(s, lines))) return [];
+  if (hull > WORN && !battle) return [];
   const lost = !lines.size && !battle && G.own[l[0].loc.b ?? ''] === side; // nowhere is any better
   if (lost) return [];
   const safe = PLANETS.filter(
@@ -195,7 +176,7 @@ const mending = (fleet: number, lines: Lines): Pitch[] => {
       ours: l.length,
       foes: 0,
       cuts: [],
-      frees: [],
+      joins: [],
       opens: [],
       score: (battle ? 1 : 1 - hull / 100) * 0.12,
     },
@@ -244,7 +225,7 @@ export const stay = (fleet: number): Pitch => ({
   ours: 0,
   foes: 0,
   cuts: [],
-  frees: [],
+  joins: [],
   opens: [],
   score: 0,
 });
@@ -253,7 +234,8 @@ export const stay = (fleet: number): Pitch => ({
 export const answer = ({ kind, star, b, fleets, h, need }: Pitch) => {
   if (need) return;
   for (const f of fleets) {
-    Object.assign(G.plans[f], { kind, star, go: b && starFor(f) !== star ? G.t + h - trip(f, b) : G.t, since: G.oid, warned: null });
+    const wait = b && starFor(f) !== star ? h - trip(f, b) : 0;
+    Object.assign(G.plans[f], { kind, star, go: wait > 1 ? G.t + wait : G.t, since: G.oid, warned: null });
     G.calls = G.calls.filter((c) => c !== f);
     if (star !== null) carryOn(f);
   }
@@ -302,7 +284,7 @@ const carryOn = (fleet: number) => {
   if (kind === 'mend') {
     const world = WORLDS[star].find((p) => G.own[p.id] === side);
     if (world && G.own[b] !== side) go(world.id);
-    else if (!world || ready.every((s) => s.hull > 98 || cutOff(s))) done(fleet);
+    else if (!world || ready.every((s) => s.hull > 98)) done(fleet);
     return;
   }
   const claims = inReach(side, linesOf(side), star),
@@ -314,8 +296,7 @@ const carryOn = (fleet: number) => {
 };
 
 export const follow = () => {
-  const lines = { us: linesOf('us'), them: linesOf('them') };
-  for (const { id: fleet, side } of FLEETS) {
+  for (const { id: fleet } of FLEETS) {
     const plan = G.plans[fleet],
       l = crew(fleet);
     if (!l.length) continue;
@@ -323,12 +304,10 @@ export const follow = () => {
     const battle = fighting(fleet);
     if (battle) {
       losing(fleet, battle.loc.b!);
+      if (starOf(battle.loc.b!) !== plan.star) carryOn(fleet); // it was only waiting to leave
       continue;
     }
     plan.warned = null;
-    const cut = l.some((s) => cutOff(s, lines[side]));
-    if (cut && !plan.cut) call(fleet, 'cut');
-    plan.cut = cut;
     if (!G.calls.includes(fleet)) carryOn(fleet);
   }
 };

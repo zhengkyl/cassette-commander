@@ -28,7 +28,7 @@ export interface Camera {
   level: Level;
 }
 
-export const cam: Camera = { at: { b: null, p: [0, 0, 0] }, d: FAR, V: unit([0.53, 0.743, -0.408]), n: Z, level: 'Auto' };
+export const cam: Camera = { at: { b: null, p: [0, 0, 0] }, d: FAR, V: unit([0.53, 0.743, -0.87]), n: Z, level: 'Auto' };
 
 // where it looks from: right, up and forward
 export let eye: Vec = [0, 0, 0],

@@ -28,9 +28,10 @@ import { labels } from './labels.ts';
 import { bodies, clearMarks, groups, isFoe, tag, tags, under, veil } from './marks.ts';
 import { mesh } from './mesh.ts';
 import { drawGalaxy, drawGates } from './milkyway.ts';
+import { drawPlaces, way } from './places.ts';
 import { drawCourses, drawFleetOrbits, drawFollowed, drawOrder, drawShips, gather } from './ships.ts';
 import { F, g, H, W } from './stage.ts';
-import { drawSupply, survey } from './supply.ts';
+import { drawHold, drawLinks, survey } from './groups.ts';
 import { alive, centre, G, place, posOf, type Ship } from '../war/fleets.ts';
 import { BODY, DUST, type Planet, PLANETS, type Star, STARS, where } from '../war/galaxy.ts';
 import { nearestSector } from '../war/milkyway.ts';
@@ -66,9 +67,12 @@ export const draw = () => {
   if (LAY.infl) influence(ramp(9, 26, cam.d) * near);
   drawDust(out * (1 - mapped() * 0.55)); // the map is for reading
   if (LAY.sky && near) drawSky(far, near, mid);
-  if (far && near && LAY.axes) drawAxes(far * near, mid, !!turning() || !!ordering());
-  if (far && near && LAY.infl && !sector.i) drawSupply(far * near);
-  if (far && near && LAY.guides) drawTies(far * near, t);
+  if (far && near && LAY.axes && way !== 'flat') drawAxes(far * near, mid, !!turning() || !!ordering());
+  if (far && near && !sector.i) {
+    drawPlaces(far * near);
+    drawLinks(far * near);
+  }
+  if (far && near && LAY.guides && way !== 'flat') drawTies(far * near, t);
   drawGalaxy(out, t);
   if (far && near) drawGates(sector, far * near);
   if (inside) {
@@ -236,8 +240,14 @@ const drawSystem = (s: Star, q: Seen | null, here: Here, far: number, t: number)
   if (!q) return;
   const own = worlds.map((p) => G.own[p.id]),
     who = own.every((o) => o === own[0]) ? own[0] : 'mixed';
-  tag(q[0], q[1], Math.max(7, s.r * q[2]), s.name, told.includes(s.star) && s.star !== ordering()?.pitch?.star ? 9 : 4, {
-    holder: who,
+  const n = told.indexOf(s.star),
+    ringed = far * ramp(EDGE, 80, cam.d);
+  const aimed = ordering()?.pitch?.star === s.star;
+  if (ringed) drawHold(s, q[0], q[1], ringed);
+  // the stars a commander is talking about carry the number of the plan
+  tag(q[0], q[1], Math.max(ringed ? 14 : 7, s.r * q[2]), n < 0 || aimed ? s.name : `${n + 1} ${s.name}`, n < 0 || aimed ? 4 : 9, {
+    holder: ringed ? undefined : who,
+    col: n < 0 ? undefined : C.ui,
     of: bodies.find((o) => o.b === s.id),
   });
 };

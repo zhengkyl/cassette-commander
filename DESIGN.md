@@ -32,15 +32,15 @@ Ships and fleets are always dots with labels.
 
 What shows depends on how far out you are, then on what is selected. Anything the pointer is on is named.
 
-| Level                 | At rest                                                                          | Once selected                                                                            |
-| --------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Galaxy, furthest out  | Only its stars and the home sector                                               | A sector: its fleets and who holds it. A gate: how it is, and destroying or repairing it |
-| Galaxy, from the side | Its stars, and faintly what the map shows                                        | The same                                                                                 |
-| Galaxy, as a map      | The whole network, who holds each sector, battles, the arms                      | The same                                                                                 |
-| Galaxy, closer        | Also fleets, and the names of your battles                                       | The same                                                                                 |
-| Sector                | Stars, influence, fleets, gates. Fleets are named, and stars once you are closer | A fleet: where it is, and its commander. A gate: as above                                |
-| System                | Orbits, mesh, fleets, planets by number                                          | Also hulls and actions                                                                   |
-| Planet                | Also single ships on their rings                                                 | The same                                                                                 |
+| Level                 | At rest                                                     | Once selected                                                                            |
+| --------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Galaxy, furthest out  | Only its stars and the home sector                          | A sector: its fleets and who holds it. A gate: how it is, and destroying or repairing it |
+| Galaxy, from the side | Its stars, and faintly what the map shows                   | The same                                                                                 |
+| Galaxy, as a map      | The whole network, who holds each sector, battles, the arms | The same                                                                                 |
+| Galaxy, closer        | Also fleets, and the names of your battles                  | The same                                                                                 |
+| Sector                | Stars and their links, influence, fleets, gates, all named  | A fleet: where it is, and its commander. A gate: as above                                |
+| System                | Orbits, mesh, fleets, planets by number                     | Also hulls and actions                                                                   |
+| Planet                | Also single ships on their rings                            | The same                                                                                 |
 
 ## Each zoom level has its own shape
 
@@ -60,7 +60,7 @@ What shows depends on how far out you are, then on what is selected. Anything th
 - **The gravity mesh lies level with the horizon**, so it tilts against the orbits when the horizon does. It goes through the plane of the orbits right where you look. Its grid, depths and widths are fixed in space, and only the round window follows the view. Finer lines fade in halfway between existing ones, so nothing slides.
 - **The horizon ball follows the pointer.** Dragging across it turns the view, dragging it by its edge rolls it, and a click switches the horizon.
 - **Labels stay put.** A label keeps its side of its dot, and only changes sides while it is hidden.
-- **One viewing distance for names, clicks and zooming.** In the cluster the nearest seven dots or stars are within it, and inside a system whatever is near where you look. What is within it is picked before anything behind it. Past it, a lone dot in the cluster can still be picked, but the backdrop of a system cannot, except by an order. Of two things that overlap, a ship is picked before a world and otherwise the nearer one. Whatever the pointer is on is named, so you can see what a click would pick.
+- **One viewing distance for names, clicks and zooming.** In the sector everything is within it, and inside a system whatever is near where you look. Past it, the backdrop of a system cannot be picked, except by an order. Of two things that overlap, a ship is picked before a world and otherwise the nearer one. Whatever the pointer is on is named, so you can see what a click would pick.
 - **What cannot be clicked must not look clickable.** Inside a system, other stars shrink to faint points like the rest of the sky, and fleets at other stars are not drawn, because on a flat screen they look as if they were here. A fleet on its way here still shows its course. All of it comes back while an order or a target is being aimed, since those can reach it, and a selected fleet always shows.
 - **Courses are straight lines** until slingshots exist.
 - **Influence is worked out in 2D.** A ball's outline is a circle from any angle. Neighbouring stars on one side join, and everything else overlaps without melting together. The fill is a faint grid.
@@ -69,21 +69,24 @@ What shows depends on how far out you are, then on what is selected. Anything th
 
 Ships, squadrons and fleets can do more than go somewhere: stop, withdraw when badly hit, gather, fire on one target and, for squadrons and ships, burn. The rules are in `src/war/actions.ts`. They are listed under the hulls of what is selected, each with a key. An action that cannot be used now stays in its place, dimmed.
 
-## Being tried: supply, and plans that commanders pitch
+## Being tried: connected stars, and plans that commanders pitch
 
-These replace the four strategies. The rules are in `src/war/supply.ts` and `src/war/pitches.ts`.
+These replace the four strategies. The rules are in `src/war/groups.ts` and `src/war/pitches.ts`.
 
-- **Supply runs along stars.** Stars near each other are linked while the same side holds more of their worlds than the other, back to that side's home star. A star with the enemy's ships and none of its own passes nothing on. Home does until it is taken, and its worlds take four times as long to take.
-- A fleet at a linked star, or one star further on, is in supply. Anywhere else it is cut off: it loses 4% of its hull a day, down to 10%, is not repaired, and takes no worlds. Under way a fleet needs none.
-- Linked stars are joined by a hollow line, and home has a ring. Ground that is cut off has a dotted edge and no grid.
-- **Commanders pitch plans for the map as it is.** Take, cut off, strike, relieve, defend, repair or stay, each at a named star. A pitch says how long it takes, how many enemy ships are there, which fleets it cuts off or puts back in supply, and which stars it leaves open. It can bring a second fleet, timed so that both arrive together.
-- Pointing at a pitch shows all of it on the map: the courses, the enemy's ground breaking off, and a dotted ring on each star left open.
+- **Everything is about links.** Every link between stars is drawn, faintly, since connections are what the owner finds easy to read. Two stars are linked unless a third is clearly nearer to both, so there are few enough to be worth breaking.
+- **A side's stars make a group around its home.** Links inside it are hollow lines in its color. A side holds a star while it has more of its worlds than the other, and can only take worlds at a star linked to its group.
+- **A star that is cut off from home is lost after 20 days**, unless it is joined up again. An enemy fleet at a star with none of yours cuts it off at once. Its links break into dashes, its ground loses the grid, and a ring around it runs down. That is the whole rule: fleets need no supply.
+- Around each star there is a stroke for each of its worlds, in the color of whoever holds it. One being taken fills up. Home has a second ring, and its worlds take four times as long to take.
+- Every star is named in the sector. The names were hidden at first, and then nobody knew which star a plan was about.
+- **Commanders pitch plans for the map as it is.** Take, cut off, strike, reconnect, defend, repair or stay, each at a named star. A pitch says how long it takes, how many enemy ships are there, which stars it cuts off or joins up again, and which it leaves open. It can bring a second fleet, timed so that both arrive together.
+- Pitches are numbered, and the stars on the map carry the same numbers. Pointing at one shows all of it: the courses, the enemy's group breaking up, and a dotted ring on each star left open.
+- To choose between with the `[MOCK: place in space]` button: the sector as a flat map, as the cloud of stars it was, or as that cloud on stalks over a floor.
 - A fleet gets up to three pitches for different stars and of different kinds where it can, and one its commander won't risk yet, dimmed, with the reason and the morale it takes. Bold ones take worse odds than careful ones, and morale moves that. They hold for half a day, so that they do not change while you read.
 - The enemy's commanders choose among the same pitches, not always the best. Selecting an enemy fleet shows its plan.
 - An order given on the map to a whole fleet ends its plan.
-- A fleet calls in when its plan is done, once when it is badly losing a battle, once when it is cut off, and, without a plan, when it takes a world with all its ships. Two fleets call when a war begins.
+- A fleet calls in when its plan is done, once when it is badly losing a battle, and, without a plan, when it takes a world with all its ships. Two fleets call when a war begins.
 - Leaving a battle costs each ship 25% of its hull, which can be the end of it. Without that nobody lost ships.
-- In simulated wars, always taking new ground wins fewer than 1 in 10, picking at random 1 in 3, and always the first pitch 4 in 10. Waiting when nothing on offer is worth it does better, about half.
+- In simulated wars, always taking new ground wins 1 in 3, picking at random not quite half, and always the first pitch a little over half. So a bad pick costs less than it should.
 - Commanders do not disobey. Each has a nature, set in `text.json`: bold, careful or loyal.
 - During a call time slows to the turtle's speed, unless turtle mode is off. Picking a speed overrides it for that call, as in a battle.
 - Nothing opens by itself. A fleet that calls gets one line at the top right, with waves beside its name, and pressing it opens the window below. The commander of a selected fleet can also be opened from its panel, or with Enter. One window is open at a time. Closing it does not answer the call.

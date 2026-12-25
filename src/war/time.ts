@@ -3,13 +3,9 @@ import { alive, G, GOAL, type Ship } from './fleets.ts';
 import { passed } from './front.ts';
 import { BODY, isStar, PLANETS, type Side } from './galaxy.ts';
 import { follow, lost, think, took, won } from './pitches.ts';
-import { HOME, inReach, linesOf, starOf } from './supply.ts';
+import { inReach, linesOf, starOf, TAKES, wither } from './groups.ts';
 
 type Sides = Record<Side, Ship[]>;
-const TAKE = 12, // hours to take a world, and one at the other side's home
-  SIEGE = 48,
-  DRAIN = 4 / 24, // the hull a ship that is cut off loses in an hour
-  SPENT = 10; // and how much it is left with
 
 // ---------- time passing
 export const step = (dt: number) => {
@@ -53,14 +49,13 @@ export const step = (dt: number) => {
       const fed = inReach(side, lines[side], starOf(id));
       l.forEach((s) => {
         s.tg = -1;
-        if (!fed) s.hull = Math.min(s.hull, Math.max(SPENT, s.hull - DRAIN * dt));
-        else if (G.own[id] === side) s.hull = Math.min(100, s.hull + dt);
+        if (G.own[id] === side) s.hull = Math.min(100, s.hull + dt);
       });
       if (!isStar(b) && fed && G.own[id] !== side) {
         const h = (G.hold[id] ??= { side, h: 0 });
         if (h.side !== side) Object.assign(h, { side, h: 0 });
         h.h += dt;
-        if (h.h >= (starOf(id) === HOME[side === 'us' ? 'them' : 'us'] ? SIEGE : TAKE)) {
+        if (h.h >= TAKES(side, starOf(id))) {
           G.own[id] = side;
           delete G.hold[id];
           took(id, side);
@@ -68,6 +63,7 @@ export const step = (dt: number) => {
       }
     }
   }
+  wither(lines);
   withdraw();
   for (const id in G.fights) {
     const h = here[id];

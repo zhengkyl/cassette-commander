@@ -43,10 +43,10 @@ export const moving = (s: Ship): s is Moving => !!s.mv;
 // where ships are sent. A body with no offset means the usual formation there
 export type Destination = { b: string; p?: Vec } | { b: null; p: Vec };
 // what a fleet is doing, and why it calls in
-export type Kind = 'take' | 'cut' | 'strike' | 'relieve' | 'defend' | 'mend' | 'stay';
+export type Kind = 'take' | 'cut' | 'strike' | 'join' | 'defend' | 'mend' | 'stay';
 // how its commander is
 export type Nature = 'bold' | 'careful' | 'loyal';
-export type Reason = 'done' | 'trouble' | 'cut';
+export type Reason = 'done' | 'trouble';
 export interface Plan {
   kind: Kind;
   star: number | null; // the star it is for
@@ -54,7 +54,6 @@ export interface Plan {
   since: number; // the next order when it was picked. Later ones are yours
   why: Reason;
   warned: string | null; // the battle it already called about
-  cut: boolean; // it already called about being cut off
   asks?: boolean; // an enemy fleet that wants a new plan
   morale: number; // up to 100
 }
@@ -70,6 +69,7 @@ export interface War {
   sel: number[]; // the ships selected
   fights: Record<string, { t0: number }>;
   hold: Record<string, { side: Side; h: number }>;
+  cut: Record<number, { side: Side; t0: number }>; // stars cut off from their side's home, and since when
   calls: number[]; // the fleets waiting to be told what to do next, in turn
   plans: Plan[]; // one for each fleet
   ai: number; // when the enemy next thinks again
@@ -172,7 +172,7 @@ export const setWar = (war: War) => {
   G = war;
 };
 
-export const VERSION = 10; // of a saved war. An older one is dropped
+export const VERSION = 11; // of a saved war. An older one is dropped
 export const fresh = (): War => ({
   v: VERSION,
   t: 24 * 11 + 9,
@@ -184,8 +184,9 @@ export const fresh = (): War => ({
   sel: [],
   fights: {},
   hold: {},
+  cut: {},
   calls: [],
-  plans: FLEETS.map(() => ({ kind: 'stay', star: null, go: 0, since: 0, why: 'done', warned: null, cut: false, morale: 50 })),
+  plans: FLEETS.map(() => ({ kind: 'stay', star: null, go: 0, since: 0, why: 'done', warned: null, morale: 50 })),
   ai: 24 * 13,
   oid: 1,
   front: freshFront(),

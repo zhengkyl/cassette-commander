@@ -73,7 +73,7 @@ export interface Order {
   pitch?: Pitch; // the plan it belongs to
 }
 
-// the stars a commander is talking about, which are named on the map
+// the stars a commander is talking about, plan by plan, which are numbered on the map
 export let told: (number | null)[] = [];
 export const setTold = (stars: (number | null)[]) => {
   told = stars;

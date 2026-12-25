@@ -14,8 +14,7 @@
         "nature": "bold",
         "says": {
           "done": "[PLACEHOLDER: name 1 took a world and asks what is next]",
-          "trouble": "[PLACEHOLDER: name 1 is losing a battle]",
-          "cut": "[PLACEHOLDER: name 1 is cut off from supply]"
+          "trouble": "[PLACEHOLDER: name 1 is losing a battle]"
         },
         "squadrons": {
           "Ash": ["Resolute", "Dauntless", "Halcyon", "Swift"],
@@ -30,8 +29,7 @@
         "nature": "careful",
         "says": {
           "done": "[PLACEHOLDER: name 2 took a world and asks what is next]",
-          "trouble": "[PLACEHOLDER: name 2 is losing a battle]",
-          "cut": "[PLACEHOLDER: name 2 is cut off from supply]"
+          "trouble": "[PLACEHOLDER: name 2 is losing a battle]"
         },
         "squadrons": {
           "Dawn": ["Alcyone", "Thunderer", "Hermes", "Orion"],
@@ -46,8 +44,7 @@
         "nature": "loyal",
         "says": {
           "done": "[PLACEHOLDER: name 3 took a world and asks what is next]",
-          "trouble": "[PLACEHOLDER: name 3 is losing a battle]",
-          "cut": "[PLACEHOLDER: name 3 is cut off from supply]"
+          "trouble": "[PLACEHOLDER: name 3 is losing a battle]"
         },
         "squadrons": {
           "Gale": ["Audacious", "Majestic", "Theseus", "Leander"],
@@ -97,20 +94,20 @@
     "take": "[Take]",
     "cut": "[Cut off]",
     "strike": "[Strike]",
-    "relieve": "[Relieve]",
+    "join": "[Reconnect]",
     "defend": "[Defend]",
     "mend": "[Repair at]",
     "stay": "[Stay]"
   },
   "details": {
     "with": "[with {fleet}]",
-    "cuts": "[cuts off {fleet}]",
-    "frees": "[resupplies {fleet}]",
-    "opens": "[leaves {star} open]"
+    "cuts": "[cuts off {stars}]",
+    "joins": "[reconnects {stars}]",
+    "opens": "[leaves {stars} open]"
   },
   "supply": {
-    "cut": "[Cut off]",
-    "fed": "[In supply]"
+    "cut": "[Cut off, {time} left]",
+    "fed": "[Connected]"
   },
   "commander": "[Commander]",
   "morale": "[Morale]",

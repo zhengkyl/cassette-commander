@@ -462,6 +462,8 @@ test('a plan the commander will not follow is dimmed with its reason, and the on
   const { page, errors } = await open();
   await page.evaluate(() => {
     game.G.calls = [];
+    // two fleets next door, which a careful commander still thinks twice about
+    for (const s of game.G.ships) if (s.fleet === 3 || s.fleet === 4) Object.assign(s, { mv: null, loc: { b: 'p4-0', p: [0, 0, 0] } });
     game.pick(game.G.ships.filter((s) => s.fleet === 1).map((s) => s.id));
   });
   await page.click('#meet');
@@ -486,9 +488,10 @@ test('selecting an enemy fleet shows its plan, a star its supply, and your own f
   assert.equal(await line(), supply.fed);
   await page.evaluate(() => {
     for (const p of game.PLANETS) if (p.star === 0) game.G.own[p.id] = 'them';
+    game.step(0.5);
     game.look('s1');
   });
-  assert.equal(await line(), supply.cut);
+  assert.ok((await line())!.startsWith(supply.cut.split('{')[0]));
   await fleet(1);
   assert.ok(await page.isHidden('#splan'));
   assert.deepEqual(errors, []);

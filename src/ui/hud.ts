@@ -14,7 +14,7 @@ import { type Body, BODY, isStar, PLANETS, type Side } from '../war/galaxy.ts';
 import { canDo, contested, crewAt, holds, orderGate, toGo } from '../war/front.ts';
 import { linkOf, type Sector, sectorOf, SECTORS } from '../war/milkyway.ts';
 import { chosen, doing, span, stamp, title } from '../war/names.ts';
-import { holder, linesOf } from '../war/supply.ts';
+import { holder, HOLDS_OUT } from '../war/groups.ts';
 
 const { selection, places, end, galaxy } = TEXT;
 
@@ -32,11 +32,12 @@ const held = ({ i }: Sector) => {
   return who === 'mixed' ? fill(galaxy.mixed, { share: Math.round(p.ours * 100) }) : galaxy[who || 'free'];
 };
 
-// whether supply reaches a star someone holds
+// whether a star someone holds is joined to their home, and how long it lasts if not
 const supplyLine = (star: number) => {
   const who = holder(star);
   $('splan').hidden = !who;
-  if (who) put($('splan'), linesOf(who).has(star) ? TEXT.supply.fed : TEXT.supply.cut);
+  const cut = G.cut[star];
+  if (who) put($('splan'), cut ? fill(TEXT.supply.cut, { time: span(HOLDS_OUT - (G.t - cut.t0)) }) : TEXT.supply.fed);
 };
 
 // how the fleets there stand
