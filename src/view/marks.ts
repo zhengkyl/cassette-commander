@@ -35,7 +35,6 @@ export interface Tag extends Mark {
   text: string;
   short?: string; // shown instead, unless the pointer is on it
   id?: string; // when several have the same text
-  mid?: boolean; // written across the point instead of beside it
   pri: number; // the more important keeps its place
   a: number;
   of?: Hit; // what it names

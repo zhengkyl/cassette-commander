@@ -100,11 +100,20 @@
     "stay": "[Stay]"
   },
   "shapes": {
-    "hoop": ["[Home kite]", "[Far kite]", "[High road]", "[Low road]"],
-    "spindle": ["[Home]", "[Far home]", "[High road]", "[Low road]", "[Back road]"],
-    "tent": ["[Home]", "[Far home]", "[First pole]", "[Second pole]", "[Floor]"],
-    "basket": ["[Home loop]", "[Far loop]", "[Handle]", "[Knot]"],
-    "butterfly": ["[Home wing]", "[Far wing]", "[Body]"]
+    "bear": { "B": "[Back]", "C": "[Chest]", "H": "[Head]", "FP": "[Front paw]", "HP": "[Hind paw]" },
+    "stag": {
+      "B": "[Back]",
+      "C": "[Chest]",
+      "H": "[Head]",
+      "LA": "[Left antler]",
+      "RA": "[Right antler]",
+      "FL": "[Front leg]",
+      "HL": "[Hind leg]"
+    },
+    "scorpion": { "LC": "[Left claw]", "RC": "[Right claw]", "B": "[Body]", "F": "[Foot]", "T": "[Tail]" },
+    "eagle": { "LW": "[Left wing]", "RW": "[Right wing]", "H": "[Head]", "T": "[Tail]", "C": "[Claw]" },
+    "dragon": { "T": "[Tail]", "B": "[Back]", "LW": "[Left wing]", "RW": "[Right wing]", "F": "[Foot]", "N": "[Neck]", "H": "[Head]" },
+    "rows": { "T": "[Top]", "M": "[Middle]", "B": "[Bottom]" }
   },
   "details": {
     "with": "[with {fleet}]",
@@ -143,7 +152,7 @@
   "places": {
     "trail": "Where you are",
     "galaxy": "[Galaxy]",
-    "star": "{figure} {letter}",
+    "star": "{part} {number}",
     "near": "space near {star}",
     "deep": "deep space",
     "battle": "Battle at {place}"

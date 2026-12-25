@@ -28,7 +28,6 @@ import { labels } from './labels.ts';
 import { bodies, clearMarks, groups, isFoe, tag, tags, under, veil } from './marks.ts';
 import { mesh } from './mesh.ts';
 import { drawGalaxy, drawGates } from './milkyway.ts';
-import { drawFigures } from './shapes.ts';
 import { drawCourses, drawFleetOrbits, drawFollowed, drawOrder, drawShips, gather } from './ships.ts';
 import { F, g, H, W } from './stage.ts';
 import { drawHold, drawLinks, nearness, survey } from './groups.ts';
@@ -68,10 +67,7 @@ export const draw = () => {
   drawDust(out * (1 - mapped() * 0.55)); // the map is for reading
   if (LAY.sky && near) drawSky(far, near, mid);
   if (far && near && LAY.axes) drawAxes(far * near, mid, !!turning() || !!ordering());
-  if (far && near && !sector.i) {
-    drawFigures(far * near);
-    drawLinks(far * near);
-  }
+  if (far && near && !sector.i) drawLinks(far * near);
   if (far && near && LAY.guides) drawTies(far * near, t);
   drawGalaxy(out, t);
   if (far && near) drawGates(sector, far * near);
@@ -246,8 +242,8 @@ const drawSystem = (s: Star, q: Seen | null, here: Here, far: number, t: number)
   if (ringed) drawHold(s, q, ringed);
   // the stars a commander is talking about carry the number of the plan
   tag(q[0], q[1], Math.max(ringed ? 14 : 7, s.r * q[2]), n < 0 || aimed ? s.name : `${n + 1} ${s.name}`, n < 0 || aimed ? 4 : 9, {
-    // out in the sector a star is only its letter, until it matters
-    short: ringed && n < 0 && G.look !== s.id ? s.letter : undefined,
+    // out in the sector a star is only its code, until it matters
+    short: ringed && n < 0 && G.look !== s.id ? s.code : undefined,
     id: s.id,
     a: ringed ? clamp(nearness(q[3]), 0.5, 1) : 1,
     holder: ringed ? undefined : who,

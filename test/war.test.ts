@@ -63,7 +63,7 @@ test('every slot in text.json is one the game fills', () => {
       'time.hoursMinutes': 'h m',
       'time.minutes': 'm',
       'places.near': 'star',
-      'places.star': 'figure letter',
+      'places.star': 'part number',
       'places.battle': 'place',
       'ships.fleets': 'count',
       'ships.twoFleets': 'first second',
@@ -107,7 +107,7 @@ test('the cluster is the same every time', () => {
   assert.equal(GOAL, 39);
   assert.deepEqual(
     where('p0-0', 0).map((x) => x.toFixed(4)),
-    ['-17.0025', '12.4558', '0.0485'],
+    ['-14.2125', '12.9218', '4.0485'],
   );
 });
 
@@ -294,19 +294,19 @@ const park = (f: number, b: string) => {
   for (const s of fleet(f)) Object.assign(s, { mv: null, loc: { b, p: [0, 0, 0] } });
 };
 
-// your three stars and theirs are each linked in a row or a ring around home
+// your three stars and theirs are each linked to home
 test('a group is what a side holds and can reach from home, and an enemy fleet alone at a star breaks it', () => {
   war();
   calm();
   for (const side of ['us', 'them'] as const) assert.equal(linesOf(side).size, 3, side + ' begins with every star joined up');
   for (const f of [0, 1, 2]) park(f, 'p0-0');
-  hold('us', 4); // it hangs on 1 and 2
+  hold('us', 3, 4); // 3 hangs on 4
   park(3, 'p2-0');
-  assert.deepEqual([...linesOf('us')].sort(), [0, 1, 4]);
-  park(4, 'p1-0');
-  assert.deepEqual([...linesOf('us')], [HOME.us]);
-  park(1, 'p1-1');
-  assert.deepEqual([...linesOf('us')].sort(), [0, 1, 4], 'with ships of both sides there it still holds');
+  assert.deepEqual([...linesOf('us')].sort(), [0, 1, 3, 4]);
+  park(4, 'p4-0');
+  assert.deepEqual([...linesOf('us')].sort(), [0, 1]);
+  park(1, 'p4-1');
+  assert.deepEqual([...linesOf('us')].sort(), [0, 1, 3, 4], 'with ships of both sides there it still holds');
   hold('them', HOME.us);
   assert.equal(linesOf('us').size, 0, 'without home there is none');
 });
@@ -315,7 +315,7 @@ test('stars that are cut off are lost after 20 days, unless they are joined up a
   war();
   calm();
   for (const f of [3, 4, 5]) park(f, 'p12-0');
-  const [first, second] = [8, 5]; // along the high road
+  const [first, second] = [8, 5]; // along the back
   hold('us', second);
   run(24 * 19);
   assert.equal(G.cut[second].side, 'us');
@@ -341,34 +341,17 @@ test('worlds can only be taken at a star linked to your group', () => {
   assert.equal(G.own['p5-0'], 'us', 'now that the star before it is yours');
 });
 
-test('a star is called after its figure, and every shape joins all the stars', () => {
+test('a star is called after its part of the shape, no two share a code, and every shape joins all the stars', () => {
   for (const name of Object.keys(SHAPES) as ShapeName[]) {
-    arrange(name, 'greek');
-    const { figures } = SHAPES[name];
-    assert.deepEqual(
-      figures.flat().sort((a, b) => a - b),
-      STARS.map((s) => s.star),
-    );
-    assert.equal(figures.length, TEXT.shapes[name].length);
-    assert.equal(new Set(STARS.map((s) => s.name)).size, STARS.length);
+    arrange(name);
+    assert.equal(Object.keys(SHAPES[name].at).length, STARS.length);
+    assert.equal(new Set(STARS.map((s) => s.code)).size, STARS.length, name);
     assert.ok(PLANETS.every((p) => p.name === STARS[p.star].name + ' ' + p.short));
-    const met = new Set([0]);
+    const met = new Set([HOME.us]);
     for (const i of met) for (const [a, b] of LINKED) if (a === i || b === i) met.add(a + b - i);
     assert.equal(met.size, STARS.length);
   }
-  arrange('hoop', 'code');
-});
-
-test('own names run through the alphabet from your home to theirs, and no two stars share a short label', () => {
-  for (const labels of ['initial', 'code'] as const) {
-    arrange('hoop', labels);
-    assert.equal(new Set(STARS.map((s) => s.letter)).size, STARS.length);
-    const names = STARS.map((s) => s.name),
-      sorted = names.slice().sort();
-    assert.equal(names[HOME.us], sorted[0]);
-    assert.equal(names[HOME.them], sorted.at(-1));
-  }
-  arrange('hoop', 'code');
+  arrange('bear');
 });
 
 test('worlds at home take longer to lose, and can always be taken back', () => {
@@ -428,16 +411,16 @@ test('fleets in one plan arrive together, take the whole star, and then call', (
 test('a plan that breaks the enemy up says which stars it cuts off, and one that mends yours which it joins', () => {
   war();
   calm();
-  hold('', 13);
-  hold('them', 7); // now it hangs on 11 alone
-  hold('us', 8, 5, 9);
+  hold('them', 5, 9); // 9 hangs on 5 alone
+  hold('us', 8);
   for (const f of [3, 4, 5]) park(f, 'p12-0');
-  park(0, 'p9-0');
+  park(0, 'p8-0');
   G.plans[0].morale = 100;
-  const cut = pitches(0).find((p) => p.star === 11)!;
-  assert.deepEqual([cut.kind, cut.cuts], ['cut', [7]]);
+  const cut = pitches(0).find((p) => p.star === 5)!;
+  assert.deepEqual([cut.kind, cut.cuts], ['cut', [9]]);
   hold('', 8, 9);
-  park(0, 'p1-0');
+  hold('us', 5);
+  park(0, 'p0-0');
   const join = pitches(0).find((p) => p.star === 8)!;
   assert.deepEqual([join.kind, join.joins], ['join', [5]]);
 });

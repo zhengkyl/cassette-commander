@@ -68,7 +68,6 @@ export const labels = (all: Tag[]) => {
     const side = l.holder ? 11 : 0,
       tw = w + side;
     const box = (i: number): Box => {
-      if (l.mid) return [l.x - tw / 2, l.y - 8, l.x + tw / 2, l.y + 8];
       const [x, y] = [
         [l.x + l.r + 6, l.y],
         [l.x - l.r - 6 - tw, l.y],
