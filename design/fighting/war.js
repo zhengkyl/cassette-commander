@@ -1,25 +1,18 @@
 // ---------- a small war where you only command lead ships. No page needed, so it can be run by itself.
+// Leads fly straight from any system to any other. Links carry supply: small ships, repairs and defences.
 // Lengths are about 8 from star to star, and times are seconds of play
 const SHIP = { hp: 10, dmg: 1, speed: 4.6 },
   LEAD = { hp: 60, dmg: 3, speed: 2.7 },
-  // what a planet has at low, medium and high
+  // what a system's planets have at low, medium and high
   LEVEL = [
     { name: 'low', hp: 35, dmg: 1.2 },
     { name: 'medium', hp: 75, dmg: 2.2 },
     { name: 'high', hp: 140, dmg: 3.6 },
+    // home is stronger still, or whoever flew straight at the other's home first would win
+    { name: 'home', hp: 260, dmg: 4.2 },
   ],
   ROOM = 14, // small ships that fit round one lead
-  FED = 4, // small ships that one planet keeps going
-  REACH = 2; // how near two fleets are when they meet on a road
-
-const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k],
-  sub = (a, b) => add(a, b, -1),
-  mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k],
-  dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
-  len = (a) => Math.hypot(...a),
-  unit = (a) => (len(a) > 1e-6 ? mul(a, 1 / len(a)) : [0, 0, 0]),
-  pick = (l) => l[Math.floor(Math.random() * l.length)],
-  other = (side) => (side === 'us' ? 'them' : 'us');
+  FED = 4; // small ships that one system keeps going
 
 let W; // the war being played
 
@@ -85,61 +78,23 @@ const begin = (idea) => {
   return W;
 };
 
-// ---------- orders. A place to go is the number of a star, or a point on a link, {a, b, s}
-const route = (f, to, ok) => {
-  const link = typeof to === 'object' ? to : null;
-  if (link && f.at === null && f.seg[0] === link.a && f.seg[1] === link.b) return { way: [link], d: Math.abs(f.s - link.s) };
-  const starts = f.at !== null ? [[f.at, 0]] : [[f.seg[0], f.s], [f.seg[1], long(...f.seg) - f.s]],
-    ends = link ? [[link.a, link.s], [link.b, long(link.a, link.b) - link.s]] : [[to, 0]];
-  let best = null;
-  for (const [i, d] of starts)
-    for (const [j, e] of ends) {
-      const p = path(i, j, ok);
-      if (p && (link ? !ok || i === j || ok(j) : true) && d + p.d + e < (best?.d ?? Infinity)) best = { way: [...(f.at === null ? [i] : []), ...p.way, ...(link ? [link] : [])], d: d + p.d + e };
-    }
-  return best;
-};
-const go = (f, r) => {
-  if (!r) return;
-  f.way = r.way;
-  f.pace = 1;
-  if (f.way.length && foes(f).length + (against(f) ? 1 : 0)) f.leave = true; // it turns its back and takes fire on the way out
-};
-// several leads sent to one star come in by different roads where they can, and all arrive together
+// ---------- orders
+const away = (f, i) => len(sub(W.stars[i].p, f.pos));
+// leads sent together arrive together, so that they catch what is there from every side they come from
 const send = (list, to) => {
-  const used = new Set(),
-    star = typeof to === 'object' ? null : W.stars[to],
-    all = list.map((f) => {
-      let r = route(f, to);
-      if (star && list.length > 1 && f.at !== to) {
-        const ways = star.next
-          .filter((n) => !used.has(n))
-          .map((n) => {
-            const p = route(f, n, (i) => i !== to);
-            return p && !(f.at === null && f.seg.includes(to)) ? { way: [...p.way, to], d: p.d + long(n, to) } : null;
-          })
-          .filter(Boolean)
-          .sort((a, b) => a.d - b.d);
-        if (ways[0] && ways[0].d < r.d * 1.8 + 6) r = ways[0];
-        used.add(r.way.at(-2) ?? f.at);
-      }
-      return [f, r];
-    }),
-    last = Math.max(...all.map(([, r]) => r?.d ?? 0));
-  for (const [f, r] of all) {
-    go(f, r);
-    if (r && last) f.pace = Math.max(0.35, r.d / last);
+  const last = Math.max(...list.map((f) => away(f, to)));
+  for (const f of list) {
+    if (f.at === to) continue;
+    f.way = [to];
+    f.pace = last ? Math.max(0.35, away(f, to) / last) : 1;
+    if (foes(f).length || against(f)) f.leave = true; // it turns its back and takes fire on the way out
   }
 };
 
 // ---------- who can shoot at whom
-const together = (f, g) => {
-  if (f.at !== null && g.at !== null) return f.at === g.at;
-  if (f.at !== null || g.at !== null) return false;
-  return f.seg[0] === g.seg[0] && f.seg[1] === g.seg[1] && Math.abs(f.s - g.s) < REACH;
-};
+const together = (f, g) => f.at !== null && f.at === g.at;
 const foes = (f) => W.fleets.filter((g) => g.side !== f.side && g.ships.length && together(f, g));
-// the planet a fleet is attacking, if it can still defend itself
+// the system a fleet is attacking, if its planets can still shoot
 const against = (f) => {
   const s = f.at !== null && W.stars[f.at];
   return s && s.own && s.own !== f.side && s.hp > 0 ? s : null;
@@ -155,8 +110,8 @@ const lose = (s, f) => {
   W.bursts.push({ p: s.pos ?? f.pos, t: 0, side: f.side, big: s.lead });
   if (!s.lead) return;
   // the small ships are on their own again, and home sends another lead
-  if (!W.idea.fixed) W.due.push({ side: f.side, name: f.name, t: 18 });
-  for (const x of f.ships) Object.assign(place(f.side, f.at ?? f.seg[0], { ships: [x], came: f.came }), f.at === null ? { at: null, seg: [...f.seg], s: f.s, pos: f.pos, way: [f.s < long(...f.seg) / 2 ? f.seg[0] : f.seg[1]] } : {});
+  W.due.push({ side: f.side, name: f.name, t: 18 });
+  for (const x of f.ships) place(f.side, f.at, { ships: [x], came: f.came });
   f.ships = [];
 };
 const hurt = (s, f, n) => {
@@ -182,9 +137,7 @@ const fire = (s, f, on, planet) => {
 
 // ---------- supply. A star is linked while stars of its side join it to home, with no enemy sitting on the way
 const supply = () => {
-  const sat = new Set(),
-    shut = new Set();
-  for (const f of W.fleets) if (f.lead) f.at !== null ? sat.add(f.side + f.at) : shut.add(f.side + f.seg);
+  const sat = new Set(leads('us').concat(leads('them')).map((f) => f.side + f.at));
   for (const s of W.stars) s.linked = false;
   for (const side of ['us', 'them']) {
     const h = home(side),
@@ -193,13 +146,13 @@ const supply = () => {
     const reach = new Set([h.i]);
     for (const i of reach) {
       if (sat.has(foe + i)) continue;
-      for (const j of W.stars[i].next) if (W.stars[j].own === side && !shut.has(foe + [Math.min(i, j), Math.max(i, j)])) reach.add(j);
+      for (const j of W.stars[i].next) if (W.stars[j].own === side) reach.add(j);
     }
     for (const i of reach) W.stars[i].linked = true;
   }
 };
-// a planet is as strong as its neighbours make it: low with one of its own beside it, medium with two, high with three
-const level = (s) => (s.level !== undefined ? s.level : s.home === s.own ? 2 : Math.max(0, Math.min(2, s.next.filter((i) => W.stars[i].own === s.own).length - 1))),
+// a system is as strong as its neighbours make it: low with one of its own beside it, medium with two, high with three
+const level = (s) => (s.home && s.home === s.own ? 3 : Math.max(0, Math.min(2, s.next.filter((i) => W.stars[i].own === s.own).length - 1))),
   strong = (s) => LEVEL[level(s)],
   count = (side) => W.fleets.reduce((n, f) => n + (f.side === side ? f.ships.length - (f.lead ? 1 : 0) : 0), 0),
   room = (side) => Math.round((8 + FED * W.stars.filter((s) => s.own === side && s.linked).length) * (side === 'them' ? (W.idea.ease ?? 1) : 1));
@@ -227,7 +180,7 @@ const planets = (dt) => {
       W.shots.push({ a: s.p, b: t.pos ?? f.pos, side: s.own, t: 0 });
       hurt(t, f, dmg);
     }
-    if (W.idea.fixed || !s.linked || on.length || count(s.own) >= room(s.own)) continue;
+    if (!s.linked || on.length || count(s.own) >= room(s.own)) continue;
     s.make += (dt / (s.home ? 4 : 10)) * (s.own === 'them' ? (W.idea.ease ?? 1) : 1);
     if (s.make < 1) continue;
     s.make = 0;
@@ -245,10 +198,20 @@ const planets = (dt) => {
 // ---------- small ships find their own way. `W.flow` is how they choose: 'near', 'even' or 'fight'
 const eager = (f) => {
   if (W.flow !== 'fight') return 1;
-  const near = f.at === null ? f.seg : [f.at, ...W.stars[f.at].next];
+  const near = f.at === null ? f.way : [f.at, ...W.stars[f.at].next];
   return foes(f).length || against(f) || near.some((i) => W.stars[i].own === other(f.side) || W.fleets.some((g) => g.lead && g.side !== f.side && g.at === i)) ? 4 : 1;
 };
-const spot = (f) => (f.at !== null ? f.at : { a: f.seg[0], b: f.seg[1], s: f.s });
+// the way along its own links to a lead, or to where that lead is about to be
+const route = (f, g, safe) => {
+  const to = g.at ?? (safe(g.way[0]) ? g.way[0] : null);
+  if (to === null) return null;
+  if (f.at !== null) return path(f.at, to, safe);
+  return f.seg
+    .map((i) => [i, path(i, to, safe)])
+    .filter(([, p]) => p)
+    .map(([i, p]) => ({ way: [i, ...p.way], d: p.d + (i === f.seg[0] ? f.s : long(...f.seg) - f.s) }))
+    .sort((a, b) => a.d - b.d)[0];
+};
 const flow = () => {
   for (const side of ['us', 'them']) {
     const all = leads(side),
@@ -259,13 +222,13 @@ const flow = () => {
     const full = (f) => coming.get(f) / eager(f);
     for (const f of free) {
       if (foes(f).length) continue;
-      let r = coming.has(f.to) ? route(f, spot(f.to), safe) : null;
+      let r = coming.has(f.to) ? route(f, f.to, safe) : null;
       if (!r) {
         if (coming.has(f.to)) coming.set(f.to, coming.get(f.to) - 1);
         f.to = null;
         const can = all
           .filter((g) => coming.get(g) < ROOM)
-          .map((g) => [g, route(f, spot(g), safe)])
+          .map((g) => [g, route(f, g, safe)])
           .filter(([, r]) => r)
           .sort((a, b) => (W.flow === 'near' ? 0 : full(a[0]) - full(b[0])) || a[1].d - b[1].d)[0];
         if (can) {
@@ -273,16 +236,16 @@ const flow = () => {
           coming.set(f.to, coming.get(f.to) + 1);
         }
       }
-      // with no lead to go to, it waits at the nearest planet of its own
+      // with no lead to go to, it waits at the nearest system of its own
       if (r) f.way = r.way;
       else if (f.at === null) f.way = [f.way[0] ?? f.seg[0]];
       else f.way = [];
     }
-    if (W.flow === 'near' || W.idea.fixed) continue;
+    if (W.flow === 'near') continue;
     // leads with ships to spare let one go at a time
     const from = all.filter((f) => f.at !== null && !f.way.length && f.ships.length > 2 && !foes(f).length && !against(f) && safe(f.at)).sort((a, b) => full(b) - full(a))[0],
       to = all.filter((f) => f !== from && coming.get(f) < ROOM).sort((a, b) => full(a) - full(b))[0];
-    if (!from || !to || full(from) - full(to) < 2 / eager(from) || !route(from, spot(to), safe)) continue;
+    if (!from || !to || full(from) - full(to) < 2 / eager(from) || !route(from, to, safe)) continue;
     const f = loose(side, from.at, from.ships.pop());
     f.to = to;
     f.came = from.came;
@@ -291,7 +254,7 @@ const flow = () => {
 const dock = () => {
   for (const f of W.fleets) {
     if (f.lead || !f.ships.length) continue;
-    const g = leads(f.side).find((g) => g.ships.length <= ROOM && (g === f.to || f.at !== null) && len(sub(g.pos, f.pos)) < 1);
+    const g = leads(f.side).find((g) => g.ships.length <= ROOM && g.at !== null && g.at === f.at);
     if (!g || (f.to && g !== f.to && W.flow !== 'near')) continue;
     g.ships.push(...f.ships);
     f.ships = [];
@@ -302,25 +265,26 @@ const dock = () => {
 const travel = (f, dt) => {
   const to = f.way[0];
   if (to === undefined) return;
-  if (f.at !== null) {
-    const b = typeof to === 'object' ? (to.a === f.at ? to.b : to.a) : to;
-    if (b === f.at) return void f.way.shift();
-    f.seg = [Math.min(f.at, b), Math.max(f.at, b)];
-    f.s = f.at < b ? 0 : long(f.at, b);
+  const goal = W.stars[to].p;
+  if (f.lead) {
+    const d = sub(goal, f.pos),
+      l = len(d),
+      go = LEAD.speed * f.pace * dt;
     f.at = null;
+    if (l > 1e-6) f.from = mul(d, -1 / l);
+    f.pos = l > go ? add(f.pos, d, go / l) : goal;
+    if (l > go) return;
+  } else {
+    if (f.at === to) return void f.way.shift();
+    if (f.at !== null) Object.assign(f, { seg: [f.at, to], s: 0, at: null });
+    else if (to === f.seg[0]) Object.assign(f, { seg: [f.seg[1], to], s: long(...f.seg) - f.s });
+    const L = long(...f.seg);
+    f.s = Math.min(L, f.s + SHIP.speed * dt);
+    f.pos = add(W.stars[f.seg[0]].p, sub(goal, W.stars[f.seg[0]].p), f.s / L);
+    if (f.s < L) return;
   }
-  const L = long(...f.seg),
-    goal = typeof to === 'object' ? to.s : to === f.seg[1] ? L : 0,
-    step = (f.lead ? LEAD.speed * f.pace : SHIP.speed) * dt,
-    gap = goal - f.s;
-  f.s = Math.abs(gap) <= step ? goal : f.s + Math.sign(gap) * step;
-  const [a, b] = f.seg.map((i) => W.stars[i].p);
-  f.pos = add(a, sub(b, a), f.s / L);
-  if (gap) f.from = mul(unit(sub(b, a)), -Math.sign(gap));
-  if (f.s !== goal) return;
   f.way.shift();
-  f.came = W.t;
-  if (typeof to !== 'object') Object.assign(f, { at: to, seg: null, pos: W.stars[to].p });
+  Object.assign(f, { at: to, seg: null, pos: goal, came: W.t });
 };
 
 // where each ship of a fleet flies: a loose ball, on the side it came from while it fights, with the lead at the back
@@ -348,13 +312,12 @@ const flock = (f, on, dt) => {
 
 // ---------- what the enemy does with its leads
 const think = (side = 'them') => {
-  if (W.idea.ai !== undefined) return W.idea.ai?.();
   const foe = other(side),
     mine = leads(side),
     guard = (s) => W.fleets.filter((g) => g.side === foe && g.at === s.i).reduce((n, g) => n + might(g), 0) + (s.own === foe ? s.hp * 0.05 + strong(s).dmg * 1.2 : 0),
-    // back to the nearest planet that small ships can reach
+    // back to the nearest system that small ships can reach
     back = (f) => {
-      const s = W.stars.filter((s) => s.own === side && s.linked && s.i !== f.at && !guard(s)).sort((a, b) => (route(f, a.i)?.d ?? 99) - (route(f, b.i)?.d ?? 99))[0];
+      const s = W.stars.filter((s) => s.own === side && s.linked && s.i !== f.at && !guard(s)).sort((a, b) => away(f, a.i) - away(f, b.i))[0];
       if (s) send([f], s.i);
     };
   const ready = [];
@@ -371,7 +334,7 @@ const think = (side = 'them') => {
       else ready.push(f);
     }
   }
-  const worth = (f, s) => (s.own === foe ? 5 : s.own === side ? 0 : 4) + (s.home === foe ? 3 : 0) - route(f, s.i).d * 0.22 + Math.random() * 1.5;
+  const worth = (f, s) => (s.own === foe ? 5 : s.own === side ? 0 : 4) + (s.home === foe ? 3 : 0) - away(f, s.i) * 0.22 + Math.random() * 1.5;
   while (ready.length) {
     const f = ready.shift(),
       to = W.stars
@@ -421,6 +384,6 @@ const step = (dt) => {
   W.bursts = W.bursts.filter((s) => s.t < 0.6);
   W.fleets = W.fleets.filter((f) => f.ships.length);
   if (W.over) return;
-  const lost = (side) => (home(side) ? home(side).own !== side : !leads(side).length) || (W.idea.fixed && !leads(side).length);
-  W.over = W.idea.end?.() ?? (lost('us') ? 'lost' : lost('them') ? 'won' : undefined);
+  const lost = (side) => home(side).own !== side;
+  W.over = lost('us') ? 'lost' : lost('them') ? 'won' : undefined;
 };

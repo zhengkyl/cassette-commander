@@ -5,7 +5,7 @@
     <title>Fighting ideas</title>
     <meta
       name="claude:search"
-      content="A playable space battle where you command only lead ships and small ships find their own way along your supply lines, with four short fights that show one rule each: roads, crossfire, planet defences and cutting supply. Bright vector lines on black."
+      content="Playable space battles inside a star system, trying seven ways to arrange fleets: loose, in shapes, tight or wide, as a net, on orbits, in three wings, and above or below the disc. A last one plays a whole sector joined by supply links. Bright vector lines on black."
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap" />
@@ -30,7 +30,7 @@
       </div>
       <footer>
         <div id="fleets" role="group" aria-label="Your leads"></div>
-        <div id="flow" role="group" aria-labelledby="flows"><span id="flows">Small ships go to</span></div>
+        <div id="acts" role="group" aria-label="Orders"><span id="word"></span></div>
         <div id="time" role="group" aria-label="Time">
           <button id="again" type="button">Restart</button>
           <button id="pause" type="button" aria-pressed="false">Pause</button>
@@ -38,8 +38,13 @@
         </div>
       </footer>
     </main>
-    <script src="engine.js"></script>
-    <script src="ideas.js"></script>
+    <script src="maths.js"></script>
+    <script src="war.js"></script>
+    <script src="sector.js"></script>
+    <script src="battle.js"></script>
+    <script src="view.js"></script>
+    <script src="sector-view.js"></script>
+    <script src="system-view.js"></script>
     <script src="page.js"></script>
   </body>
 </html>
