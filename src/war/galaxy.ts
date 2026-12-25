@@ -6,6 +6,7 @@ export type Side = 'us' | 'them';
 export interface Star extends Axes {
   id: string;
   name: string;
+  letter?: string; // its place in its figure
   at: Vec;
   r: number;
   star: number; // its place in STARS

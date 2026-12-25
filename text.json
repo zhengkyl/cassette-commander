@@ -99,6 +99,10 @@
     "mend": "[Repair at]",
     "stay": "[Stay]"
   },
+  "shapes": {
+    "hoop": ["[Home kite]", "[Far kite]", "[High road]", "[Low road]"],
+    "spindle": ["[Home]", "[Far home]", "[High road]", "[Low road]", "[Back road]"]
+  },
   "details": {
     "with": "[with {fleet}]",
     "cuts": "[cuts off {stars}]",
@@ -136,6 +140,7 @@
   "places": {
     "trail": "Where you are",
     "galaxy": "[Galaxy]",
+    "star": "{figure} {letter}",
     "near": "space near {star}",
     "deep": "deep space",
     "battle": "Battle at {place}"

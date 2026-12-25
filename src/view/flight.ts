@@ -68,7 +68,7 @@ export const flying = (dt: number) => {
   redraw();
 };
 
-export const tilted = (down: number) => {
+const tilted = (down: number) => {
   const [x, y] = unit([cam.V[0], cam.V[1], 0]);
   return unit([x, y, -down]);
 };

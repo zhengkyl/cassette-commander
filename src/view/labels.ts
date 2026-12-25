@@ -18,7 +18,7 @@ const memo = new Map<string, Memory>(),
 let last = 0;
 
 // how much of a name is showing now
-const showing = (l: Tag) => memo.get(l.text)?.a ?? 0;
+const showing = (l: Tag) => memo.get(l.id ?? l.text)?.a ?? 0;
 export const remeasure = () => {
   widths.clear();
   redraw();
@@ -28,9 +28,9 @@ export const remeasure = () => {
 // within it, and clicks and zooming go by it too
 const sight = (tags: Tag[]) => {
   if (cam.d > 5) return;
-  for (const { of, text } of tags) {
+  for (const { of, text, id } of tags) {
     if (!of || ('ids' in of && of.on)) continue;
-    const slack = (memo.get(text)?.a ?? 0) > 0.5 ? 0.97 : 1.01; // so that nothing flickers at the edge
+    const slack = (memo.get(id ?? text)?.a ?? 0) > 0.5 ? 0.97 : 1.01; // so that nothing flickers at the edge
     if (of.z * slack >= cam.d * DEEP) of.sight = 'backdrop';
   }
 };
@@ -45,7 +45,9 @@ export const labels = (all: Tag[]) => {
     aimed = to?.hit && to.b ? BODY[to.b] : null,
     skip = aimed ? [aimed.name, 'short' in aimed ? aimed.short : '', STARS[aimed.star].name] : [];
   tags = tags.filter((l) => l.order || l.pri > 5 || !skip.includes(l.text));
-  for (const l of tags) if (on && l.of === on) l.pri = Math.max(l.pri, 8.5);
+  for (const l of tags)
+    if (on && l.of === on) l.pri = Math.max(l.pri, 8.5);
+    else if (l.short) l.text = l.short;
   g.textBaseline = 'middle';
   g.setLineDash([]);
   g.font = "700 16px Lekton,'Lucida Console',monospace";
@@ -66,6 +68,7 @@ export const labels = (all: Tag[]) => {
     const side = l.holder ? 11 : 0,
       tw = w + side;
     const box = (i: number): Box => {
+      if (l.mid) return [l.x - tw / 2, l.y - 8, l.x + tw / 2, l.y + 8];
       const [x, y] = [
         [l.x + l.r + 6, l.y],
         [l.x - l.r - 6 - tw, l.y],
@@ -82,9 +85,9 @@ export const labels = (all: Tag[]) => {
       used.push(b);
       continue;
     }
-    let m = memo.get(l.text);
-    if (!m) memo.set(l.text, (m = { side: 0, a: 0 }));
-    seen.add(l.text);
+    let m = memo.get(l.id ?? l.text);
+    if (!m) memo.set(l.id ?? l.text, (m = { side: 0, a: 0 }));
+    seen.add(l.id ?? l.text);
     const inside = (b: Box) => b[0] > 2 && b[2] < W - 2;
     if (m.a < 0.04) {
       const i = [m.side, 0, 1, 2, 3].find((i) => {

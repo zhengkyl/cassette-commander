@@ -2,7 +2,7 @@
 import { clamp, TAU } from '../maths.ts';
 import { C } from '../settings.ts';
 import { ordering } from '../ui/drag.ts';
-import { cam, see } from './camera.ts';
+import { cam, see, type Seen } from './camera.ts';
 import { ink, line } from './draw.ts';
 import { g } from './stage.ts';
 import { G } from '../war/fleets.ts';
@@ -15,7 +15,8 @@ export const survey = () => {
   lines = { us: linesOf('us'), them: linesOf('them', { lost: ordering()?.pitch?.star ?? undefined }) };
 };
 
-const nearness = (z: number) => clamp((cam.d / z) ** 2, 0.4, 1.6);
+// how much nearer than the middle something is. Nearer rings are bigger, and nearer links thicker and brighter
+export const nearness = (z: number) => clamp((cam.d / z) ** 1.5, 0.5, 1.7);
 
 // Every link shows, faintly, and fainter further away. Inside a side's group it is a hollow line in its color, so that it is not taken for a course, and
 // between stars that were cut off, a broken one
@@ -25,10 +26,11 @@ export const drawLinks = (a: number) => {
       q = see(STARS[j].at),
       side = holder(i),
       ours = side && holder(j) === side,
-      whole = ours && lines[side].has(i) && lines[side].has(j);
+      whole = ours && lines[side].has(i) && lines[side].has(j),
+      k = nearness(((p?.[3] ?? cam.d) + (q?.[3] ?? cam.d)) / 2);
     if (!p && !q) continue;
     const stroke = (col: string, alpha: number, w: number, dash?: number[]) => {
-      ink(col, a * alpha, w, dash);
+      ink(col, a * alpha * Math.min(1, k), w * k, dash);
       g.beginPath();
       line([STARS[i].at, STARS[j].at]);
       g.stroke();
@@ -37,7 +39,7 @@ export const drawLinks = (a: number) => {
       stroke(C[side], 1, 4.5);
       stroke(C.bg, 1, 2.2);
     } else if (ours) stroke(C[side], 0.9, 1.6, [3, 6]);
-    else stroke(C.names, 0.45 * nearness(Math.min(p?.[3] ?? Infinity, q?.[3] ?? Infinity)), 1);
+    else stroke(C.names, 0.6, 1);
   }
 };
 
@@ -45,13 +47,14 @@ const RING = 11,
   GAP = 0.22;
 // Around each star, a stroke for each of its worlds in the color of whoever holds it. One being taken fills up. A second ring marks
 // a home, and around a star that is cut off it runs down until the star is lost
-export const drawHold = ({ star }: Star, x: number, y: number, a: number) => {
-  const worlds = WORLDS[star],
+export const drawHold = ({ star }: Star, [x, y, , z]: Seen, a: number) => {
+  const k = nearness(z),
+    worlds = WORLDS[star],
     each = TAU / worlds.length,
     arc = (r: number, from: number, to: number, col: string, alpha: number, w: number) => {
-      ink(col, a * alpha, w);
+      ink(col, a * alpha, w * k);
       g.beginPath();
-      g.arc(x, y, r, from - TAU / 4, to - TAU / 4);
+      g.arc(x, y, r * k, from - TAU / 4, to - TAU / 4);
       g.stroke();
     };
   worlds.forEach((p, k) => {

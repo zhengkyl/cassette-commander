@@ -180,10 +180,11 @@ test('the wheel keeps what is under the pointer there', async () => {
   const { page, frames } = await open();
   await page.evaluate(() => game.pan(30, 10));
   await frames();
-  // the nearest star that is well inside the window
+  // the nearest star that is well inside the window, with no fleet near it to take its place
   const star = await page.evaluate(() => {
     const all = game.STARS.map((s) => ({ id: s.id, q: game.see(s.at)! })).filter(
-      ({ q }) => q && q[0] > 200 && q[0] < 1080 && q[1] > 150 && q[1] < 650,
+      ({ q }) =>
+        q && q[0] > 200 && q[0] < 1080 && q[1] > 150 && q[1] < 650 && game.groups.every((o) => Math.hypot(o.x - q[0], o.y - q[1]) > 80),
     );
     return all.sort((a, b) => a.q[3] - b.q[3])[0];
   });

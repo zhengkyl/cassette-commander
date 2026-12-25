@@ -1,52 +1,41 @@
 // ---------- how stars are connected. Neighbours are linked, and the ones a side holds make a group around its home star. A side can
 // only take worlds at a star linked to its group, and loses the stars that are cut off from it
-import { len, sub, type Vec } from '../maths.ts';
+import { len, sub } from '../maths.ts';
+import { fill, TEXT } from '../text.ts';
 import { alive, G } from './fleets.ts';
 import { BODY, PLANETS, type Side, STARS } from './galaxy.ts';
+import { LETTERS, placed, type Shape, type ShapeName, SHAPES } from './shapes.ts';
 
 export const HOME: Record<Side, number> = { us: 0, them: 12 };
 export const other = (side: Side): Side => (side === 'us' ? 'them' : 'us');
 export const starOf = (b: string) => BODY[b].star;
 export const WORLDS = STARS.map(({ star }) => PLANETS.filter((p) => p.star === star));
 
-// The links between stars, all of them drawn on the map. Two stars are linked unless a third is clearly nearer to both, which
-// leaves few enough to be worth breaking
-const gap = (a: number, b: number) => len(sub(STARS[a].at, STARS[b].at)),
-  CLEARLY = 0.95;
-const links = () =>
-  STARS.flatMap((_, i) =>
-    STARS.slice(i + 1).flatMap(({ star: j }): [number, number, number][] => {
-      const d = gap(i, j);
-      return STARS.some(({ star: k }) => k !== i && k !== j && Math.max(gap(i, k), gap(j, k)) < d * CLEARLY) ? [] : [[i, j, d]];
+// The links between stars, all of them drawn on the map: how long each is, and which stars each star leads to
+export let LINKED: [a: number, b: number, d: number][] = [];
+let NEXT: number[][] = [];
+// TEMPORARY, for trying shapes for the sector. Once one is chosen it goes in galaxy.ts
+export let shape: ShapeName;
+export const arrange = (to: ShapeName) => {
+  shape = to;
+  const { at, links, figures } = SHAPES[to] as Shape,
+    names = TEXT.shapes[to];
+  STARS.forEach((s, i) => (s.at = placed(at[i])));
+  figures.forEach((l, f) =>
+    l.forEach((i, k) => {
+      const s = STARS[i];
+      s.letter = LETTERS[k];
+      s.name = fill(TEXT.places.star, { figure: names[f], letter: s.letter });
+      for (const p of WORLDS[i]) p.name = s.name + ' ' + p.short;
     }),
   );
-const near = () => STARS.map((_, i) => LINKED.flatMap(([a, b]) => (a === i ? [b] : b === i ? [a] : [])));
-export let LINKED = links();
-let NEXT = near();
-// TEMPORARY, for trying the sector as a flat map
-const BLOB = STARS.map((s) => s.at),
-  FLAT = [
-    [-20, -2],
-    [-16, 9],
-    [-9, 0],
-    [-2, -18],
-    [-6, 10],
-    [-2, -7],
-    [-12, -12],
-    [6, -10],
-    [2, 7],
-    [2, 18],
-    [12, 12],
-    [9, 0],
-    [20, 2],
-    [16, -9],
-  ].map(([r, f], i): Vec => [r * 0.74 + f * 0.53, f * 0.74 - r * 0.53, BLOB[i][2] * 0.12]);
-export const flatten = (flat: boolean) => {
-  STARS.forEach((s, i) => (s.at = (flat ? FLAT : BLOB)[i]));
-  LINKED = links();
-  NEXT = near();
+  LINKED = links.split(' ').map((l) => {
+    const [a, b] = l.split('-').map(Number);
+    return [a, b, len(sub(STARS[a].at, STARS[b].at))];
+  });
+  NEXT = STARS.map((_, i) => LINKED.flatMap(([a, b]) => (a === i ? [b] : b === i ? [a] : [])));
 };
-flatten(true);
+arrange('hoop');
 
 const count = (star: number, side: Side) => WORLDS[star].filter((p) => G.own[p.id] === side).length;
 export const holder = (star: number): Side | '' => {
