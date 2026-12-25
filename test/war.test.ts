@@ -25,6 +25,8 @@ const fleet = (id: number) => G.ships.filter((x) => x.fleet === id);
 const run = (hours: number, until: () => unknown = () => false) => {
   for (let h = 0; h < hours && !until(); h += 0.5) step(0.5);
 };
+// the stars in these tests are the whale's, whichever creature the game opens on
+arrange('whale');
 // the enemy stays put
 const calm = () => {
   G.ai = Infinity;

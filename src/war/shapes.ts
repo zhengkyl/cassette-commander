@@ -1,4 +1,4 @@
-// ---------- TEMPORARY: creatures for the sector, to choose between, in 3D. The links are their bones, and a star is named after the
+// ---------- the creatures the stars of a sector make, in 3D. The first is the home sector's. The links are their bones, and a star is named after the
 // part it is in and its number there. The rules are the same for all, so that you can find a star in a sector you have never seen:
 // - A letter is always the same part. They are listed in text.json
 // - Numbers count from the head
@@ -13,6 +13,25 @@ export interface Shape {
 }
 
 export const SHAPES = {
+  scorpion: {
+    at: {
+      T2: [-18, 3, 9],
+      T1: [-13, 0, 4],
+      T3: [-19, 4, 16],
+      T5: [-7, 5, 17],
+      T4: [-12, 2, 19],
+      F3: [2, 8, -7],
+      F6: [-11, -9, -7],
+      B1: [1, -2, 1],
+      B2: [-6, -1, 1],
+      F5: [-11, 7, -7],
+      F4: [1, -11, -7],
+      F1: [12, 7, 3],
+      H1: [8, -3, -1],
+      F2: [16, -8, 0],
+    },
+    links: 'F1-H1 F2-H1 H1-B1 B1-B2 B2-T1 T1-T2 T2-T3 T3-T4 T4-T5 F3-B1 F3-B2 F4-B1 F4-B2 F5-B2 F5-T1 F6-B2 F6-T1',
+  },
   whale: {
     at: {
       T1: [-12, 1, 6],
@@ -69,25 +88,6 @@ export const SHAPES = {
       A1: [3, 6, 10],
     },
     links: 'B3-B2 B2-B1 B1-H2 H2-H1 H2-A1 A1-A3 H2-A2 A2-A4 B1-C1 C1-B3 C1-F1 C1-F2 B3-F3 B3-F4 F4-C1',
-  },
-  scorpion: {
-    at: {
-      T5: [-7, 5, 17],
-      T4: [-12, 2, 19],
-      T3: [-19, 4, 16],
-      F5: [-11, 7, -7],
-      T2: [-18, 3, 9],
-      B1: [1, -2, 1],
-      F6: [-11, -9, -7],
-      F3: [2, 8, -7],
-      T1: [-13, 0, 4],
-      B2: [-6, -1, 1],
-      F4: [1, -11, -7],
-      F1: [12, 7, 3],
-      H1: [8, -3, -1],
-      F2: [16, -8, 0],
-    },
-    links: 'F1-H1 F2-H1 H1-B1 B1-B2 B2-T1 T1-T2 T2-T3 T3-T4 T4-T5 F3-H1 F3-B1 F4-H1 F4-B1 F5-B2 F6-B2 F5-T1',
   },
   dragon: {
     at: {

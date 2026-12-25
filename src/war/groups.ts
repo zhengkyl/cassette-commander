@@ -14,7 +14,7 @@ export const WORLDS = STARS.map(({ star }) => PLANETS.filter((p) => p.star === s
 // The links between stars, all of them drawn on the map: how long each is, and which stars each star leads to
 export let LINKED: [a: number, b: number, d: number][] = [];
 let NEXT: number[][] = [];
-// TEMPORARY, for trying shapes for the sector. Once one is chosen it goes in galaxy.ts
+// makes the sector a creature. TEMPORARY: it can be switched, to try the ones for later sectors
 export let shape: ShapeName;
 export const arrange = (to: ShapeName) => {
   shape = to;
@@ -33,7 +33,7 @@ export const arrange = (to: ShapeName) => {
   });
   NEXT = STARS.map((_, i) => LINKED.flatMap(([a, b]) => (a === i ? [b] : b === i ? [a] : [])));
 };
-arrange('whale');
+arrange('scorpion');
 
 const count = (star: number, side: Side) => WORLDS[star].filter((p) => G.own[p.id] === side).length;
 export const holder = (star: number): Side | '' => {
