@@ -79,8 +79,13 @@ These replace the four strategies. The rules are in `src/war/groups.ts` and `src
 - Around each star there is a stroke for each of its worlds, in the color of whoever holds it. One being taken fills up. Home has a second ring, and its worlds take four times as long to take.
 - **Commanders pitch plans for the map as it is.** Take, cut off, strike, reconnect, defend, repair or stay, each at a named star. A pitch says how long it takes, how many enemy ships are there, which stars it cuts off or joins up again, and which it leaves open. It can bring a second fleet, timed so that both arrive together.
 - Pitches are numbered, and the stars on the map carry the same numbers. Pointing at one shows all of it: the courses, the enemy's group breaking up, and a dotted ring on each star left open.
-- **The sector stays 3D, and its stars make a figure you already know.** Animals read best: they are organic, no two parts lie on one plane, and everyone knows where a paw is. The figures to choose between are in `src/war/shapes.ts`, with the `[MOCK: shape]` button: a bear, a stag, a scorpion, an eagle, a dragon, and three loose rows. Each opens on its best side. Each sector could have its own.
-- **Labels say where a star is, and are short.** At rest a star shows the initials of its part and its number there, so `HP2` is the second star of the hind paws. The initials come from the names of the parts in `text.json`, and no two parts of a figure can share them. The full name shows when the pointer is on a star, when it is selected, and when a pitch is about it.
+- **The sector stays 3D, and its stars make a creature.** Everyone knows where a tail is. Bodies curve, no two parts lie on one plane, and the pose is never symmetrical. A sector doesn't have to be fair, and the first should be easy. The creatures to choose between are in `src/war/shapes.ts`, with the `[MOCK: shape]` button: a whale, a bear, a stag, a scorpion and a dragon.
+- **A star's code says where it is, by the same rules in every sector.** So `F2` is always the right front foot, even in a sector you have never seen. `test/war.test.ts` checks each creature.
+  - One letter for one part, everywhere: head, antler, back, chest, tail, wing, and foot or fin. The key is `parts` in `text.json`. A new creature uses these before it adds a letter.
+  - Numbers count from the head.
+  - Of a pair, the odd one is on the creature's left and the even one on its right.
+  - You start at the tail and the enemy at the head, and the view opens with the head to the right.
+  - The full name shows when the pointer is on a star, when it is selected, and when a pitch is about it.
 - Nearer rings are bigger, and nearer links thicker and brighter, as a cue for depth.
 - A fleet gets up to three pitches for different stars and of different kinds where it can, and one its commander won't risk yet, dimmed, with the reason and the morale it takes. Bold ones take worse odds than careful ones, and morale moves that. They hold for half a day, so that they do not change while you read.
 - The enemy's commanders choose among the same pitches, not always the best. Selecting an enemy fleet shows its plan.
@@ -116,9 +121,9 @@ The levels are galaxy, sector, system and planet. What used to be the cluster is
 
 ## Tried and dropped
 
-Other shapes for the sector: a scatter of stars, where near and far look alike; a flat map, since the sector has to be 3D; stalks over a floor, which add clutter; and a cube, a lantern, two linked rings, a spring, two decks, an arch, two twisted roads and the seam of a tennis ball, whose lines cross or bunch up from most sides. Also a hoop with a bar, a spindle, a tent, a basket and a butterfly, which read well but look built rather than grown.
+Other shapes for the sector: a scatter of stars, where near and far look alike; a flat map, since the sector has to be 3D; stalks over a floor, which add clutter; and a cube, a lantern, two linked rings, a spring, two decks, an arch, two twisted roads and the seam of a tennis ball, whose lines cross or bunch up from most sides. Also a hoop with a bar, a spindle, a tent, a basket and a butterfly, which read well but look built rather than grown; three loose rows, which zigzag; and an eagle seen from the front and a scorpion with a claw for each side, which are too symmetrical.
 
-Other labels for stars: Greek or Latin letters along each road, which repeat, and initials or three letters of a star's own name, which say nothing about where it is.
+Other labels for stars: Greek or Latin letters along each road, which repeat, and initials or three letters of a star's own name, which say nothing about where it is. Also two-letter codes that each creature made up for itself, where B was the back of one and the body of another.
 
 Standing strategies for fleets, Expand, Rush, Guard and Support, where each beat another: which was best hardly depended on the map, and expanding with all three did about as well as a random mix.
 

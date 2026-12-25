@@ -4,7 +4,7 @@ import { len, sub } from '../maths.ts';
 import { fill, TEXT } from '../text.ts';
 import { alive, G } from './fleets.ts';
 import { BODY, PLANETS, type Side, STARS } from './galaxy.ts';
-import { initials, placed, type Shape, type ShapeName, SHAPES } from './shapes.ts';
+import { placed, type Shape, type ShapeName, SHAPES } from './shapes.ts';
 
 export const HOME: Record<Side, number> = { us: 0, them: 12 };
 export const other = (side: Side): Side => (side === 'us' ? 'them' : 'us');
@@ -20,12 +20,11 @@ export const arrange = (to: ShapeName) => {
   shape = to;
   const { at, links } = SHAPES[to] as Shape,
     keys = Object.keys(at),
-    parts: Record<string, string> = TEXT.shapes[to];
+    parts: Record<string, string> = TEXT.parts;
   STARS.forEach((s, i) => {
-    const [, key, number] = keys[i].match(/(\D+)(\d+)/)!;
     s.at = placed(at[keys[i]]);
-    s.code = initials(parts[key]) + number;
-    s.name = fill(TEXT.places.star, { part: parts[key], number });
+    s.code = keys[i];
+    s.name = fill(TEXT.places.star, { part: parts[s.code[0]], number: s.code.slice(1) });
     for (const p of WORLDS[i]) p.name = s.name + ' ' + p.short;
   });
   LINKED = links.split(' ').map((l) => {
@@ -34,7 +33,7 @@ export const arrange = (to: ShapeName) => {
   });
   NEXT = STARS.map((_, i) => LINKED.flatMap(([a, b]) => (a === i ? [b] : b === i ? [a] : [])));
 };
-arrange('bear');
+arrange('whale');
 
 const count = (star: number, side: Side) => WORLDS[star].filter((p) => G.own[p.id] === side).length;
 export const holder = (star: number): Side | '' => {

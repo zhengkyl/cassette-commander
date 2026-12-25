@@ -99,21 +99,14 @@
     "mend": "[Repair at]",
     "stay": "[Stay]"
   },
-  "shapes": {
-    "bear": { "B": "[Back]", "C": "[Chest]", "H": "[Head]", "FP": "[Front paw]", "HP": "[Hind paw]" },
-    "stag": {
-      "B": "[Back]",
-      "C": "[Chest]",
-      "H": "[Head]",
-      "LA": "[Left antler]",
-      "RA": "[Right antler]",
-      "FL": "[Front leg]",
-      "HL": "[Hind leg]"
-    },
-    "scorpion": { "LC": "[Left claw]", "RC": "[Right claw]", "B": "[Body]", "F": "[Foot]", "T": "[Tail]" },
-    "eagle": { "LW": "[Left wing]", "RW": "[Right wing]", "H": "[Head]", "T": "[Tail]", "C": "[Claw]" },
-    "dragon": { "T": "[Tail]", "B": "[Back]", "LW": "[Left wing]", "RW": "[Right wing]", "F": "[Foot]", "N": "[Neck]", "H": "[Head]" },
-    "rows": { "T": "[Top]", "M": "[Middle]", "B": "[Bottom]" }
+  "parts": {
+    "H": "[Head]",
+    "A": "[Antler]",
+    "B": "[Back]",
+    "C": "[Chest]",
+    "T": "[Tail]",
+    "W": "[Wing]",
+    "F": "[Foot or fin]"
   },
   "details": {
     "with": "[with {fleet}]",

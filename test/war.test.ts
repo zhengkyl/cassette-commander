@@ -107,7 +107,7 @@ test('the cluster is the same every time', () => {
   assert.equal(GOAL, 39);
   assert.deepEqual(
     where('p0-0', 0).map((x) => x.toFixed(4)),
-    ['-14.2125', '12.9218', '4.0485'],
+    ['-9.0955', '8.0408', '6.0485'],
   );
 });
 
@@ -341,17 +341,36 @@ test('worlds can only be taken at a star linked to your group', () => {
   assert.equal(G.own['p5-0'], 'us', 'now that the star before it is yours');
 });
 
-test('a star is called after its part of the shape, no two share a code, and every shape joins all the stars', () => {
+test('every creature follows the same rules, so a code says where a star is', () => {
   for (const name of Object.keys(SHAPES) as ShapeName[]) {
     arrange(name);
-    assert.equal(Object.keys(SHAPES[name].at).length, STARS.length);
-    assert.equal(new Set(STARS.map((s) => s.code)).size, STARS.length, name);
+    const at: Record<string, number[]> = SHAPES[name].at,
+      codes = Object.keys(at),
+      star = (code: string) => codes.indexOf(code),
+      steps = new Map([[star('H1'), 0]]);
+    for (const [i, n] of steps) for (const [a, b] of LINKED) if ((a === i || b === i) && !steps.has(a + b - i)) steps.set(a + b - i, n + 1);
+    assert.equal(steps.size, STARS.length, name + ' is all joined up');
     assert.ok(PLANETS.every((p) => p.name === STARS[p.star].name + ' ' + p.short));
-    const met = new Set([HOME.us]);
-    for (const i of met) for (const [a, b] of LINKED) if (a === i || b === i) met.add(a + b - i);
-    assert.equal(met.size, STARS.length);
+    const [hx, hy] = at.H1,
+      rear = at[codes[HOME.us]],
+      left = ([x, y]: number[]) => (hx - rear[0]) * (y - rear[1]) - (hy - rear[1]) * (x - rear[0]);
+    for (const code of codes) {
+      const part = code[0],
+        n = Number(code.slice(1)),
+        next = part + (n + 1);
+      assert.ok(part in TEXT.parts, code);
+      assert.ok(n === 1 || part + (n - 1) in at, `${name} has no ${part}${n - 1}`);
+      if (!(next in at)) continue;
+      if (!'AWF'.includes(part)) assert.ok(steps.get(star(code))! <= steps.get(star(next))!, `${name} counts ${part} from the head`);
+      else if (n % 2) assert.ok(left(at[code]) > left(at[next]), `${name} has ${code} on the left and ${next} on the right`);
+    }
+    for (const [side, part] of [
+      ['us', 'TB'],
+      ['them', 'H'],
+    ] as const)
+      assert.ok(part.includes(codes[HOME[side]][0]), name);
   }
-  arrange('bear');
+  arrange('whale');
 });
 
 test('worlds at home take longer to lose, and can always be taken back', () => {
@@ -359,7 +378,7 @@ test('worlds at home take longer to lose, and can always be taken back', () => {
   calm();
   const b = `p${HOME.them}-0`;
   for (const s of G.ships) if (s.side === 'us' && s.fleet) s.hull = 0;
-  hold('us', 8, 5, 9, 11); // the high road, up to their door
+  hold('us', 8, 5, 7, 11); // along the back, up to their door
   for (const f of [3, 4, 5]) park(f, 'p13-0');
   park(0, b);
   run(24);
@@ -411,14 +430,14 @@ test('fleets in one plan arrive together, take the whole star, and then call', (
 test('a plan that breaks the enemy up says which stars it cuts off, and one that mends yours which it joins', () => {
   war();
   calm();
-  hold('them', 5, 9); // 9 hangs on 5 alone
+  hold('them', 7, 5, 3); // 3 hangs on 5 alone
   hold('us', 8);
   for (const f of [3, 4, 5]) park(f, 'p12-0');
   park(0, 'p8-0');
   G.plans[0].morale = 100;
   const cut = pitches(0).find((p) => p.star === 5)!;
-  assert.deepEqual([cut.kind, cut.cuts], ['cut', [9]]);
-  hold('', 8, 9);
+  assert.deepEqual([cut.kind, cut.cuts], ['cut', [3]]);
+  hold('', 8, 3, 7);
   hold('us', 5);
   park(0, 'p0-0');
   const join = pitches(0).find((p) => p.star === 8)!;
