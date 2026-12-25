@@ -3,7 +3,6 @@ import { C, LAY } from '../settings.ts';
 import { ordering, turning } from '../ui/drag.ts';
 import {
   type Anchor,
-  BALL,
   cam,
   EDGE,
   eye,
@@ -95,8 +94,10 @@ export const draw = () => {
   if (LAY.horizon) drawHorizon();
 };
 
-// The ball a drag rolls: its axis, a faint net over the side that faces you, and the point you hold with the lines through it.
-// The net keeps its place in space, so it turns with everything else
+const BALL = 40; // its radius in pixels, at every zoom level
+
+// The ball a drag rolls: its outline and axis, and the point you hold with the lines through it. They keep their place in space,
+// so they turn with everything else
 const drawBall = (about: Anchor, held: Vec) => {
   if (gone(about)) return;
   const c = spotOf(about),
@@ -109,21 +110,18 @@ const drawBall = (about: Anchor, held: Vec) => {
     v = cross(n, u),
     out = sub(add(eye, V, -cam.d), c),
     near = (p: Vec) => dot(sub(p, c), out) > r * r,
-    level = (h: number) => pieces(ring(add(c, n, h), u, v, Math.sqrt(Math.max(0, r * r - h * h)), 96), near),
-    upright = (a: number) => pieces(ring(c, add(mul(u, Math.cos(a)), v, Math.sin(a)), n, r, 96), near),
     hand = see(add(c, held, r));
-  ink(C.names, 0.3, 1);
+  ink(C.names, 0.6, 1.2);
   g.beginPath();
-  for (let i = 1; i < 6; i++) upright((i * TAU) / 12);
-  for (let i = -2; i < 3; i++) level(r * Math.sin((i * TAU) / 12));
+  g.arc(q[0], q[1], BALL, 0, TAU);
   g.stroke();
-  ink(C.names, 1, 1.8);
+  ink(C.names, 1, 1.6);
   g.beginPath();
-  upright(0);
-  level(up * r);
-  for (const k of [-1, 1]) line([add(c, n, k * r), add(c, n, k * r * 1.15)]);
+  pieces(ring(c, u, n, r), near);
+  pieces(ring(add(c, n, up * r), u, v, r * dot(held, u)), near);
+  for (const k of [-1, 1]) line([add(c, n, k * r), add(c, n, k * r * 1.25)]);
   g.stroke();
-  if (hand) spot(hand[0], hand[1], 5, C.names);
+  if (hand) spot(hand[0], hand[1], 4, C.names);
 };
 
 // stars nobody fights over: arms of the galaxy from outside, the night sky from inside
