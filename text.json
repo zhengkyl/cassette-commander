@@ -103,10 +103,13 @@
     "H": "[Head]",
     "A": "[Antler]",
     "B": "[Back]",
-    "C": "[Chest]",
+    "R": "[Ribs]",
     "T": "[Tail]",
     "W": "[Wing]",
-    "F": "[Foot or fin]"
+    "C": "[Claw]",
+    "L": "[Leg]",
+    "P": "[Paw]",
+    "F": "[Fin]"
   },
   "details": {
     "with": "[with {fleet}]",

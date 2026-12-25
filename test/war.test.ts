@@ -363,7 +363,7 @@ test('every creature follows the same rules, so a code says where a star is', ()
       assert.ok(part in TEXT.parts, code);
       assert.ok(n === 1 || part + (n - 1) in at, `${name} has no ${part}${n - 1}`);
       if (!(next in at)) continue;
-      if (!'AWF'.includes(part)) assert.ok(steps.get(star(code))! <= steps.get(star(next))!, `${name} counts ${part} from the head`);
+      if (!'AWCLPF'.includes(part)) assert.ok(steps.get(star(code))! <= steps.get(star(next))!, `${name} counts ${part} from the head`);
       else if (n % 2) assert.ok(left(at[code]) > left(at[next]), `${name} has ${code} on the left and ${next} on the right`);
     }
     for (const [side, part] of [

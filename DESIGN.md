@@ -80,8 +80,8 @@ These replace the four strategies. The rules are in `src/war/groups.ts` and `src
 - **Commanders pitch plans for the map as it is.** Take, cut off, strike, reconnect, defend, repair or stay, each at a named star. A pitch says how long it takes, how many enemy ships are there, which stars it cuts off or joins up again, and which it leaves open. It can bring a second fleet, timed so that both arrive together.
 - Pitches are numbered, and the stars on the map carry the same numbers. Pointing at one shows all of it: the courses, the enemy's group breaking up, and a dotted ring on each star left open.
 - **The sector stays 3D, and its stars make a creature.** Everyone knows where a tail is. Bodies curve, no two parts lie on one plane, and the pose is never symmetrical. A sector doesn't have to be fair, and the first should be easy. The first is a scorpion: the enemy's only way out is `B1`, and its legs give you ways round. A whale, a bear, a stag and a dragon are for later sectors. All are in `src/war/shapes.ts`, with the `[MOCK: shape]` button.
-- **A star's code says where it is, by the same rules in every sector.** So `F2` is always the right front foot, even in a sector you have never seen. `test/war.test.ts` checks each creature.
-  - One letter for one part, everywhere: head, antler, back, chest, tail, wing, and foot or fin. The key is `parts` in `text.json`. A new creature uses these before it adds a letter.
+- **A star's code says where it is, by the same rules in every sector.** So `L2` is always the front right leg, even in a sector you have never seen. `test/war.test.ts` checks each creature.
+  - One letter for one part, everywhere: head, antler, back, ribs, tail, wing, claw, leg, paw and fin. The key is `parts` in `text.json`. A creature's limbs go by their own names, not one word for all. A name whose letter is taken gives way, so a stag has legs, not hooves.
   - Numbers count from the head.
   - Of a pair, the odd one is on the creature's left and the even one on its right.
   - You start at the tail and the enemy at the head, and the view opens with the head to the right.
