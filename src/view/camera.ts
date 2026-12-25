@@ -220,7 +220,17 @@ const closest = (at: Anchor) => (at.fix && at.b && BODY[at.b] ? BODY[at.b].r * 4
 // ships cannot leave the cluster, so while you aim an order the view does not either
 const farthest = () => (ordering() ? Math.max(cam.d, FAR * 1.3) : OUT * 1.1);
 
-// What you follow keeps its place on screen, or else what is under the pointer does, or else the origin
+// What keeps its place on screen as you zoom: what you follow, or else what is under the pointer, the selection if it is in
+// reach, and the spot the pointer is on, as deep as the view. The keys have no pointer, so they zoom on the origin
+const aimed = (x?: number, y?: number): Anchor => {
+  if (cam.at.fix || x === undefined || y === undefined) return origin();
+  const h = under(x, y, 22);
+  if (h) return 'ids' in h ? onShips(h.ids) : onBody(h.b);
+  const pick = selected(),
+    m = cam.d / F;
+  return pick && inReach(pick) ? pick : loose(add(add(eye, R, (x - cx) * m), U, (cy - y) * m));
+};
+
 export const zoom = (k: number, x?: number, y?: number) => {
   redraw();
   if (fly) {
@@ -264,8 +274,7 @@ const hold = (x?: number, y?: number): Grip => {
   const now = performance.now(),
     moved = Math.hypot((x ?? 0) - (grip?.x ?? 0), (y ?? 0) - (grip?.y ?? 0)) > 30;
   if (!grip || now - grip.t > 350 || moved || gone(grip.at)) {
-    const h = x !== undefined && y !== undefined && !cam.at.fix ? under(x, y, 22) : null;
-    grip = { x, y, t: now, at: !h ? origin() : 'ids' in h ? onShips(h.ids) : onBody(h.b) };
+    grip = { x, y, t: now, at: aimed(x, y) };
   }
   grip.t = now;
   return grip;

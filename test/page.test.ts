@@ -9,6 +9,7 @@ type Game = typeof import('../src/view/camera.ts') &
   typeof import('../src/view/flight.ts') &
   typeof import('../src/view/marks.ts') &
   typeof import('../src/view/mesh.ts') &
+  typeof import('../src/view/stage.ts') &
   typeof import('../src/war/fleets.ts') &
   typeof import('../src/war/galaxy.ts') &
   typeof import('../src/war/milkyway.ts') &
@@ -20,6 +21,7 @@ const MODULES = [
   'view/flight',
   'view/marks',
   'view/mesh',
+  'view/stage',
   'war/fleets',
   'war/galaxy',
   'war/milkyway',
@@ -185,6 +187,27 @@ test('the wheel keeps what is under the pointer there', async () => {
     const now = await page.evaluate((id) => game.see((game.BODY[id] as import('../src/war/galaxy.ts').Star).at)!.slice(0, 2), star.id);
     near(now, star.q, 1, 'the star under the pointer');
   }
+});
+
+test('with nothing selected, the wheel over nothing zooms on the spot the pointer is on', async () => {
+  const { page, frames } = await open();
+  const [x, y] = await empty(page);
+  const spot = () =>
+    page.evaluate(([x, y]) => {
+      const { cx, cy, F } = game,
+        m = game.cam.d / F;
+      return [0, 1, 2].map((i) => game.eye[i] + game.R[i] * (x - cx) * m + game.U[i] * (cy - y) * m);
+    }, [x, y]);
+  const start = await spot(),
+    d = await page.evaluate(() => game.cam.d);
+  await page.mouse.move(x, y);
+  for (const wheel of [-240, 240]) {
+    await page.mouse.wheel(0, wheel);
+    await frames();
+    const at = await page.evaluate((p) => game.see(p as [number, number, number])!, start);
+    near(at, [x, y], 0.5, 'the spot under the pointer');
+  }
+  assert.ok(Math.abs((await page.evaluate(() => game.cam.d)) - d) < 1e-6);
 });
 
 test('the horizon levels to a system, or stays with the cluster', async () => {
