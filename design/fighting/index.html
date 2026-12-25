@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fighting ideas</title>
+    <meta
+      name="claude:search"
+      content="A set of small playable space battles, each showing one idea for how fighting could work in a strategy game: crossfire, lead ships, supply ships, sieges and more. Pick an idea, order fleets of dots between stars, and switch the rule off to compare. Bright vector lines on black."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap" />
+    <link rel="stylesheet" href="look.css" />
+  </head>
+  <body>
+    <nav id="list" aria-label="Ideas"></nav>
+    <main>
+      <header>
+        <select id="jump" aria-label="Idea"></select>
+        <h1 id="name"></h1>
+        <p id="idea"></p>
+        <p id="try"></p>
+      </header>
+      <div id="field">
+        <canvas id="map" aria-label="Map of the fight"></canvas>
+        <p id="side"></p>
+        <div id="over" hidden>
+          <b id="result"></b>
+          <button id="again2" type="button">Again</button>
+        </div>
+      </div>
+      <footer>
+        <div id="fleets" role="group" aria-label="Your fleets"></div>
+        <div id="acts" role="group" aria-label="Orders"></div>
+        <div id="rules" role="group" aria-label="Rules" hidden></div>
+        <div id="time" role="group" aria-label="Time">
+          <button id="again" type="button">Restart</button>
+          <button id="pause" type="button" aria-pressed="false">Pause</button>
+          <button id="fast" type="button" aria-pressed="false">2×</button>
+          <button id="rule" type="button" aria-pressed="true"></button>
+        </div>
+        <p id="catch"></p>
+      </footer>
+    </main>
+    <script src="engine.js"></script>
+    <script src="ideas.js"></script>
+    <script src="page.js"></script>
+  </body>
+</html>
