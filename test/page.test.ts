@@ -75,7 +75,7 @@ test('it starts, draws and logs no errors at every zoom level', async () => {
       for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 60) n++;
       return n;
     });
-    // the stars of the galaxy are on a canvas of their own, and only the cluster's name is on this one
+    // the stars of the galaxy are on a canvas of their own, and only the name of your sector is on this one
     assert.ok(lit > (at ? 2000 : 500), `${at}: only ${lit} pixels drawn`);
   }
   assert.deepEqual(errors, []);
@@ -435,11 +435,11 @@ test('a sector is named and lights up its surroundings while you point at it, a 
   await frames();
   const at = await page.evaluate(() => game.bodies.find((q) => q.b !== 'g0' && q.x > 200 && q.x < 1080 && q.y > 150 && q.y < 600)!),
     names = () => page.evaluate(() => game.tags.map((l) => l.text)),
-    name = `[Sector ${Number(at.b.slice(1)) + 1}]`;
-  assert.deepEqual(await names(), ['Cluster']);
+    name = await page.evaluate((id) => game.sectorOf(id)!.name, at.b);
+  assert.deepEqual(await names(), ['Scorpion']);
   await page.mouse.move(at.x, at.y);
   await frames();
-  assert.deepEqual((await names()).sort(), ['Cluster', name]);
+  assert.deepEqual((await names()).sort(), ['Scorpion', name].sort());
   await page.mouse.click(at.x, at.y);
   assert.equal(await page.textContent('#sname'), name);
   await page.waitForTimeout(500);
@@ -457,7 +457,7 @@ test('a sector is named and lights up its surroundings while you point at it, a 
   }, at.b);
   assert.ok(white > 7, `only ${white} of its stars show`);
   await page.keyboard.press('Tab');
-  await page.waitForFunction(() => document.getElementById('c0')!.textContent === '/ Cluster');
+  await page.waitForFunction(() => document.getElementById('c0')!.textContent === '/ Scorpion');
   assert.deepEqual(errors, []);
 });
 

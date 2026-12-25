@@ -31,8 +31,8 @@ Ships and fleets are always dots with labels.
 
 ## Each zoom level has its own shape
 
-- **Galaxy:** a flat disc of sectors joined by jump gates. The cluster is one of its 170 sectors, and the only one with a war in it.
-- **Cluster:** a 3D blob of stars around three axes that run both ways.
+- **Galaxy:** a flat disc of sectors joined by jump gates. The cluster you play in is one of its 170 sectors, and the only one with a war in it.
+- **Cluster:** a creature made of stars, in 3D, around three axes that run both ways.
 - **System:** a flat disc of orbits over the gravity mesh.
 - **Planet:** the same mesh close up, with fleets on rings tilted in any direction.
 
@@ -45,9 +45,20 @@ Ships and fleets are always dots with labels.
 - **The middle button always turns the view**, even from your own ships, where the left button gives an order. **The right button is for the camera, never for orders:** a drag moves the view and a click deselects.
 - **The horizon moves only when you do.** Auto leans to each system as you fly in. It can also be locked to the cluster or left free.
 - **The gravity mesh belongs to the system.** Its grid, depths and widths are fixed in space. Only the round window follows the view. Finer lines fade in halfway between existing ones, so nothing slides.
-- **Labels stay put.** A label keeps its side of its dot, and only changes sides while it is hidden. In the cluster only the nearest are named.
+- **Labels stay put.** A label keeps its side of its dot, and only changes sides while it is hidden.
 - **Courses are straight lines** until slingshots exist.
 - **Influence is worked out in 2D.** A ball's outline is a circle from any angle. Neighbouring stars on one side join, and everything else overlaps without melting together. The fill is a faint grid.
+
+## Sectors are creatures
+
+- **The stars of a sector make a creature, and give it its name.** Everyone knows where a tail is. Bodies curve, no two parts lie on one plane, and the pose is never symmetrical. A sector doesn't have to be fair, and the first should be easy. Yours is a scorpion, and the four sectors closest to it are a whale, a bear, a stag and a dragon. The rest are still scattered stars. They are in `src/war/creatures.ts`.
+- The links between stars are the creature's bones. So far they are only there to show its shape.
+- **A star's code says where it is, by the same rules in every sector.** So `L2` is always the front right leg, even in a sector you have never seen. `test/war.test.ts` checks each creature.
+  - One letter for one part, everywhere. A creature's limbs go by their own names, not one word for all. A name whose letter is taken gives way, so a stag has legs, not hooves.
+  - Numbers count from the head.
+  - Of a pair, the odd one is on the creature's left and the even one on its right.
+  - You start at the tail and the enemy at the head, and the view opens with the head to the right.
+- A star or planet shows its code, and its full name while the pointer is on it.
 
 ## The galaxy
 
@@ -60,6 +71,8 @@ Ships and fleets are always dots with labels.
 - Not settled, so not here: the war between sectors, sending fleets through the gates, and attacking gates.
 
 ## Tried and dropped
+
+Other shapes for a sector: a scatter of stars, where near and far look alike; a flat map; stalks over a floor, which add clutter; and designed shapes such as a hoop, a spindle or a cube, which look built rather than grown.
 
 Zooming on the origin with the pointer over nothing, since a near miss sent you elsewhere. A ball big enough to roll under the pointer at the speed the view turns, which got in the way. Other ways to turn the view: holding whatever is under the pointer, on a ball or on the disc, since then the same drag goes different ways and you cannot tell which before you press; turning less from straight above; tipping over freely there and levelling out afterwards; and an arcball, which never comes level. 3D influence surfaces, contour, band and gas fills, arcs for orders, a mesh per zoom level, zoom-dependent well depths, the camera that picked its own pivot, and attaching as a state separate from the selection.
 

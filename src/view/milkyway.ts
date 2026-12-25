@@ -1,5 +1,5 @@
 // ---------- the galaxy from outside: its sectors, and the jump gates that join them
-import { add, ramp, TAU } from '../maths.ts';
+import { add, clamp, ramp, TAU } from '../maths.ts';
 import { C } from '../settings.ts';
 import { hover } from '../ui/drag.ts';
 import { cam, EDGE, eye, mapped, see, type Seen } from './camera.ts';
@@ -58,14 +58,28 @@ const dot = (x: number, y: number, r: number, a: number) => {
   g.fill();
 };
 
+// the bones of the creature a sector's stars make, thicker and brighter the nearer they are
+const drawBones = (s: Sector, a: number) => {
+  for (const [i, j] of a > 0 ? s.bones : []) {
+    const ends = [i, j].map((k) => add(s.at, s.stars[k])),
+      [p, q] = ends.map((e) => see(e)?.[3] ?? cam.d), // how deep they are
+      near = clamp(((2 * cam.d) / (p + q)) ** 1.5, 0.5, 1.7);
+    ink(C.names, a * 0.6 * Math.min(1, near), near);
+    g.beginPath();
+    long(ends[0], ends[1]);
+    g.stroke();
+  }
+};
+
 // from far out a sector is a point of light, and closer in the stars in it come apart
 const drawSector = (s: Sector, q: Seen, at: Sector) => {
   const wide = WIDE * q[2],
     inside = ramp(14, 40, wide); // 1 once its stars are apart
   if (q[0] < -wide - 60 || q[0] > W + wide + 60 || q[1] < -wide - 60 || q[1] > H + wide + 60) return;
   g.fillStyle = C.stars;
-  // from inside one sector the others fade away. The cluster you play in has real stars there instead
+  // from inside one sector the others fade away. The one you play in has real stars there instead
   const lit = s.i && s === at ? 1 : ramp(80, EDGE, cam.d);
+  drawBones(s, inside * (s === at ? ramp(5, 14, cam.d) : lit));
   if (inside && lit && (s.i || cam.d > EDGE))
     for (const o of s.stars) {
       const e = see(add(s.at, o));

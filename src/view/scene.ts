@@ -210,7 +210,7 @@ const drawSystem = (s: Star, q: Seen | null, here: Here, far: number, t: number)
   if (!q) return;
   const own = worlds.map((p) => G.own[p.id]),
     who = own.every((o) => o === own[0]) ? own[0] : 'mixed';
-  tag(q[0], q[1], Math.max(7, s.r * q[2]), s.name, 4, { holder: who, z: q[3] });
+  tag(q[0], q[1], Math.max(7, s.r * q[2]), s.name, 4, { short: s.code, holder: who, z: q[3] });
 };
 
 const drawStar = (s: Star, q: Seen, far: number) => {
@@ -251,7 +251,7 @@ const drawPlanet = ({ p, c, z }: World, a: number, wide: number, here: Here, t: 
   }
   if (wide < APART) return; // too small to tell from its neighbours, so a click here means the star
   bodies.push({ b: p.id, x: z[0], y: z[1], r: Math.max(6, r) });
-  tag(z[0], z[1], Math.max(7, r), p.name, here.p === p ? 5 : 3, { holder: G.own[p.id], a: ramp(APART, 300, wide) });
+  tag(z[0], z[1], Math.max(7, r), p.name, here.p === p ? 5 : 3, { short: p.code, holder: G.own[p.id], a: ramp(APART, 300, wide) });
 };
 
 const drawBattles = (t: number) => {
