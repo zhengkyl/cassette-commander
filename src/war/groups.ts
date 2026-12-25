@@ -4,7 +4,7 @@ import { len, sub } from '../maths.ts';
 import { fill, TEXT } from '../text.ts';
 import { alive, G } from './fleets.ts';
 import { BODY, PLANETS, type Side, STARS } from './galaxy.ts';
-import { LETTERS, placed, type Shape, type ShapeName, SHAPES } from './shapes.ts';
+import { initial, type Labels, LETTERS, placed, type Shape, type ShapeName, SHAPES } from './shapes.ts';
 
 export const HOME: Record<Side, number> = { us: 0, them: 12 };
 export const other = (side: Side): Side => (side === 'us' ? 'them' : 'us');
@@ -15,27 +15,33 @@ export const WORLDS = STARS.map(({ star }) => PLANETS.filter((p) => p.star === s
 export let LINKED: [a: number, b: number, d: number][] = [];
 let NEXT: number[][] = [];
 // TEMPORARY, for trying shapes for the sector. Once one is chosen it goes in galaxy.ts
-export let shape: ShapeName;
-export const arrange = (to: ShapeName) => {
+export let shape: ShapeName, labels: Labels;
+const CALLED = STARS.map((s) => s.name).sort();
+export const arrange = (to: ShapeName, by: Labels = labels) => {
   shape = to;
+  labels = by;
   const { at, links, figures } = SHAPES[to] as Shape,
-    names = TEXT.shapes[to];
+    letters = LETTERS[by];
   STARS.forEach((s, i) => (s.at = placed(at[i])));
-  figures.forEach((l, f) =>
-    l.forEach((i, k) => {
-      const s = STARS[i];
-      s.letter = LETTERS[k];
-      s.name = fill(TEXT.places.star, { figure: names[f], letter: s.letter });
-      for (const p of WORLDS[i]) p.name = s.name + ' ' + p.short;
-    }),
-  );
+  const name = (i: number, short: string, full: string) => {
+    Object.assign(STARS[i], { letter: short, name: full });
+    for (const p of WORLDS[i]) p.name = full + ' ' + p.short;
+  };
+  if (letters)
+    figures.forEach((l, f) =>
+      l.forEach((i, k) => name(i, letters[k], fill(TEXT.places.star, { figure: TEXT.shapes[to][f], letter: letters[k] }))),
+    );
+  else
+    STARS.map((_, i) => i)
+      .sort((i, j) => at[i][0] - at[j][0] || at[j][2] - at[i][2])
+      .forEach((i, k) => name(i, by === 'code' ? CALLED[k].slice(0, 3).toUpperCase() : initial(CALLED[k], CALLED), CALLED[k]));
   LINKED = links.split(' ').map((l) => {
     const [a, b] = l.split('-').map(Number);
     return [a, b, len(sub(STARS[a].at, STARS[b].at))];
   });
   NEXT = STARS.map((_, i) => LINKED.flatMap(([a, b]) => (a === i ? [b] : b === i ? [a] : [])));
 };
-arrange('hoop');
+arrange('hoop', 'code');
 
 const count = (star: number, side: Side) => WORLDS[star].filter((p) => G.own[p.id] === side).length;
 export const holder = (star: number): Side | '' => {

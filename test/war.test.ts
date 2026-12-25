@@ -343,7 +343,7 @@ test('worlds can only be taken at a star linked to your group', () => {
 
 test('a star is called after its figure, and every shape joins all the stars', () => {
   for (const name of Object.keys(SHAPES) as ShapeName[]) {
-    arrange(name);
+    arrange(name, 'greek');
     const { figures } = SHAPES[name];
     assert.deepEqual(
       figures.flat().sort((a, b) => a - b),
@@ -356,7 +356,19 @@ test('a star is called after its figure, and every shape joins all the stars', (
     for (const i of met) for (const [a, b] of LINKED) if (a === i || b === i) met.add(a + b - i);
     assert.equal(met.size, STARS.length);
   }
-  arrange('hoop');
+  arrange('hoop', 'code');
+});
+
+test('own names run through the alphabet from your home to theirs, and no two stars share a short label', () => {
+  for (const labels of ['initial', 'code'] as const) {
+    arrange('hoop', labels);
+    assert.equal(new Set(STARS.map((s) => s.letter)).size, STARS.length);
+    const names = STARS.map((s) => s.name),
+      sorted = names.slice().sort();
+    assert.equal(names[HOME.us], sorted[0]);
+    assert.equal(names[HOME.them], sorted.at(-1));
+  }
+  arrange('hoop', 'code');
 });
 
 test('worlds at home take longer to lose, and can always be taken back', () => {

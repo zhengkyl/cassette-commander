@@ -101,7 +101,10 @@
   },
   "shapes": {
     "hoop": ["[Home kite]", "[Far kite]", "[High road]", "[Low road]"],
-    "spindle": ["[Home]", "[Far home]", "[High road]", "[Low road]", "[Back road]"]
+    "spindle": ["[Home]", "[Far home]", "[High road]", "[Low road]", "[Back road]"],
+    "tent": ["[Home]", "[Far home]", "[First pole]", "[Second pole]", "[Floor]"],
+    "basket": ["[Home loop]", "[Far loop]", "[Handle]", "[Knot]"],
+    "butterfly": ["[Home wing]", "[Far wing]", "[Body]"]
   },
   "details": {
     "with": "[with {fleet}]",

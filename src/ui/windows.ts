@@ -9,10 +9,10 @@ import { flyShips } from '../view/flight.ts';
 import { redraw } from '../view/stage.ts';
 import { FLEETS, G, newWar } from '../war/fleets.ts';
 import { STARS } from '../war/galaxy.ts';
-import { arrange, shape } from '../war/groups.ts';
+import { arrange, labels, shape } from '../war/groups.ts';
 import { doing, span } from '../war/names.ts';
 import { answer, call, crew, type Pitch, pitches, stay } from '../war/pitches.ts';
-import { type ShapeName, SHAPES } from '../war/shapes.ts';
+import { LABELS, type ShapeName, SHAPES } from '../war/shapes.ts';
 
 const OURS = FLEETS.filter((f) => f.side === 'us'),
   WAVES = '<svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1 5a9 9 0 0 1 14 0M4 8a5 5 0 0 1 8 0M7 11a2 2 0 0 1 2 0"/></svg>',
@@ -172,11 +172,22 @@ $('mock').onclick = () => {
   redraw();
 };
 
-// TEMPORARY, for trying the shapes for the sector. Each starts a new war
-$('shapes').onclick = () => {
-  const all = Object.keys(SHAPES) as ShapeName[];
-  arrange(all[(all.indexOf(shape) + 1) % all.length]);
-  newWar();
+// TEMPORARY, for trying the shapes for the sector and the labels for its stars. Each shape starts a new war
+const after = <T>(l: readonly T[], x: T) => l[(l.indexOf(x) + 1) % l.length];
+const mocks = () => {
+  put($('shapes'), `[MOCK: shape, ${shape}]`);
+  put($('labels'), `[MOCK: labels, ${labels}]`);
   show(-1);
   showFleets();
 };
+$('shapes').onclick = () => {
+  arrange(after(Object.keys(SHAPES) as ShapeName[], shape));
+  newWar();
+  mocks();
+};
+$('labels').onclick = () => {
+  arrange(shape, after(LABELS, labels));
+  mocks();
+};
+put($('shapes'), `[MOCK: shape, ${shape}]`);
+put($('labels'), `[MOCK: labels, ${labels}]`);
