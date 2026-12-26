@@ -18,16 +18,17 @@ const see = (p) => {
     s = eye.size * eye.near;
   return [eye.wide / 2 + eye.slide[0] + x * k * s, eye.high / 2 + eye.slide[1] - y * k * s, k * Math.sqrt(eye.near)];
 };
+// from a direction on the screen, [across, up, away], back to one in space
+const unturn = ([a, u, d]) => {
+  const b = u * Math.sin(eye.tilt) + d * Math.cos(eye.tilt),
+    [c, s] = [Math.cos(eye.yaw), Math.sin(eye.yaw)];
+  return [a * c + b * s, b * c - a * s, u * Math.cos(eye.tilt) - d * Math.sin(eye.tilt)];
+};
 // the point of the level ground under a place on the screen, or null above the horizon
-const ground = (sx, sy) => {
+const ground = (x, y) => {
   const s = eye.size * eye.near,
-    [ct, st, cy, sy_] = [Math.cos(eye.tilt), Math.sin(eye.tilt), Math.cos(eye.yaw), Math.sin(eye.yaw)],
-    back = ([a, u, d]) => {
-      const b = u * st + d * ct;
-      return [a * cy + b * sy_, b * cy - a * sy_, u * ct - d * st];
-    },
-    from = back([0, 0, -FAR]),
-    to = back([(sx - eye.wide / 2 - eye.slide[0]) / s, (eye.high / 2 + eye.slide[1] - sy) / s, 0]),
+    from = unturn([0, 0, -FAR]),
+    to = unturn([(x - eye.wide / 2 - eye.slide[0]) / s, (eye.high / 2 + eye.slide[1] - y) / s, 0]),
     k = (-eye.mid[2] - from[2]) / (to[2] - from[2]);
   return k > 0 ? add(add(from, sub(to, from), k), eye.mid) : null;
 };

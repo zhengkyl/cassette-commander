@@ -18,12 +18,12 @@
     g.clearRect(0, 0, eye.wide, eye.high);
     g.font = "700 15px Lekton, 'Lucida Console', monospace";
     taken = [];
-    view.draw(chosen);
+    view.draw(chosen, hover);
     // where the next click would send the leads selected
     const t = hover && chosen.size && view.target(...hover);
-    if (t && t.fleet?.side !== 'us') {
+    if (t && t.fleet?.side !== 'us' && !(view.hold && (t.fleet || t.planet))) {
       ink(COL.order, 1.5, 0.9);
-      circle(t.x, t.y, t.fleet || t.planet || t.star ? 27 : 8);
+      circle(t.x, t.y, t.star || t.fleet ? 27 : 8);
     }
     g.globalAlpha = 1;
   };
@@ -41,6 +41,8 @@
   let press = null;
   canvas.addEventListener('pointerdown', (e) => {
     press = { x: e.offsetX, y: e.offsetY, ...eye, pan: e.button === 2, moved: false };
+    const t = view.hold && !press.pan && chosen.size && view.target(e.offsetX, e.offsetY);
+    press.aim = !!t && !!view.hold(t);
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -48,14 +50,17 @@
     if (!press) return;
     const [dx, dy] = [e.offsetX - press.x, e.offsetY - press.y];
     if (Math.hypot(dx, dy) > 6) press.moved = true;
-    if (press.moved && press.pan) eye.slide = [press.slide[0] + dx, press.slide[1] + dy];
+    if (press.aim) {
+      if (press.moved) view.swing(e.offsetX, e.offsetY);
+    } else if (press.moved && press.pan) eye.slide = [press.slide[0] + dx, press.slide[1] + dy];
     else if (press.moved) {
       eye.yaw = press.yaw + dx * 0.008;
       eye.tilt = Math.max(-0.2, Math.min(1.5, press.tilt + dy * 0.006));
     }
   });
   canvas.addEventListener('pointerup', (e) => {
-    if (press && !press.moved && !press.pan) tap(e.offsetX, e.offsetY, e.shiftKey);
+    if (press?.aim) view.drop([...chosen]);
+    else if (press && !press.moved && !press.pan) tap(e.offsetX, e.offsetY, e.shiftKey);
     press = null;
     bars();
   });
