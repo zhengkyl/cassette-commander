@@ -2,10 +2,9 @@
 {
   const $ = (id) => document.getElementById(id),
     PAGES = [
-      { group: 'Inside a system', list: HOWS.map((h) => ({ ...h, view: systemView(h) })) },
-      { group: 'Between systems', list: [{ ...SECTOR, view: sectorView }] },
-    ],
-    ALL = PAGES.flatMap((p) => p.list);
+      { ...BATTLE, view: systemView() },
+      { ...SECTOR, view: sectorView },
+    ];
   let view,
     chosen = new Set(), // the leads selected
     paused = false,
@@ -20,7 +19,7 @@
     taken = [];
     view.draw(chosen, hover);
     // where the next click would send the leads selected
-    const t = hover && chosen.size && view.target(...hover);
+    const t = hover && chosen.size && view.target(...hover, chosen);
     if (t && t.fleet?.side !== 'us' && !(view.hold && (t.fleet || t.planet))) {
       ink(COL.order, 1.5, 0.9);
       circle(t.x, t.y, t.star || t.fleet ? 27 : 8);
@@ -30,7 +29,7 @@
 
   // ---------- the mouse. Left turns the view and gives orders, right moves it, and the wheel zooms
   const tap = (x, y, more) => {
-    const t = view.target(x, y),
+    const t = view.target(x, y, chosen),
       f = t?.fleet;
     if (!t) chosen.clear();
     else if (f?.side === 'us') {
@@ -41,8 +40,8 @@
   let press = null;
   canvas.addEventListener('pointerdown', (e) => {
     press = { x: e.offsetX, y: e.offsetY, ...eye, pan: e.button === 2, moved: false };
-    const t = view.hold && !press.pan && chosen.size && view.target(e.offsetX, e.offsetY);
-    press.aim = !!t && !!view.hold(t);
+    const t = view.hold && !press.pan && chosen.size && view.target(e.offsetX, e.offsetY, chosen);
+    press.aim = !!t && !!view.hold(t, e.offsetX, e.offsetY);
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -51,7 +50,7 @@
     const [dx, dy] = [e.offsetX - press.x, e.offsetY - press.y];
     if (Math.hypot(dx, dy) > 6) press.moved = true;
     if (press.aim) {
-      if (press.moved) view.swing(e.offsetX, e.offsetY);
+      if (press.moved) view.swing(e.offsetX, e.offsetY, [...chosen]);
     } else if (press.moved && press.pan) eye.slide = [press.slide[0] + dx, press.slide[1] + dy];
     else if (press.moved) {
       eye.yaw = press.yaw + dx * 0.008;
@@ -125,7 +124,7 @@
     bars();
   };
   const show = () => {
-    const page = ALL.find((i) => i.id === location.hash.slice(1)) ?? ALL[0];
+    const page = PAGES.find((i) => i.id === location.hash.slice(1)) ?? PAGES[0];
     view = page.view;
     Object.assign(eye, { yaw: 0, tilt: view.tilt, near: 1, slide: [0, 0] });
     $('name').textContent = page.name;
@@ -135,14 +134,9 @@
     for (const a of $('list').querySelectorAll('a')) a.toggleAttribute('aria-current', a.hash === '#' + page.id);
     restart();
   };
-  for (const { group, list } of PAGES) {
-    const opts = Object.assign(document.createElement('optgroup'), { label: group });
-    $('list').append(Object.assign(document.createElement('h2'), { textContent: group }));
-    $('jump').append(opts);
-    for (const i of list) {
-      $('list').append(Object.assign(document.createElement('a'), { href: '#' + i.id, textContent: i.name }));
-      opts.append(new Option(i.name, i.id));
-    }
+  for (const i of PAGES) {
+    $('list').append(Object.assign(document.createElement('a'), { href: '#' + i.id, textContent: i.name }));
+    $('jump').append(new Option(i.name, i.id));
   }
   $('jump').onchange = () => (location.hash = $('jump').value);
   $('again').onclick = $('again2').onclick = restart;
