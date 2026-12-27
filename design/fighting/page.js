@@ -35,7 +35,7 @@
     else if (f?.side === 'us') {
       if (more) chosen.has(f) ? chosen.delete(f) : chosen.add(f);
       else chosen = new Set(chosen.has(f) && chosen.size === 1 ? [] : [f]);
-    } else if (chosen.size) view.send([...chosen], t);
+    } else if (chosen.size && view.send([...chosen], t) === true) chosen.clear();
   };
   let press = null,
     waiting = 0;
@@ -121,7 +121,8 @@
       ...(l.length > 1 ? [{ name: 'All', set: () => (chosen = new Set(l)) }] : []),
     ]);
     const acts = view.acts(chosen);
-    $('acts').hidden = !acts.length;
+    // the row keeps its place when it is empty, so that the map does not change size under the pointer
+    $('acts').hidden = !acts.length && !view.deep;
     $('word').textContent = view.word ?? '';
     fill($('acts'), acts);
     $('looks').hidden = !view.looks;
@@ -137,7 +138,7 @@
 
   const restart = () => {
     view.begin();
-    chosen = new Set(view.leads().slice(0, 1));
+    chosen = new Set(view.deep ? [] : view.leads().slice(0, 1));
     frame();
     bars();
   };
@@ -170,7 +171,7 @@
   addEventListener('keydown', (e) => {
     if (e.target.matches?.('button, select, a')) return;
     const l = view.leads();
-    if (e.key === 'Escape') view.out?.();
+    if (e.key === 'Escape') chosen.size && view.deep ? (chosen.clear(), bars()) : view.out?.();
     else if (e.key === 'f' && chosen.size) view.fly?.({ fleet: [...chosen][0] });
     else if (e.key === ' ') {
       e.preventDefault();

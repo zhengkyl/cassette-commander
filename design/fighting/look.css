@@ -104,6 +104,9 @@ footer > div {
   gap: 6px;
   margin-bottom: 6px;
 }
+#acts {
+  min-height: 34px;
+}
 footer > div:empty {
   display: none;
 }
@@ -174,12 +177,14 @@ button:disabled {
   #side {
     order: -1;
     position: static;
+    min-height: 4.6em;
   }
   canvas {
     position: static;
     height: 290px;
   }
-  button {
+  button,
+  #acts {
     min-height: 44px;
   }
 }

@@ -49,6 +49,8 @@ const systemView = () => {
     zoom = null, // {near, on} the zoom it is going to, and what stays still on the screen meanwhile. With no `on`, the middle goes to what it follows
     reach = new Map(), // for each enemy on its way, the soonest that the leads selected could catch it
     battles = [], // the ones that are coming
+    routing = false, // time stops while you choose where fleets go, or which side to come in from
+    flowing = 1, // how much of its speed time has, so that it stops and starts gently
     aiming = null, // {to, dir, off} while you hold a target, or {lift} while you raise or lower a place
     ideas = [], // [{f, c, ...}] the courses the leads selected would take
     thought = {}, // what they were for
@@ -264,9 +266,12 @@ const systemView = () => {
       return { f, z: SYS, to, dir: dirs[i], c, next: to !== t.to ? { to: t.to, dir: dirs[i] } : null };
     });
   };
+  // which order this is, whatever way it is pointed at
+  const about = (list, t) => [t.to.name || t.to.pos.map((x) => Math.round(x * scale())), !!t.z, t.when && Math.round(t.when / SYS.tick / 4), ...list.map((f) => f.name)].join();
   // what was shown is what happens
   const go = (list, t, dir) => {
-    const plans = thought.to === t.to && thought.when === t.when && ideas.length ? ideas : offer(list, t, dir, []);
+    const plans = thought.key === about(list, t) && ideas.length ? ideas : offer(list, t, dir, []);
+    let sent = false;
     for (const { f, z, to, dir, c, next } of plans) {
       if (z !== SYS) {
         within(z, () => order(f, to, dir, c));
@@ -275,10 +280,13 @@ const systemView = () => {
       } else if (c) {
         f.stay = false;
         dispatch(f, to, dir, c, next);
+        sent = true;
       }
     }
     ideas = [];
     thought = {};
+    // across the system, a fleet that has been sent off is done with
+    return sent && !t.z;
   };
   // which way you mean by a place on the ball, from its middle: the near half out to its rim, and the far half beyond that
   const pointing = ([x, y]) => {
@@ -558,7 +566,11 @@ const systemView = () => {
       [spotOn, zoom, aiming, ideas, thought, marks, battles, reach] = [null, null, null, [], {}, [], [], new Map()];
       apartBy = [0, 0, 0];
     },
-    step: (dt) => passTime(dt * pace()),
+    step: (dt, chosen) => {
+      routing = !!aiming || (chosen.size > 0 && close() < 0.5);
+      flowing = routing ? Math.max(0, flowing - dt * 6) : Math.min(1, flowing + dt * 3);
+      if (flowing) passTime(dt * pace() * flowing);
+    },
     glide,
     over: () => SYS.over,
     leads: () => fleets().filter((f) => f.side === 'us').sort((a, b) => FORCES.findIndex((x) => x[1] === a.name) - FORCES.findIndex((x) => x[1] === b.name)),
@@ -594,6 +606,7 @@ const systemView = () => {
         ...(here() ? Object.entries(SHAPES).map(([k, s]) => ({ name: s.name, on: chosen.size > 0 && [...chosen].every((f) => f.shape === k), set: () => chosen.forEach((f) => (f.shape = k)) })) : []),
         ...(away ? [{ name: `Go to ${first.name}`, set: () => fly({ fleet: first }) }] : []),
         ...(eye.near > 1.3 ? [{ name: 'Zoom out', set: out }] : []),
+        ...(routing && first ? [{ name: 'Cancel', set: () => chosen.clear() }] : []),
       ];
     },
     looks: () => SIZES.map((s) => ({ name: s.name, on: s === size, set: () => ((size = s), 'restart') })),
@@ -602,7 +615,7 @@ const systemView = () => {
         secs = c.length && Math.max(...c.map((i) => i.c.T));
       return [
         `Planets ${fields().filter((z) => z.core?.own === 'us').length} to ${fields().filter((z) => z.core?.own === 'them').length}`,
-        `Time ×${pace() < 9.5 ? Math.round(pace() * 2) / 2 : Math.round(pace())}`,
+        flowing ? `Time ×${Math.round(pace() * 2) / 2}` : 'Time stopped while you choose',
         ...(secs ? [`${soon(secs)} away`] : ideas.length && !ideas.every((i) => i.on) ? ['No way there from here yet'] : []),
       ];
     },
@@ -627,10 +640,10 @@ const systemView = () => {
         moving = SYS.fleets.filter((e) => e.side !== 'us' && e.plan);
       for (const e of reach.keys()) if (!moving.includes(e) || reach.get(e).who !== who) reach.delete(e);
       for (const r of reach.values()) if (r.n) r.n = Math.max(1, Math.round((r.at - SYS.t) / SYS.tick));
-      const next = close() < 0.5 && list.length ? moving.sort((d, e) => (reach.get(d)?.t ?? 0) - (reach.get(e)?.t ?? 0))[0] : null;
-      if (next && performance.now() - (reach.get(next)?.t ?? 0) > 250) {
+      const next = close() < 0.5 && list.length ? moving.filter((e) => reach.get(e)?.when !== SYS.t).sort((d, e) => (reach.get(d)?.t ?? 0) - (reach.get(e)?.t ?? 0))[0] : null;
+      if (next && reach.get(next)?.when !== SYS.t && performance.now() - (reach.get(next)?.t ?? 0) > 250) {
         const n = soonest(next, list, reach.get(next)?.n);
-        reach.set(next, { n, at: SYS.t + n * SYS.tick, t: performance.now(), who });
+        reach.set(next, { n, at: SYS.t + n * SYS.tick, when: SYS.t, t: performance.now(), who });
       }
       const under = aiming ?? (hover ? target(...hover, chosen) : null),
         yours = under?.fleet?.side === 'us',
@@ -638,14 +651,14 @@ const systemView = () => {
         t = under && !under.lift && !yours && list.length && (aiming || !same) ? under : null;
       if (t) {
         // the same courses as a moment ago for as long as they work, so that they do not swap about
-        const key = [t.to.name, !!t.z, t.when && Math.round(t.when / SYS.tick / 4), ...list.map((f) => f.name)].join(),
-          kept = t.to.name && key === thought.key,
+        const key = about(list, t),
+          kept = key === thought.key,
           now = performance.now(),
           turned = aiming?.dir && thought.dir && between(aiming.dir, thought.dir) > 0.5;
-        thought.when = t.when;
-        if (!kept || turned || now - thought.t > 90) {
+        // with time stopped there is nothing new to work out until you point at something else
+        if (!kept || turned || (now - thought.t > 90 && (SYS.t !== thought.at || aiming))) {
           ideas = offer(list, t, aiming?.dir, kept && !turned ? ideas : []);
-          thought = { key, to: t.to, when: t.when, t: now, dir: turned || !thought.dir || !kept ? aiming?.dir : thought.dir };
+          thought = { key, at: SYS.t, t: now, dir: turned || !thought.dir || !kept ? aiming?.dir : thought.dir };
         }
       } else {
         ideas = [];

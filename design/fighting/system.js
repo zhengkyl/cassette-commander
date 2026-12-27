@@ -1,14 +1,14 @@
 // ---------- a whole system: planets far apart, each with a battlefield round it, and fleets that take time between them
 const SIZES = [
-  { name: 'Small', k: 1, pace: 3 },
-  { name: 'Big', k: 5, pace: 9 },
-  { name: 'Vast', k: 25, pace: 24 },
+  { name: 'Small', k: 1, pace: 2 },
+  { name: 'Big', k: 5, pace: 5 },
+  { name: 'Vast', k: 25, pace: 11 },
 ]; // `pace` is how fast time goes with the whole system in view, against a battle up close
 const BATTLE = {
   id: 'system',
   name: 'Inside a system',
   idea: 'Every planet is its own battlefield, and a system is mostly empty space between them. Zoom out to send fleets from one to another. Zoom in to pick shapes and sides. Time runs faster the further out you are, and slows a little while you have a fight on.',
-  try: 'Double-click a planet, a fleet or a fight to go there, and press Escape to go back. Click to send the fleets you have selected. A yellow cross on the way of an enemy is the soonest you can catch it. Click there or anywhere further along to meet it. Dashed rings are battles that are coming, and other fleets can join them.',
+  try: 'Select a fleet and time stops while you pick where it goes. A click sends it, and time goes on. A yellow cross on the way of an enemy is the soonest you can catch it, and you can meet it there or anywhere further along. Dashed rings are battles that are coming, and other fleets can join them. Double-click to go somewhere, and press Escape to go back.',
 };
 const ORBITS = [
     { name: 'I', R: 62, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },
@@ -34,8 +34,8 @@ let SYS; // the space of the whole system. Its bodies are the planets, and any f
 
 const openSystem = (size) => {
   const { k } = size;
-  // everything goes round the star as slowly as it looks right, whatever the size
-  B = SYS = space({ star: true, size, pull: 0.0009 * (62 * k) ** 3 * (3 / size.pace) ** 2 * 4, inner: 20 * k, outer: 420 * k, lane: [32 * k, 330 * k], thrust: 1.4, tick: 0.35 * Math.sqrt(k), room: 18, due: 0, bare: { us: 0, them: 0 } });
+  // the innermost planet goes round in about 75 seconds with everything in view, whatever the size
+  B = SYS = space({ star: true, size, pull: (0.084 / size.pace) ** 2 * (62 * k) ** 3, inner: 20 * k, outer: 420 * k, lane: [32 * k, 330 * k], thrust: 0.47, tick: 0.6 * Math.sqrt(k), room: 18, due: 0, bare: { us: 0, them: 0 } });
   for (const p of ORBITS) {
     const R = p.R * k,
       planet = { name: p.name, body: true, a: p.a, R, turn: spin(SYS.pull, R), pull: 0 };
