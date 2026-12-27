@@ -8,7 +8,7 @@ const BATTLE = {
   id: 'system',
   name: 'Inside a system',
   idea: 'Every planet is its own battlefield, and a system is mostly empty space between them. Zoom out to send fleets from one to another. Zoom in to pick shapes and sides. Time runs faster the further out you are, and slows a little while you have a fight on.',
-  try: 'Select a fleet and time stops. Click where it should go, and the best way there is worked out for you, past another planet if that is quicker. The hollow marks show where everything will be when you arrive. Drag the time to arrive later. Marks on it are when others get there. Click the same place again to send, or press Enter. Select a fleet on its way to change where it goes or when. A yellow cross is the soonest you can catch an enemy, and Escape goes back.',
+  try: 'Select a fleet and time stops. Click where it should go, and a ball opens there. Drag the mark on the ball to choose the side it comes in from. A longer way round takes longer. Orange patches are weak sides. If another of your fleets is going there already, they arrive together unless you switch that off. Two fleets on opposite sides of an enemy do 1.6 times the damage. Press Send or Enter, or click the middle of the ball.',
 };
 const ORBITS = [
     { name: 'I', R: 62, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },
@@ -35,7 +35,7 @@ let SYS; // the space of the whole system. Its bodies are the planets, and any f
 const openSystem = (size) => {
   const { k } = size;
   // the innermost planet goes round in about 75 seconds with everything in view, whatever the size
-  B = SYS = space({ star: true, size, pull: (0.084 / size.pace) ** 2 * (62 * k) ** 3, inner: 20 * k, outer: 420 * k, lane: [32 * k, 330 * k], thrust: 0.47, tick: 0.6 * Math.sqrt(k), room: 18, due: 0, bare: { us: 0, them: 0 } });
+  B = SYS = space({ star: true, size, pull: (0.084 / size.pace) ** 2 * (62 * k) ** 3, inner: 20 * k, outer: 420 * k, lane: [32 * k, 330 * k], thrust: 0.47, swoop: 4 * Math.sqrt(k), tick: 0.6 * Math.sqrt(k), room: 18, due: 0, bare: { us: 0, them: 0 } });
   for (const p of ORBITS) {
     const R = p.R * k,
       planet = { name: p.name, body: true, a: p.a, R, turn: spin(SYS.pull, R), pull: 0 };
@@ -170,7 +170,7 @@ const effort = (p, v, end, T) => {
   return Math.max(len(a), len(add(a, b, T)));
 };
 // a course past a planet to something else, that takes at least so many ticks
-const swing = (f, body, to, dir, { at = 0, least = 0 } = {}) => {
+const swing = (f, body, to, dir, { at = 0, least = 0, firm } = {}) => {
   let first = approach(f, body, at);
   if (!first) return null;
   const { n, pass } = first,
@@ -178,8 +178,8 @@ const swing = (f, body, to, dir, { at = 0, least = 0 } = {}) => {
     way = unit(sub(there[0], pass.pos));
   for (let m = Math.max(5, least - n); n + m <= LONGEST; m += m < 20 ? 1 : 3) {
     const T = m * SYS.tick,
-      side = to.field ? unit(add(unit(sub(pass.pos, there[m])), [0, 0, f.lift])) : dir,
-      end = meet(null, to, side, way, there, m),
+      side = to.field && !firm ? unit(add(unit(sub(pass.pos, there[m])), [0, 0, f.lift])) : dir,
+      end = meet(null, to, side, way, there, m, firm),
       v = leaving(pass, end, T);
     if (effort(pass.pos, v, end, T) > SYS.thrust * FLING) continue;
     // it goes by on the far side from where it turns to
@@ -189,12 +189,12 @@ const swing = (f, body, to, dir, { at = 0, least = 0 } = {}) => {
     if (!next || !clear(next.path, to, n)) continue;
     const vel = [...first.vel, ...next.vel.slice(1)];
     vel[n] = mul(add(first.vel[n], v), 0.5);
-    return { ...first, path: [...first.path, ...next.path.slice(1)], vel, n: n + m, T: (n + m) * SYS.tick, to, dir: side, way };
+    return { ...first, path: [...first.path, ...next.path.slice(1)], vel, n: n + m, T: (n + m) * SYS.tick, to, dir: side, way, firm };
   }
   return null;
 };
 // about how soon a fleet could be somewhere by swinging past a planet, without working out the whole course
-const guess = (f, body, to, dir, most) => {
+const guess = (f, body, to, dir, firm, most) => {
   const g = outside(f),
     { tick, thrust } = SYS,
     past = track(body, most),
@@ -207,7 +207,7 @@ const guess = (f, body, to, dir, most) => {
     if (effort(g.pos, g.v, { p, v: null }, T) > thrust) continue;
     const pass = passing(body, p, add(mul(sub(p, g.pos), 1.5 / T), g.v, -0.5));
     for (let m = 5; n + m < (best?.n ?? most); m += 3) {
-      const end = meet(null, to, dir, unit(sub(there[n + m], p)), there, n + m);
+      const end = meet(null, to, dir, unit(sub(there[n + m], p)), there, n + m, firm);
       if (effort(p, leaving(pass, end, m * tick), end, m * tick) > thrust * FLING) continue;
       best = { body, at: n, n: n + m };
       break;
@@ -215,29 +215,36 @@ const guess = (f, body, to, dir, most) => {
   }
   return best;
 };
-// the soonest each of several fleets can get somewhere: straight there, or past a planet if that saves enough time
-const waysTo = (list, to, dirs) => {
+// the soonest each of several fleets can get to its side of something: straight there, or past a planet if that saves
+// enough time. A side is a `dir`, and whether you are `firm` about it. `was` is how they went a moment ago, which they
+// keep to unless another way is clearly better, so that it does not swap about while you turn a side
+const waysTo = (list, to, sides, was = []) => {
   B = SYS;
   return list.map((f, i) => {
-    const straight = course(outside(f), to, dirs[i]),
-      limit = straight ? Math.floor(straight.n * 0.93) - 2 : LONGEST,
-      tries = SYS.bodies
-        .filter((b) => !b.adrift && b !== to && b !== to.plan?.to && b.field !== f.in)
-        .map((b) => guess(f, b, to, dirs[i], limit))
-        .filter(Boolean)
-        .sort((a, b) => a.n - b.n)
-        .slice(0, 2)
-        .map(({ body, at }) => ({ body, at, c: swing(f, body, to, dirs[i], { at }) }))
-        .filter(({ c }) => c && c.n < limit)
-        .sort((a, b) => a.c.n - b.c.n);
-    return { f, to, dir: dirs[i], straight: straight?.n ?? Infinity, past: tries[0], n: tries[0]?.c.n ?? straight?.n ?? Infinity };
+    const { dir, firm } = sides[i],
+      straight = course(outside(f), to, dir, { firm }),
+      via = was.find((w) => w.f === f)?.past?.body,
+      limit = (b) => (straight ? Math.min(LONGEST, Math.floor(straight.n * (b === via ? 1.07 : 0.93)) - 2) : LONGEST),
+      best = (l) => l.sort((a, b) => a.n * (a.body === via ? 0.93 : 1) - b.n * (b.body === via ? 0.93 : 1)),
+      tries = best(
+        best(
+          SYS.bodies
+            .filter((b) => !b.adrift && b !== to && b !== to.plan?.to && b.field !== f.in)
+            .map((b) => guess(f, b, to, dir, firm, limit(b)))
+            .filter(Boolean),
+        )
+          .slice(0, 2)
+          .map(({ body, at }) => ({ body, at, n: swing(f, body, to, dir, { at, firm })?.n }))
+          .filter(({ body, n }) => n < limit(body)),
+      );
+    return { f, to, dir, firm, straight: straight?.n ?? Infinity, past: tries[0], n: tries[0]?.n ?? straight?.n ?? Infinity };
   });
 };
 // a course for each of them that gets there at tick n, or as soon after as they all can. With time to spare they go straight
 const arriveAt = (ways, n) => {
   B = SYS;
   const go = (n) =>
-      ways.map(({ f, to, dir, straight, past }) => (past && n < straight && swing(f, past.body, to, dir, { at: past.at, least: n })) || course(outside(f), to, dir, { least: n })),
+      ways.map(({ f, to, dir, firm, straight, past }) => (past && n < straight && swing(f, past.body, to, dir, { at: past.at, least: n, firm })) || course(outside(f), to, dir, { least: n, firm })),
     last = (cs) => Math.max(...cs.map((c) => c?.n ?? 0)),
     cs = go(n);
   return last(cs) > n && ways.length > 1 ? go(last(cs)) : cs;

@@ -96,35 +96,26 @@ canvas {
 #trip {
   position: absolute;
   display: grid;
-  gap: 4px;
-  width: 214px;
+  gap: 6px;
+  width: 176px;
   padding: 8px 10px 10px;
   border: 1px solid var(--orders);
   background: #000;
 }
-#when {
-  position: relative;
-  padding-bottom: 10px;
+#whither {
+  white-space: pre-line;
 }
-#when input {
-  display: block;
-  width: 100%;
-  margin: 0;
-  accent-color: var(--orders);
+#mates {
+  display: grid;
+  gap: 4px;
 }
-/* when others get there */
-#others i {
-  position: absolute;
-  bottom: 0;
-  width: 8px;
-  height: 8px;
-  translate: -4px;
-  rotate: 45deg;
+#mates button {
+  border-color: var(--us);
+  color: var(--us);
+}
+#mates button[aria-pressed='true'] {
   background: var(--us);
-}
-#others i.them {
-  border: 1.5px solid var(--them);
-  background: none;
+  color: #000;
 }
 #send {
   border-color: var(--orders);
@@ -133,6 +124,7 @@ canvas {
   font-weight: 700;
 }
 #trip[hidden],
+#mates[hidden],
 #send[hidden],
 #over[hidden],
 footer > div[hidden] {

@@ -1,6 +1,7 @@
 // ---------- a system, from all of it down to one battle. Far out, fleets are marks and planets are dots.
 // Close to a planet its battlefield fades in: every ship, the shapes they fly in, and the sides to attack from
 const BALL = 3, // how big the ball is that you pick a side on
+  FAR_BALL = 44, // and with the whole system in view, in pixels
   CLOSE = 20; // pixels to a unit, right in a battle
 // a circle round any axis
 const wheel = (c, axis, r, n = 40, from = [1, 0.3, 0.2]) => {
@@ -59,14 +60,14 @@ const systemView = () => {
     // you point at something else
     ahead = { to: 0, at: 0 },
     later = [], // the marks of where things will be
-    // the trip you are choosing: the `goal`, the `ways` there, the soonest and latest time for it in ticks from now, the
-    // time you picked as `at` (0 is as soon as possible), and what that comes to as `ideas` and `n`. Nothing is sent
-    // while it is `changed`. When it is not, it is what the leads selected are doing already
+    // the trip you are choosing: the `goal`, the `sides` you picked for some leads, who else goes along (`joined`), the
+    // soonest it may end as `at`, and what that comes to: `ideas`, the courses, that all end `n` ticks from now. Nothing
+    // is sent while it is `changed`. When it is not, it is what the leads selected are doing already
     trip = null,
     crew = [], // the leads it is for
     looked = false, // whether they were looked up already
     seen = -1, // the time of the last picture
-    pulling = null; // {way, y, z} while you hold the end of it
+    pulling = null; // {f, from, x, y} while you turn the side that a fleet comes in from, or {y, z} for the height of a place
 
   const scale = () => eye.size * eye.near,
     // how far in the view is, from 0 where fleets are marks to 1 where they are ships
@@ -213,9 +214,19 @@ const systemView = () => {
         const [a, c] = see(b.pos);
         if (Math.hypot(a - x, c - y) < 16) return { to: b.to, ...(b.to.field ? { body: b.to } : { fleet: b.to, when: SYS.t + b.left }), battle: b, x: a, y: c };
       }
-    const m = nearest(x, y, 24);
+    // the ball at the end of a trip, unless you point at where it is going to as it is now
+    const c = trip && close() < 0.5 && ballAt(),
+      m = nearest(x, y, 24);
+    if (c && !(m?.body === trip.to && Math.hypot(m.x - x, m.y - y) < 12)) {
+      const f = handleAt(x, y);
+      if (f) {
+        const [a, b] = handle(trip.ideas.find((i) => i.f === f).dir);
+        return { turns: f, to: trip.goal, x: a, y: b };
+      }
+      if (Math.hypot(c[0] - x, c[1] - y) < FAR_BALL) return { ball: true, to: trip.goal, x: c[0], y: c[1] };
+    }
     if (m) return { ...m, to: m.body ?? m.fleet };
-    // once you have picked a time, where something will be by then is as good
+    // while you choose, where something will be by then is as good
     if (trip?.changed) for (const g of later) if (Math.hypot(g.x - x, g.y - y) < 16) return { ...g, to: g.body ?? g.fleet };
     // the way an enemy is going is as good to point at as the enemy: that is where to meet it
     let on = null,
@@ -252,19 +263,36 @@ const systemView = () => {
       side = square(first, [0, 0, 1]);
     return list.map((_, i) => [first, mul(first, -1), side, mul(side, -1), cross(first, side)][i % 5]);
   };
-  // the ways for some fleets to get somewhere across the system, all at once
-  const planFor = (list, goal) => {
+  // the same sides, but none so close together that you can't tell them apart
+  const fan = (dirs) => {
+    const l = [];
+    for (let dir of dirs) {
+      for (let i = 0; i < 6; i++) {
+        const near = l.find((d) => between(d, dir) < 0.55);
+        if (near) dir = towards(near, square(near, dir), 0.6);
+      }
+      l.push(dir);
+    }
+    return l;
+  };
+  // the ways for some fleets to get somewhere across the system, all at once. `sides` are the ones already picked
+  const planFor = (list, goal, sides = new Map(), was) => {
     B = SYS;
     const to = goal.in && goal.in !== SYS ? goal.in.planet : goal,
       go = list.filter((f) => f.in !== to.field),
       ghosts = go.map(outside),
       left = to.plan ? Math.floor(to.plan.path.length - 1 - (SYS.t - to.plan.since) / SYS.tick) - 6 : LONGEST;
     if (!go.length) return null;
-    const ways = waysTo(go, to, to.field ? ghosts.map((f) => entry(f, to)) : spread(ghosts, to)),
-      low = Math.max(...ways.map((w) => w.n));
+    const own = to.field ? fan(ghosts.map((f) => entry(f, to))) : spread(ghosts, to),
+      picks = go.map((f, i) => sides.get(f) ?? { dir: own[i] }),
+      slowest = (ways) => Math.max(...ways.map((w) => w.n));
+    let ways = waysTo(go, to, picks, was);
+    // with no time to go round a fleet, they slip to that side of it as they get there
+    if (slowest(ways) > left && fleetTo(to) && picks.some((p) => p.firm)) ways = waysTo(go, to, picks.map(({ dir }) => ({ dir })), was);
+    const low = slowest(ways);
     // an enemy that they can't catch on its way is met where it is going
-    if (low > left) return to.plan?.to.field ? planFor(list, to.plan.to) : null;
-    return low < Infinity ? { goal, to, ways, low, most: Math.min(left, LONGEST) } : null;
+    if (low > left) return !sides.size && to.plan?.to.field ? planFor(list, to.plan.to) : null;
+    return low < Infinity ? { goal, to, ways, low } : null;
   };
   const ideasOf = ({ goal, to, ways }, n) => arriveAt(ways, n).map((c, i) => ({ f: ways[i].f, z: SYS, to, dir: c?.dir ?? ways[i].dir, c, next: to !== goal ? { to: goal, dir: ways[i].dir } : null }));
   // what an order would do: a course for each fleet, in its battlefield or across the system to it
@@ -304,36 +332,37 @@ const systemView = () => {
     thought = {};
   };
 
-  // ---------- a trip across the system. You pick where, and then when, and it goes once you say so
-  const last = () => Math.max(...trip.ideas.map((i) => i.c?.n ?? 0));
+  // ---------- a trip across the system. You pick where, from which side and who goes together, and it goes once you say so
+  const ticksLeft = (f) => f.plan.path.length - 1 - (SYS.t - f.plan.since) / SYS.tick;
+  // your fleets that are on their way there already. They wait for each other unless you say not to
+  const mates = () => SYS.fleets.filter((f) => f.side === 'us' && !crew.includes(f) && f.plan?.to === trip.to).map((f) => ({ f, left: ticksLeft(f), on: trip.joined.get(f) ?? ticksLeft(f) > trip.low / 2 }));
+  // works out the courses. Everyone gets there when the slowest can, and nobody on their way is told to hurry
   const settle = () => {
-    trip.t = SYS.t;
-    trip.ideas = ideasOf(trip, Math.max(trip.low, Math.min(trip.most, trip.at)));
-    trip.n = last();
+    const along = mates().filter((m) => m.on),
+      ideas = ideasOf(trip, Math.round(Math.max(trip.low, trip.at, ...along.map((m) => m.left)))),
+      n = Math.max(...ideas.map((i) => i.c?.n ?? 0)),
+      early = along.filter((m) => m.left < n - 1).map(({ f }) => ({ ...ideasOf({ ...trip, ways: waysTo([f], trip.to, [f.plan]) }, n)[0], next: f.next, mate: true }));
+    Object.assign(trip, { t: SYS.t, n, ideas: [...ideas, ...early] });
   };
-  const plan = (list, goal, at = 0) => {
-    const p = planFor(list, goal);
-    trip = p && { ...p, at, changed: true };
+  const plan = (list, goal, { sides = new Map(), joined = new Map(), at = 0, ways } = {}) => {
+    // if there is no way there from a side, it stays as it was
+    const p = planFor(list, goal, sides, ways) ?? (sides.size && trip?.goal === goal ? null : undefined);
+    if (p === null) return Object.assign(trip, { t: SYS.t, stuck: true });
+    trip = p ? { ...p, sides, joined, at, changed: true } : null;
     if (trip) settle();
   };
-  // who else gets there, and when
-  const others = () =>
-    SYS.fleets
-      .filter((f) => !crew.includes(f) && f.plan?.to === trip.to)
-      .map((f) => ({ f, n: Math.round(f.plan.path.length - 1 - (SYS.t - f.plan.since) / SYS.tick) }));
-  const arrival = (n) => {
-    // it is easy to get there together with someone
-    const near = others().sort((a, b) => Math.abs(a.n - n) - Math.abs(b.n - n))[0],
-      at = Math.max(trip.low, Math.min(trip.most, near && Math.abs(near.n - n) < 4 ? near.n : n));
-    if (at === trip.n) return;
-    Object.assign(trip, { at, changed: true });
-    settle();
+  // changes something about the trip, and keeps the rest
+  const alter = (list, more) => plan(list, more.goal ?? trip.goal, { ...trip, ...more });
+  const join = (f) => {
+    // who goes along now stays as it is
+    const joined = new Map(mates().map((m) => [m.f, m.on]));
+    alter(crew, { joined: joined.set(f, !joined.get(f)) });
   };
   // what they are doing already, if that is one thing
   const lookUp = (list) => {
     const plans = list.map((f) => f.in === SYS && f.plan),
-      p = plans.every((p) => p && p.to === plans[0].to) && planFor(list, plans[0].to);
-    if (!p) return null;
+      to = plans[0]?.to;
+    if (!plans.every((p) => p && p.to === to)) return null;
     const ideas = plans.map((plan, i) => {
         const now = (SYS.t - plan.since) / SYS.tick,
           end = plan.path.length - 1,
@@ -341,17 +370,19 @@ const systemView = () => {
           pass = plan.pass && plan.pass.n > now ? { ...plan.pass, n: plan.pass.n - now } : null;
         return { f: list[i], z: SYS, to: plan.to, dir: plan.dir, c: { ...plan, path, n: path.length - 1, T: (path.length - 1) * SYS.tick, pass } };
       }),
-      n = Math.max(...ideas.map((i) => i.c.n));
-    return { ...p, low: Math.min(p.low, n), most: Math.max(p.most, n), at: n, n, ideas, t: SYS.t, changed: false };
+      n = Math.max(...ideas.map((i) => i.c.n)),
+      along = SYS.fleets.filter((f) => !list.includes(f) && f.plan?.to === to);
+    // the sides they come in from, and who gets there at the same time
+    return { goal: to, to, low: 0, at: 0, n, ideas, sides: new Map(list.map((f) => [f, f.plan])), joined: new Map(along.map((f) => [f, Math.abs(ticksLeft(f) - n) < 2])), t: SYS.t, changed: false };
   };
   // keeps the trip up with the leads selected, and with time, which takes a moment to stop
   const keepUp = (list) => {
     if (crew.length !== list.length || crew.some((f, i) => f !== list[i])) {
       const go = trip?.changed && list.some((f) => crew.includes(f)) && trip;
       [crew, trip, looked] = [list, null, false];
-      if (go) plan(list, go.goal, go.at);
+      if (go) plan(list, go.goal, go);
     }
-    if (trip?.changed) trip.t !== SYS.t && plan(list, trip.goal, trip.at);
+    if (trip?.changed) trip.t !== SYS.t && alter(list, {});
     else if (SYS.t !== seen) [trip, looked] = [null, false];
     else if (!looked && list.length && close() < 0.5) [trip, looked] = [lookUp(list), true];
     seen = SYS.t;
@@ -375,14 +406,31 @@ const systemView = () => {
     [trip, looked] = [null, false];
     return true;
   };
-  // which way you mean by a place on the ball, from its middle: the near half out to its rim, and the far half beyond that
-  const pointing = ([x, y]) => {
-    const R = BALL * scale(),
-      d = Math.hypot(x, y),
-      a = Math.min(Math.PI, (d / R) * (Math.PI / 2)),
-      s = d > 1 ? Math.sin(a) / d : 0;
-    return unit(unturn([x * s, -y * s, -Math.cos(a)]));
-  };
+  // which way you mean by a place on a ball of a size, from its middle: the near half out to its rim, and the far half
+  // from there on
+  const pointing = ([x, y], R) => {
+      const d = Math.hypot(x, y) / R,
+        a = d < 1 ? Math.asin(d) : Math.min(1, d / 2) * Math.PI,
+        s = d > 0.01 ? Math.sin(a) / (d * R) : 0;
+      return unit(unturn([x * s, -y * s, -Math.cos(a)]));
+    },
+    // and the place that means a direction
+    pointer = (dir, R) => {
+      const [x, y, z] = turn(add(eye.mid, dir)),
+        across = Math.hypot(x, y),
+        d = z < 0 ? across : (2 * (Math.PI - Math.asin(Math.min(1, across)))) / Math.PI;
+      return across > 0.01 ? [(x / across) * d * R, (-y / across) * d * R] : [0, z < 0 ? 0 : 2 * R];
+    };
+  // the ball round where a trip ends, unless that is an empty place
+  const ballAt = () => ((trip.to.body || fleetTo(trip.to)) && trip.ideas.some((i) => i.c) ? see(track(trip.to, trip.n + 1)[trip.n]) : null),
+    HANDLE = FAR_BALL * 1.35, // how far out the marks are that you turn
+    handle = (dir) => {
+      const [x, y] = ballAt(),
+        [a, b] = turn(add(eye.mid, dir));
+      return [x + a * HANDLE, y - b * HANDLE];
+    },
+    handleAt = (x, y) => trip.ideas.filter((i) => i.c && !i.mate).map(({ f, dir }) => [f, Math.hypot(handle(dir)[0] - x, handle(dir)[1] - y)]).filter(([, d]) => d < 16).sort((a, b) => a[1] - b[1])[0]?.[0];
+  const face = (f, dir) => alter(crew, { sides: new Map(trip.sides).set(f, { dir, firm: true }) });
 
   // ---------- the whole system
   // a ring shared out by who is stronger
@@ -430,7 +478,8 @@ const systemView = () => {
       circle(x, y, 8);
       later.push({ body: b, x, y });
       ink('#fff', 1, 0.6 * a);
-      g.fillText(b.name, x + 13, y + 5);
+      // the window says its name when the trip ends there
+      if (b !== trip?.to) g.fillText(b.name, x + 13, y + 5);
       const l = [...b.field.fleets.filter((f) => !chosen.has(f)), ...(there.get(b) ?? [])];
       l.forEach((f, i) => hollow(f, x + (i - (l.length - 1) / 2) * 13, y + 20));
     }
@@ -672,24 +721,54 @@ const systemView = () => {
       }
     };
   };
-  // the ball round what you point at: where it is weak, and the sides you would come in from
-  const drawBall = (to) => {
-    const at = to.pos,
-      R = to.core ? 4 : BALL,
-      mid = turn(at)[2];
-    for (const w of weakSides(to)) {
+  // a ball round something, with where it is weak on it, and the sides that fleets come in from
+  const drawBall = (o, at, R, weak, a = 1) => {
+    const mid = turn(at)[2],
+      wide = weak.length && softness(o);
+    for (const w of weak) {
       const near = turn(add(at, w))[2] < mid;
-      ink(COL.planet, near ? 1.8 : 1.2, near ? 1 : 0.45, near ? [] : [3, 4]);
-      for (const a of [0.15, 0.4, 0.65, 0.9]) trace(wheel(add(at, w, Math.cos(a) * R), w, Math.sin(a) * R, 28), true);
+      ink(COL.planet, near ? 1.8 : 1.2, (near ? 1 : 0.45) * a, near ? [] : [3, 4]);
+      for (const part of [0.15, 0.43, 0.71, 1]) trace(wheel(add(at, w, Math.cos(part * wide) * R), w, Math.sin(part * wide) * R, 28), true);
     }
     const [x, y, k] = see(at);
-    ink('#fff', 1, 0.5);
+    ink('#fff', 1, 0.5 * a);
     circle(x, y, R * scale() * k);
-    for (const { dir } of ideas) {
-      const [a, b] = [see(add(at, dir, R)), see(add(at, dir, R * 0.55))];
-      ink(COL.order, 2.5);
-      line(a, b);
-      spot(a[0], a[1], 5);
+  };
+  // where something will be weak, n ticks from now. A fleet on its way points where it goes
+  const weakThen = (o, n) => {
+    if (!fleetTo(o) || !o.plan) return weakSides(o);
+    const [p, q] = track(o, n + 1).slice(n);
+    return weakSides({ ...o, axis: unit(sub(q, p)) });
+  };
+  const drawSides = (a) => {
+    const { to, n, ideas } = trip,
+      at = track(to, n + 1)[n],
+      [x, y, k] = see(at),
+      o = to.field?.core ?? to,
+      several = ideas.length > 1;
+    drawBall(o, at, FAR_BALL / (scale() * k), o.own === 'us' ? [] : weakThen(o, n), 0.8 * a);
+    for (const { f, dir, c, mate } of [...ideas, ...mates().filter((m) => !ideas.some((i) => i.f === m.f)).map(({ f }) => ({ f, dir: f.plan.dir, c: f.plan, mate: true }))]) {
+      if (!c) continue;
+      const [hx, hy] = handle(dir),
+        far = turn(add(eye.mid, dir))[2] > 0,
+        // an arrow from the mark to the ball
+        to = (s) => [x + (hx - x) * s, y + (hy - y) * s],
+        [tx, ty] = to(0.62),
+        l = Math.max(1, Math.hypot(hx - x, hy - y)),
+        [ux, uy] = [(hx - x) / l, (hy - y) / l];
+      ink(mate ? COL.us : COL.order, 2, (far ? 0.55 : 1) * a, far ? [3, 3] : []);
+      line([hx, hy], [tx, ty]);
+      line([tx, ty], [tx + ux * 6 - uy * 4, ty + uy * 6 + ux * 4]);
+      line([tx, ty], [tx + ux * 6 + uy * 4, ty + uy * 6 - ux * 4]);
+      g.setLineDash([]);
+      const r = mate ? 6 : 8;
+      trace([[hx, hy - r], [hx + r * 0.75, hy], [hx, hy + r], [hx - r * 0.75, hy]], true);
+      if (!mate) g.fill();
+      if (several || mate) {
+        g.textAlign = ux < 0 ? 'right' : 'left';
+        g.fillText(f.name, hx + (ux < 0 ? -11 : 11), hy + 5);
+        g.textAlign = 'left';
+      }
     }
   };
 
@@ -723,50 +802,60 @@ const systemView = () => {
       if (close() > 0.5) return go(list, t);
       keepUp(list);
       const [x, y] = trip ? arriving() : [];
+      // a click on the ball turns the nearest of them there, and one in its middle sends them
+      if (t.ball && Math.hypot(t.at[0] - t.x, t.at[1] - t.y) > 14) {
+        const p = [t.at[0] - t.x, t.at[1] - t.y],
+          dir = pointing(p, FAR_BALL);
+        return face(trip.ideas.filter((i) => !i.mate).sort((a, b) => between(a.dir, dir) - between(b.dir, dir))[0].f, dir);
+      }
+      if (t.turns) return;
       if (trip?.changed && (t.to === trip.goal || t.to === trip.to || Math.hypot(t.x - x, t.y - y) < 16)) return leave();
       // it is on its way there already
       if (trip && t.to === trip.goal && !t.when) return;
-      plan(list, t.to, t.when ? Math.round((t.when - SYS.t) / SYS.tick) : 0);
+      plan(list, t.to, { at: t.when ? Math.round((t.when - SYS.t) / SYS.tick) : 0 });
     },
     picks: () => close() < 0.5,
     confirm: leave,
     back: undo,
-    // a second earlier or later
-    nudge: (by) => !!trip && (arrival(trip.n + by * Math.max(1, Math.round(pace() / SYS.tick))), true),
     // for the little window at the end of a trip
     trip: () => {
       if (!trip || (close() > 0.5 && !trip.changed)) return null;
-      const { goal, to, ideas, n, low, most, changed } = trip,
-        [x, y] = arriving(),
+      const { goal, to, ideas, n, changed } = trip,
+        ball = close() < 0.5 && ballAt(),
+        [x, y] = ball || arriving(),
         [a, b] = see(whole(ideas[0].f)),
-        pass = ideas.find((i) => i.c?.pass)?.c.pass,
-        together = others().filter((o) => o.n === n),
-        names = (side) => together.filter((o) => o.f.side === side).map((o) => o.f.name).join(' and ');
+        own = ideas.filter((i) => i.c && !i.mate),
+        pass = own.find((i) => i.c.pass)?.c.pass,
+        along = mates(),
+        dirs = [...own.map((i) => i.dir), ...along.filter((m) => m.on).map((m) => m.f.plan.dir)],
+        o = to.field?.core ?? to,
+        weak = ball && o.own !== 'us' ? weakThen(o, n) : [],
+        slow = ideas.filter((i) => i.mate && i.c).map((i) => i.f.name),
+        notes = [
+          trip.stuck && 'No way to that side in time',
+          pass && `Past ${pass.body.name}`,
+          weak.length && own.every((i) => weak.some((w) => between(w, i.dir) < softness(o))) && (o.core ? 'Out of its guns' : 'On its weak side'),
+          ball && dirs.some((d) => dirs.some((e) => opposed(d, e))) && 'Crossfire',
+          slow.length && `${slow.join(' and ')} will wait`,
+        ].filter(Boolean);
       return {
         x,
         y,
+        room: ball ? HANDLE + 14 : 18,
         side: [x < a ? -1 : 1, y < b ? -1 : 1],
-        text: [`${goal.name || to.name ? `${goal.name || to.name} in ` : ''}${soon(n * SYS.tick)}`, pass && `past ${pass.body.name}`, names('us') && `with ${names('us')}`, names('them') && `same time as ${names('them')}`].filter(Boolean).join(', '),
-        low,
-        most,
-        n,
-        others: others()
-          .filter((o) => o.n >= low && o.n <= most)
-          .map((o) => ({ n: o.n, side: o.f.side })),
+        text: [`${goal.name || to.name ? `${goal.name || to.name} in ` : ''}${soon(n * SYS.tick)}`, ...notes].join('\n'),
+        with: along.map(({ f, on }) => ({ name: `With ${f.name}`, on, set: () => join(f) })),
         can: changed,
-        set: arrival,
       };
     },
     // holding an enemy fleet or planet up close picks the side to come in from. The ball goes along with it, so that
     // the side you picked stays picked
     hold: (t, x, y) => {
       if (close() < 0.5) {
-        // pulling the end of a trip along the way it moves is when to get there. A place has a height instead
-        const [a, b] = trip ? arriving() : [];
-        if (!(Math.hypot(a - x, b - y) < 16)) return null;
-        const { to } = trip,
-          moves = to.body || fleetTo(to);
-        return (pulling = { way: moves && track(to, trip.most + 1), y, z: moves ? 0 : to.pos[2] });
+        // the marks round the ball turn, and a place has a height
+        if (t.turns) return (pulling = { f: t.turns, from: pointer(trip.ideas.find((i) => i.f === t.turns).dir, HANDLE), x, y });
+        const [a, b] = trip && !ballAt() ? arriving() : [];
+        return Math.hypot(a - x, b - y) < 16 ? (pulling = { y, z: trip.to.pos[2] }) : null;
       }
       if (t.lift) return (aiming = { lift: t.lift, z: t.z, from: t.lift.pos[2], y });
       if (t.z && ((t.fleet && t.fleet.side !== 'us') || (t.core && t.core.own !== 'us'))) aiming = { ...t, dir: null, off: [x - t.x, y - t.y], from: [x, y] };
@@ -774,18 +863,13 @@ const systemView = () => {
     },
     swing: (x, y, list) => {
       if (pulling) {
-        const { way, y: from, z } = pulling;
-        if (way) {
-          const far = (i) => Math.hypot(see(way[i])[0] - x, see(way[i])[1] - y);
-          let best = trip.low;
-          for (let i = trip.low; i <= trip.most; i++) if (far(i) < far(best)) best = i;
-          return arrival(best);
-        }
+        const { f, from, x: was, y: high, z } = pulling;
+        if (f) return face(f, pointing([from[0] + x - was, from[1] + y - high], HANDLE));
         const [a, b] = trip.to.pos,
           most = 200 * size.k;
-        return plan(list, { pos: [a, b, Math.max(-most, Math.min(most, z + (from - y) / (scale() * Math.max(0.3, Math.cos(eye.tilt)))))] }, trip.at);
+        return alter(list, { goal: { pos: [a, b, Math.max(-most, Math.min(most, z + (high - y) / (scale() * Math.max(0.3, Math.cos(eye.tilt)))))] } });
       }
-      if (!aiming.lift) return (aiming.dir = pointing([x - aiming.from[0] + aiming.off[0], y - aiming.from[1] + aiming.off[1]]));
+      if (!aiming.lift) return (aiming.dir = pointing([x - aiming.from[0] + aiming.off[0], y - aiming.from[1] + aiming.off[1]], BALL * scale()));
       const to = aiming.lift,
         most = 9;
       to.pos = [to.pos[0], to.pos[1], Math.max(-most, Math.min(most, aiming.from + (aiming.y - y) / (scale() * Math.max(0.3, Math.cos(eye.tilt)))))];
@@ -898,14 +982,14 @@ const systemView = () => {
           for (const x of f.ships) drawShip(x, f.side);
         }
 
-      for (const { z, c } of ideas) {
+      for (const { z, c, mate } of ideas) {
         if (!c) continue;
         within(z, () => {
-          ink(COL.order, 1.5, 0.9);
+          ink(mate ? COL.us : COL.order, 1.5, 0.9);
           trace(c.path.map(see));
           beads(c.path);
           const e = see(c.path.at(-1));
-          circle(e[0], e[1], 7);
+          if (ideas !== trip?.ideas || !ballAt()) circle(e[0], e[1], 7);
           if (z === SYS && !fleetTo(c.to) && !c.to.body && c.to.pos[2]) {
             ink(COL.order, 1, 0.6, [3, 4]);
             line(e, see([c.to.pos[0], c.to.pos[1], 0]));
@@ -914,7 +998,8 @@ const systemView = () => {
       }
       const swung = new Map(ideas.filter((i) => i.c?.pass).map((i) => [i.c.pass.body, i.c.pass]));
       if (a) for (const pass of swung.values()) drawPass(pass, a);
-      if (a) for (const b of battles) drawComing(b, a);
+      if (a && trip && ballAt()) drawSides(a);
+      if (a) for (const b of battles) if (b.to !== trip?.to) drawComing(b, a);
       // when they would get there
       const far = ideas.filter((i) => i.c && i.z === SYS);
       if (far.length && a && ideas !== trip?.ideas) {
@@ -933,7 +1018,13 @@ const systemView = () => {
             ink('#fff', 1.2, 0.6, [2, 5]);
             trace(track(t.to, first.c.n).map(see));
           }
-          drawBall(t.to);
+          drawBall(t.to, t.to.pos, t.to.core ? 4 : BALL, weakSides(t.to));
+          for (const { dir } of ideas) {
+            const [a, b] = [1, 0.55].map((s) => see(add(t.to.pos, dir, (t.to.core ? 4 : BALL) * s)));
+            ink(COL.order, 2.5);
+            line(a, b);
+            spot(a[0], a[1], 5);
+          }
         });
       for (const [z, name] of names) within(z, name);
     },

@@ -193,8 +193,9 @@ const solve = (from, to, n, bow) => {
   }
   return null;
 };
-// where a course should end, and how fast, if it takes n ticks. `way` is the direction it comes from
-const meet = (f, to, dir, way, there, n) => {
+// where a course should end, and how fast, if it takes n ticks. `way` is the direction it comes from. A fleet is caught
+// at any speed, unless you are `firm` about the side to come in from
+const meet = (f, to, dir, way, there, n, firm) => {
   if (!to.body && !fleetTo(to)) {
     const p = add(to.pos, dir),
       u = unit(p);
@@ -203,10 +204,9 @@ const meet = (f, to, dir, way, there, n) => {
   // a planet is swung past at any speed
   if (to.past) return { p: add(there[n], dir), v: null };
   const v = mul(sub(there[n + 1], there[n]), 1 / B.tick);
-  // catching a fleet on its way only takes being there when it is, at any speed
-  if (B.star && fleetTo(to)) return { p: add(there[n], dir, gap(to)), v: null };
-  // a battlefield is entered at its edge, already moving inwards
-  return to.field ? { p: add(there[n], dir, EDGE - 3), v: add(v, dir, -2) } : { p: add(there[n], dir, gap(to)), v };
+  // across a system it comes in fast from its side, so it has to go round to get there from behind
+  if (B.star) return { p: add(there[n], dir, to.field ? EDGE - 3 : gap(to)), v: to.field || firm ? add(v, dir, -B.swoop) : null };
+  return { p: add(there[n], dir, gap(to)), v };
 };
 // clear of the middle, and of every body but the one it leaves and the one it, or what it is after, is going to.
 // The path begins `after` so many ticks
@@ -220,12 +220,12 @@ const clear = (path, to, after = 0) => {
 // the quickest course to one side of something that the engines can manage. `was` is the course shown a moment ago,
 // which is kept for as long as it still works, so that a course never swaps for another by itself. `when` asks to be
 // there after so many ticks, `most` is the longest it may take, and `plain` leaves out the ways round things, with engines no harder than `hard`
-const course = (f, to, dir, { was, least = 0, when, most: longest = LONGEST, plain, hard = 1.5 } = {}) => {
+const course = (f, to, dir, { was, least = 0, when, most: longest = LONGEST, plain, hard = 1.5, firm } = {}) => {
   const there = track(to, LONGEST + 1),
     way = unit(sub(to.pos, f.pos)),
     attempt = (n, bow) => {
-      const c = solve({ p: f.pos, v: f.v }, meet(f, to, dir, way, there, n), n, bow);
-      return c && clear(c.path, to) ? { ...c, n, T: n * B.tick, tick: B.tick, bow, to, dir, way } : null;
+      const c = solve({ p: f.pos, v: f.v }, meet(f, to, dir, way, there, n, firm), n, bow);
+      return c && clear(c.path, to) ? { ...c, n, T: n * B.tick, tick: B.tick, bow, to, dir, way, firm } : null;
     };
   if (when) {
     const c = when >= 5 && when <= LONGEST && attempt(when, was?.bow ?? [0, 0, 0]);
@@ -276,7 +276,7 @@ const onCourse = ({ path, vel, tick }, at) => {
 };
 // bends what is left of a course to end where its target will be by then
 const amend = (f) => {
-  const { to, dir, way, path, vel, since } = f.plan,
+  const { to, dir, way, firm, path, vel, since } = f.plan,
     n = path.length - 1,
     now = (B.t - since) / B.tick,
     from = Math.ceil(now),
@@ -286,13 +286,13 @@ const amend = (f) => {
   const ticks = Math.floor(n - now),
     part = n - now - ticks,
     [a, b, c] = track(to, ticks + 2).slice(ticks),
-    end = meet(f, to, dir, way, [add(mul(a, 1 - part), b, part), add(mul(b, 1 - part), c, part)], 0),
+    end = meet(f, to, dir, way, [add(mul(a, 1 - part), b, part), add(mul(b, 1 - part), c, part)], 0, firm),
     p = sub(end.p, path[n]),
     v = end.v ? sub(end.v, vel[n]) : [0, 0, 0],
     T = left * B.tick;
   if (left > 12 && (6 * len(p)) / T ** 2 > B.thrust * 1.5) {
     // too far to bend, so it needs a new one
-    const next = course(f, to, dir);
+    const next = course(f, to, dir, { firm });
     if (next) setOff(f, next);
     return;
   }
@@ -425,6 +425,7 @@ const SHAPES = {
         const s = Math.sqrt((k + 0.7) / n);
         return [1.5 - s * 2.6, s * 1.25, k * GOLD];
       }),
+    soft: 1.24, // how wide its weak sides are, from the middle of them
     back: -0.8,
     hit: (a) => (a < 0.9 ? 1.35 : a < 1.9 ? 0.9 : 0.5),
     take: (a) => (a < 0.9 ? 0.8 : a < 1.9 ? 1.1 : 2.2),
@@ -433,6 +434,7 @@ const SHAPES = {
   cylinder: {
     name: 'Cylinder',
     at: (n) => Array.from({ length: n }, (_, k) => [-1.6 + (3.2 * (k + 0.5)) / n, 0.8, k * GOLD]),
+    soft: 0.82,
     back: 0,
     hit: (a) => (Math.abs(a - Math.PI / 2) < 0.75 ? 1.18 : 0.5),
     take: (a) => (Math.abs(a - Math.PI / 2) < 0.75 ? 0.81 : 2.2),
@@ -490,6 +492,13 @@ const worth = (f, g) => {
   const d = unit(sub(g.pos, f.pos));
   return SHAPES[f.shape].hit(between(f.axis, d)) * SHAPES[g.shape].take(between(g.axis, mul(d, -1)));
 };
+// two sides that are far enough apart to catch a fleet between them
+const CROSSFIRE = 1.6,
+  opposed = (a, b) => between(a, b) > 1.9,
+  caught = (f, g) => {
+    const from = (h) => unit(sub(h.pos, g.pos));
+    return B.fleets.some((h) => h !== f && h.side === f.side && apart(h.pos, g.pos) < 9 && opposed(from(h), from(f)));
+  };
 const open = (p, pos) => Math.abs(Math.asin(dot(unit(sub(pos, p.pos)), p.axis))) > GUNS[p.level].belt; // over a pole, out of its guns
 const shoot = (f, dt) => {
   const foes = B.fleets.filter((g) => g.side !== f.side && apart(g.pos, f.pos) < 9);
@@ -501,8 +510,9 @@ const shoot = (f, dt) => {
     if (seen.length) {
       seen.sort((a, b) => a[2] - b[2]);
       const [t, g] = seen[Math.floor(Math.random() * Math.min(4, seen.length))],
-        n = worth(f, g);
-      hit = { b: t.pos, cross: n > 1.7 };
+        both = caught(f, g),
+        n = worth(f, g) * (both ? CROSSFIRE : 1);
+      hit = { b: t.pos, cross: both || n > 1.7 };
       strike(t, g, dmg * n);
     } else {
       const p = B.core;
@@ -542,6 +552,8 @@ const weakSides = (o) => {
   if (o.core) return o.own ? [o.axis, mul(o.axis, -1)] : [];
   return o.shape ? SHAPES[o.shape].weak.map((k) => mul(o.axis, k)) : [];
 };
+// how wide those sides are, from the middle of them
+const softness = (o) => (o.core ? Math.PI / 2 - GUNS[o.level].belt : SHAPES[o.shape].soft);
 const sideFor = (f, to) => {
   const here = unit(sub(f.pos, to.pos));
   return weakSides(to).sort((a, b) => between(a, here) - between(b, here))[0] ?? here;

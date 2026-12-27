@@ -28,35 +28,25 @@
     place();
   };
 
-  // ---------- the little window at the end of a trip: when to get there, and sending it
-  let holding = false; // it stays where it is while you drag the time, though where they arrive moves
+  // ---------- the little window at the end of a trip: who goes along, and sending it
   const place = () => {
     const el = $('trip'),
       t = view.trip?.() ?? null;
     el.hidden = !t;
     if (!t) return;
-    const input = $('later');
     if ($('whither').textContent !== t.text) $('whither').textContent = t.text;
-    [input.min, input.max] = [t.low, t.most];
-    input.disabled = t.low >= t.most;
-    input.value = t.n;
-    input.setAttribute('aria-valuetext', t.text);
+    fill($('mates'), t.with);
+    $('mates').hidden = !t.with.length;
     $('send').hidden = !t.can;
-    // the thumb is as wide as the marks are kept from the ends
-    const marks = t.others.map((o) => `<i class="${o.side}" style="left:calc(8px + (100% - 16px) * ${(o.n - t.low) / Math.max(1, t.most - t.low)})"></i>`).join('');
-    if ($('others').dataset.now !== marks) $('others').innerHTML = $('others').dataset.now = marks;
-    if (holding) return;
     // beside the end of the trip, on the far side from where they come from if there is room
     const [w, h] = [el.offsetWidth, el.offsetHeight],
-      spots = [[t.side[0], t.side[1]], [t.side[0], -t.side[1]], [-t.side[0], t.side[1]], [-t.side[0], -t.side[1]]].map(([a, b]) => [a < 0 ? t.x - w - 18 : t.x + 18, b < 0 ? t.y - h - 18 : t.y + 18]),
-      [x, y] = spots.find(([x, y]) => x > 0 && y > 0 && x + w < eye.wide && y + h < eye.high) ?? spots[0];
+      spots = [[t.side[0], t.side[1]], [t.side[0], -t.side[1]], [-t.side[0], t.side[1]], [-t.side[0], -t.side[1]]].map(([a, b]) => [a < 0 ? t.x - w - t.room : t.x + t.room, b < 0 ? t.y - h : t.y]),
+      over = [-t.side[1], t.side[1]].map((b) => [t.x - w / 2, b < 0 ? t.y - h - t.room : t.y + t.room]),
+      free = ([x, y]) => x > 0 && y > 0 && x + w < eye.wide && y + h < eye.high,
+      [x, y] = [...spots.slice(0, 2), ...over, ...spots.slice(2)].find(free) ?? spots.find(([x]) => x > 0 && x + w < eye.wide) ?? spots[0];
     el.style.left = `${canvas.offsetLeft + Math.max(0, Math.min(eye.wide - w, x))}px`;
     el.style.top = `${canvas.offsetTop + Math.max(0, Math.min(eye.high - h, y))}px`;
   };
-  $('later').oninput = () => view.trip().set(+$('later').value);
-  $('later').onpointerdown = () => (holding = true);
-  addEventListener('pointerup', () => (holding = false));
-  addEventListener('pointercancel', () => (holding = false));
   const leave = () => {
     if (!view.confirm?.()) return false;
     chosen.clear();
@@ -75,7 +65,7 @@
       else chosen = new Set(chosen.has(f) && chosen.size === 1 ? [] : [f]);
     } else if (chosen.size) {
       acted = performance.now();
-      if (view.send([...chosen], t) === true) chosen.clear();
+      if (view.send([...chosen], { ...t, at: [x, y] }) === true) chosen.clear();
     }
   };
   let acted = 0, // when a click last gave an order
@@ -215,10 +205,8 @@
   addEventListener('keydown', (e) => {
     if (e.target.matches?.('button, select, a')) return;
     const l = view.leads();
-    const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (e.key === 'Escape') view.back?.() ? bars() : chosen.size && view.deep ? (chosen.clear(), bars()) : view.out?.();
     else if (e.key === 'Enter') leave();
-    else if (by && e.target.id !== 'later' && view.nudge?.(by)) e.preventDefault();
     else if (e.key === 'f' && chosen.size) view.fly?.({ fleet: [...chosen][0] });
     else if (e.key === ' ') {
       e.preventDefault();
