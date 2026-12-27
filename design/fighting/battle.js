@@ -82,6 +82,7 @@ const onRing = (ring, pos) => {
 const track = (o, n, deep = 0) => {
   const every = (at) => Array.from({ length: n + 1 }, (_, i) => at(i));
   if (o.body) return every((i) => bodyAt(o, B.t + i * B.tick));
+  if (o.link) return every((i) => middle(o, B.t + i * B.tick));
   if (!fleetTo(o)) return every(() => o.pos);
   // round a ring, from where it is on it after `from` ticks
   const along = (ring, rel, from = 0) => {
@@ -196,8 +197,8 @@ const solve = (from, to, n, bow) => {
 // where a course should end, and how fast, if it takes n ticks. `way` is the direction it comes from. A fleet is caught
 // at any speed, unless you are `firm` about the side to come in from
 const meet = (f, to, dir, way, there, n, firm) => {
-  // where it waits for a fleet, it stops
-  if (to.wait) return { p: add(to.pos, dir, gap(to)), v: [0, 0, 0] };
+  // where it waits for a fleet it stops, and on a link it goes along with that
+  if (to.wait || to.link) return { p: add(there[n], dir, gap(to)), v: mul(sub(there[n + 1], there[n]), 1 / B.tick) };
   if (!to.body && !fleetTo(to)) {
     const p = add(to.pos, dir),
       u = unit(p);
@@ -514,7 +515,7 @@ const shoot = (f, dt) => {
       strike(t, g, dmg * n);
     } else {
       const p = B.core;
-      if (!p?.own || p.own === f.side || p.hp <= 0 || len(s.pos) > range + GLOBE) continue;
+      if (!p?.own || !p.open[f.side] || p.hp <= 0 || len(s.pos) > range + GLOBE) continue;
       p.hp -= dmg;
       hit = { b: mul(unit(s.pos), GLOBE) };
     }
@@ -525,7 +526,7 @@ const shoot = (f, dt) => {
 const guns = (p, dt) => {
   const sides = new Set(B.fleets.filter((f) => len(f.pos) < 5.5).map((f) => f.side)),
     taker = sides.size === 1 ? [...sides][0] : '';
-  if (taker && taker !== p.own && p.hp <= 0) {
+  if (taker && p.open[taker] && p.hp <= 0) {
     p.hold += dt / 2.5;
     p.taker = taker;
     if (p.hold >= 1) Object.assign(p, { own: taker, hold: 0, hp: 4 });
@@ -536,8 +537,8 @@ const guns = (p, dt) => {
   const { hp, dmg } = GUNS[p.level],
     foes = B.fleets.filter((f) => f.side !== p.own && len(f.pos) < 8),
     on = foes.flatMap((f) => f.ships.filter((s) => len(s.pos) < REACH_GUNS && !open(p, s.pos)).map((s) => [s, f]));
-  if (!foes.length) p.hp = Math.min(hp, p.hp + (hp / 30) * dt);
-  else if (on.length && p.hp > 0 && (p.cd -= dt) <= 0) {
+  if (!foes.some((f) => p.open[f.side])) p.hp = Math.min(hp, p.hp + (hp / 30) * dt);
+  if (on.length && p.hp > 0 && (p.cd -= dt) <= 0) {
     const [s, f] = pick(on);
     p.cd = 0.35;
     B.shots.push({ a: mul(unit(s.pos), GLOBE), b: s.pos, side: p.own, t: 0 });
@@ -562,13 +563,19 @@ const plot = (side) => {
   const clever = side === 'them';
   for (const f of fleetsOf(side)) {
     if (f.plan || f.stay) continue;
+    // a planet that can't be taken yet is left alone, from out of its reach
+    const shut = B.core && !B.core.open[side];
+    if (shut && f.with?.to === B.core) {
+      circleRound(f);
+      f.ring.R = 7;
+    }
     if (f.with) {
       // slides round to a weak side, now and then
       if (clever && Math.random() < 0.2) order(f, f.with.to, sideFor(f, f.with.to));
       continue;
     }
     const good = (o) => (fleetTo(o) ? 12 - (clever ? o.ships.length * 0.5 : 0) + (clever ? B.fleets.filter((g) => g.side === side && (g.with?.to === o || g.plan?.to === o)).length * 9 : 0) : o.own ? 5 - o.hp * 0.015 : 8) - apart(o.pos, f.pos) * 0.5 + Math.random() * 3,
-      to = [...B.fleets.filter((g) => g.side !== side), ...(B.core && B.core.own !== side ? [B.core] : [])].sort((a, b) => good(b) - good(a))[0],
+      to = [...B.fleets.filter((g) => g.side !== side), ...(B.core && !shut ? [B.core] : [])].sort((a, b) => good(b) - good(a))[0],
       front = to && unit(sub(f.pos, to.pos));
     if (to) order(f, to, !clever ? front : Math.random() < 0.5 ? sideFor(f, to) : unit(add(front, unit([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5]))));
   }

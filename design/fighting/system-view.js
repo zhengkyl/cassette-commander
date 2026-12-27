@@ -237,6 +237,7 @@ const systemView = () => {
       else if (f.in === SYS) put(f, far(m.x, m.y), 24);
     }
     if (chosen.size) {
+      for (const l of SYS.pairs) if (owner(l.a) && owner(l.a) === owner(l.b) && inReach(l)) put(l, far(...see(l.pos)) + 2, 22);
       for (const b of battles) put(b.to, far(...see(b.pos)), 18, b.at && { at: b.at, on: see(b.pos) });
       for (const e of SYS.fleets) {
         if (e.side === 'us' || !e.plan) continue;
@@ -257,6 +258,7 @@ const systemView = () => {
     // what it will be moves when you point at it, so it stays pointed at until you move away
     if (latch && chosen.size && far(latch.x, latch.y) < 14 && !(to && far(now(to).x, now(to).y) < 12)) to = latch.to;
     else latch = to && !trip?.changed && far(now(to).x, now(to).y) > 24 ? { to, x, y } : null;
+    if (to?.link) return { to, x: see(to.pos)[0], y: see(to.pos)[1], r: 13 };
     if (to) return { ...(fleetTo(to) ? { fleet: to } : { body: to }), to, x: now(to).x, y: now(to).y, r: 17 };
     const p = chosen.size && ground(x, y);
     return p && len(p) < SYS.lane[1] && len(p) > SYS.lane[0] ? { to: { pos: p }, x, y } : null;
@@ -477,6 +479,22 @@ const systemView = () => {
       .sort((a, b) => Math.abs(a.by) - Math.abs(b.by))
       .map(({ e, by }) => (Math.abs(by) / pace() < 0.5 ? `Same time as ${e.name}` : `${soon(Math.abs(by))} ${by < 0 ? 'before' : 'after'} ${e.name}`));
   };
+  // what can be done where a trip ends, by the time it gets there
+  const chances = ({ to, n }) => {
+    const t = SYS.t + n * SYS.tick,
+      names = (l) => l.map((b) => b.name).join(' and ');
+    if (to.link) {
+      if (!linked(to, t)) return ['No link there by then'];
+      if (owner(to.a) === 'us') return ['Guards the link'];
+      const open = [to.a, to.b].filter((b) => takeable(b, 'us', t, to));
+      return [`Cuts ${to.a.name} from ${to.b.name}`, open.length ? `${names(open)} can be taken` : 'Neither is near enough to yours to take'];
+    }
+    if (!to.field?.core || owner(to) === 'us') return [];
+    if (takeable(to, 'us', t)) return ['Can be taken'];
+    const { held, from } = standing(to, 'us', t),
+      when = cutOff(to, 'us', t);
+    return [held.length ? `Held by its link to ${names(held.map((l) => beyond(l, to)))}` : !from.length && 'Too far from your planets', when ? `Opens by itself in ${soon(when - SYS.t)}` : ''];
+  };
   // where some courses across the system end, and when
   const ending = (ideas) => {
     const { to, c } = ideas.filter((i) => i.c).reduce((d, e) => (d.c.n > e.c.n ? d : e));
@@ -522,6 +540,9 @@ const systemView = () => {
       const [x, y] = see(track(f, Math.ceil(n) + 1)[Math.round(n)]);
       hollow(f, x, y);
     }
+    // how the place you are going to is linked by then
+    const goal = ideas.find((i) => i.c && i.z === SYS)?.to;
+    if (goal?.field?.core) drawLinks(SYS.pairs.filter((l) => beyond(l, goal)), t, 0.9 * a, [6, 4]);
     for (const b of SYS.bodies) {
       const p = bodyAt(b, t),
         [x, y] = see(p),
@@ -599,6 +620,25 @@ const systemView = () => {
     ink(COL.them, 1.5, a);
     trace([[x, y - 6], [x + 4.5, y], [x, y + 6], [x - 4.5, y]], true);
   };
+  // the lines between planets at a time: solid where one holds the other, broken where a fleet has cut that, and dots
+  // where one could be taken from the other. They fade as the two get too far apart
+  const drawLinks = (list, t, a, dash) => {
+    for (const l of list) {
+      const far = apart(bodyAt(l.a, t), bodyAt(l.b, t)) / (REACH * size.k);
+      if (far > 1) continue;
+      const side = linked(l, t),
+        [p, q] = [l.a, l.b].map((b) => see(bodyAt(b, t))),
+        part = (s) => [p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s],
+        cut = side && cutter(l, t);
+      ink(side ? COL[side] : COL.planet, side ? 2.4 : 1.6, a * 0.85 * Math.min(1, 0.25 + (1 - far) * 5), side ? dash : [2, 5]);
+      if (!cut) line(p, q);
+      else {
+        g.setLineDash([3, 5]);
+        line(p, part(0.36));
+        line(part(0.64), q);
+      }
+    }
+  };
   const drawSystem = (chosen, busy, a) => {
     marks = [];
     const { k } = size,
@@ -607,6 +647,8 @@ const systemView = () => {
     const [sx, sy, sk] = see([0, 0, 0]);
     ink('#fff');
     spot(sx, sy, Math.max(3, Math.min(400, Math.max(7, 7 * scale()) * sk)));
+
+    if (a) drawLinks(SYS.pairs, SYS.t, a * (busy ? 0.6 : 1), []);
 
     // fleets on their way, or waiting out in the open
     for (const f of SYS.fleets) {
@@ -653,7 +695,8 @@ const systemView = () => {
         spot(x, y, Math.max(4, big));
         taken.push([x - 12, y - 12, 24, 24]);
         if (z.core.own) {
-          ink(COL[z.core.own], 2, a);
+          // broken when the other side can take it
+          ink(COL[z.core.own], 2, a, z.core.open[other(z.core.own)] ? [3, 4] : []);
           circle(x, y, Math.max(9, big + 5));
         }
       }
@@ -733,7 +776,9 @@ const systemView = () => {
       }
       taken.push([x - R, y - R, R * 2, R * 2]);
       ink('#fff', 1, a);
-      label(p, p.name, x, y, R + 8 + p.level * 5, undefined, 1);
+      const { held } = standing(z.planet, 'us'),
+        shut = p.own !== 'us' && !p.open.us;
+      label(p, `${p.name}${shut ? (held.length ? `, held by ${held.map((l) => beyond(l, z.planet).name).join(' and ')}` : ', too far from yours') : ''}`, x, y, R + 8 + p.level * 5, undefined, 1);
     };
     const drawFleet = (f) => {
       const m = see(f.pos),
@@ -938,6 +983,7 @@ const systemView = () => {
         weak = sided() && o.own !== 'us' ? weakThen(o, meets(trip)) : [],
         slow = ideas.filter((i) => i.mate && i.c).map((i) => i.f.name),
         notes = [
+          ...chances(trip),
           ...timing(to, n),
           trip.stuck && 'No way to that side in time',
           pass && `Past ${pass.body.name}`,
@@ -971,7 +1017,7 @@ const systemView = () => {
     hold: (t, x, y) => {
       if (close() < 0.5) {
         // a place has a height
-        const [a, b] = trip && !sided() ? arriving() : [];
+        const [a, b] = trip && !sided() && !trip.to.link ? arriving() : [];
         return Math.hypot(a - x, b - y) < 16 ? (pulling = { y, z: trip.to.pos[2] }) : null;
       }
       if (t.lift) return (aiming = { lift: t.lift, z: t.z, from: t.lift.pos[2], y });
