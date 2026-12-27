@@ -105,9 +105,9 @@ const systemView = () => {
       const by = close() > 0.15 && !spotOn && SYS.bodies.find((b) => apart(b.pos, add(at(), apartBy)) < EDGE * 2);
       if (by) follow({ body: by });
     }
-    // with everything in view the star is in the middle, and the further in, the further off it may be
+    // zooming all the way out brings the star back to the middle. Otherwise the view can go anywhere in the system
     const mid = add(at(), apartBy),
-      most = SYS.outer * (1 - 1 / Math.max(1, eye.near));
+      most = SYS.outer * (zoom?.on && zoom.near < eye.near ? 1 - 1 / eye.near : 1);
     if (len(mid) > most && !(zoom && !zoom.on)) apartBy = sub(mul(mid, most / len(mid)), at());
     eye.mid = add(at(), apartBy);
   };
