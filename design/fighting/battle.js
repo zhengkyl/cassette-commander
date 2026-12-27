@@ -196,6 +196,8 @@ const solve = (from, to, n, bow) => {
 // where a course should end, and how fast, if it takes n ticks. `way` is the direction it comes from. A fleet is caught
 // at any speed, unless you are `firm` about the side to come in from
 const meet = (f, to, dir, way, there, n, firm) => {
+  // where it waits for a fleet, it stops
+  if (to.wait) return { p: add(to.pos, dir, gap(to)), v: [0, 0, 0] };
   if (!to.body && !fleetTo(to)) {
     const p = add(to.pos, dir),
       u = unit(p);

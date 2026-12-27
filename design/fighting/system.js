@@ -8,7 +8,7 @@ const BATTLE = {
   id: 'system',
   name: 'Inside a system',
   idea: 'Zoom out to send fleets from planet to planet, and zoom in to fight. Time runs faster the further out you are.',
-  try: 'Select a fleet and time stops. Click a planet or an enemy, and the way there is worked out for you. A yellow ring on an enemy\'s way is the soonest you can meet it. In the window, drag the mark round the ball to choose the side to come in from. Orange is where it is weak, and past the edge is the far side. Click the same place again to send, or press Enter.',
+  try: 'Select a fleet and time stops. Click a planet or an enemy, and the way there is worked out for you. The ring on an enemy\'s way is the soonest you can meet it. Anywhere on the dots after that, you get there first and wait for it. In the window, drag the mark round the ball to choose the side to come in from. Orange is where it is weak, and past the edge is the far side. Click the same place again to send, or press Enter.',
 };
 const ORBITS = [
     { name: 'I', R: 62, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },
@@ -95,9 +95,33 @@ const enter = (f, body) => {
   if (next && (next.to.core || body.field.fleets.includes(next.to))) order(f, next.to, next.dir);
   B = SYS;
 };
+// a place on an enemy's way to wait for it, where it will be at a time
+const ambush = (e, at) => {
+  const on = (at - e.plan.since) / SYS.tick;
+  return { pos: onCourse(e.plan, on).p, v: [0, 0, 0], wait: { e, plan: e.plan, on, at } };
+};
+// the enemy that a fleet is after, whether it goes to meet it or waits for it
+const prey = (to) => to?.wait?.e ?? (to?.ships ? to : null);
+// whoever waits for an enemy, or is about to, keeps to its way, and fights once it comes
+const lurk = () => {
+  for (const f of [...SYS.fleets]) {
+    const to = f.in === SYS && (f.with ?? f.plan)?.to;
+    if (!to?.wait) continue;
+    const { e, plan, on, at } = to.wait,
+      dir = f.with?.d ?? f.plan.dir;
+    if (e.lead.hp <= 0) circleRound(f);
+    // it was stopped or sent elsewhere, so they go after it
+    else if (e.in !== SYS || e.plan !== plan || (f.plan && SYS.t > at + SYS.tick * 2)) dispatch(f, e.in === SYS ? e : e.in.planet) || circleRound(f);
+    else {
+      to.pos = onCourse(plan, on).p;
+      if (f.with && SYS.t >= at) landfall(f, e, dir);
+    }
+  }
+};
 // a course across the system has ended
 const landfall = (f, to, dir) => {
   if (to.field) enter(f, to);
+  else if (to.wait) hold(f, to, dir);
   else if (fleetTo(to) && to.in === SYS && apart(to.pos, f.pos) < 12) {
     // it caught another, so they fight where they are
     const body = { name: '', body: true, adrift: true, pos: to.pos, v: to.v, pull: 0 };
@@ -253,20 +277,24 @@ const arriveAt = (ways, n) => {
 // the battles that are coming: where, in how many seconds, how strong each side will be, and what an order to join is about
 const coming = () => {
   const found = [];
+  const goal = (f) => prey((f.with ?? f.plan)?.to) ?? f.plan?.to;
   for (const f of SYS.fleets) {
-    if (!f.plan || f.plan.alone) continue;
-    const { to, path, since } = f.plan,
+    const order = f.with ?? f.plan;
+    if (!order || order.alone) continue;
+    const to = goal(f),
+      { wait } = order.to,
       { field } = to,
-      left = since + (path.length - 1) * SYS.tick - SYS.t,
-      also = (side) => SYS.fleets.filter((g) => g.side === side && g.plan?.to === to),
+      left = (wait ? wait.at : f.plan.since + (f.plan.path.length - 1) * SYS.tick) - SYS.t,
+      pos = wait ? order.to.pos : f.plan.path.at(-1),
+      also = (side) => SYS.fleets.filter((g) => g.side === side && goal(g) === to),
       foes = field ? [...foesIn(field, f.side), ...also(other(f.side))] : fleetTo(to) ? [to] : [],
       guns = field?.core?.own === other(f.side) ? 6 : 0;
     if (!foes.length && !guns) continue;
     const old = found.find((b) => b.to === to),
       sides = { [f.side]: weight(also(f.side)) + (field ? weight(fleetsIn(field, f.side)) : 0), [other(f.side)]: weight(foes) + guns };
     // several on their way to one place make one battle, from when the first gets there
-    if (!old) found.push({ to, left, pos: path.at(-1), sides });
-    else if (left < old.left) Object.assign(old, { left, pos: path.at(-1) });
+    if (!old) found.push({ to, left, pos, at: wait?.at, sides });
+    else if (left < old.left) Object.assign(old, { left, pos, at: wait?.at });
   }
   return found.filter((b) => !b.to.field || !fought(b.to.field));
 };
@@ -321,6 +349,7 @@ const pass = (dt) => {
     b.pos = add(b.pos, b.v, dt);
   }
   fight(dt);
+  lurk();
   settleFields();
   for (const z of fields()) {
     B = z;
