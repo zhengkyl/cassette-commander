@@ -20,7 +20,7 @@
     view.draw(chosen, hover);
     // where the next click would send the leads selected
     const t = hover && chosen.size && view.target(...hover, chosen);
-    if (t && t.fleet?.side !== 'us' && !(view.hold && (t.fleet || t.planet))) {
+    if (t && !view.hold && t.fleet?.side !== 'us') {
       ink(COL.order, 1.5, 0.9);
       circle(t.x, t.y, t.star || t.fleet ? 27 : 8);
     }
@@ -37,7 +37,8 @@
       else chosen = new Set(chosen.has(f) && chosen.size === 1 ? [] : [f]);
     } else if (chosen.size) view.send([...chosen], t);
   };
-  let press = null;
+  let press = null,
+    waiting = 0;
   canvas.addEventListener('pointerdown', (e) => {
     press = { x: e.offsetX, y: e.offsetY, ...eye, pan: e.button === 2, moved: false };
     const t = view.hold && !press.pan && chosen.size && view.target(e.offsetX, e.offsetY, chosen);
@@ -59,9 +60,20 @@
   });
   canvas.addEventListener('pointerup', (e) => {
     if (press?.aim) view.drop([...chosen]);
-    else if (press && !press.moved && !press.pan) tap(e.offsetX, e.offsetY, e.shiftKey);
+    else if (press && !press.moved && !press.pan) {
+      // where a double-click goes somewhere, a click waits a moment to be sure that it is only one
+      const { offsetX: x, offsetY: y, shiftKey } = e;
+      clearTimeout(waiting);
+      if (view.fly && chosen.size && view.target(x, y, chosen)?.fleet?.side !== 'us') waiting = setTimeout(() => (tap(x, y, shiftKey), bars()), 230);
+      else tap(x, y, shiftKey);
+    }
     press = null;
     bars();
+  });
+  canvas.addEventListener('dblclick', (e) => {
+    clearTimeout(waiting);
+    const t = view.target(e.offsetX, e.offsetY, chosen);
+    if (t) view.fly?.(t);
   });
   canvas.addEventListener('pointercancel', () => (press = null));
   canvas.addEventListener('pointerleave', () => (hover = null));
@@ -70,6 +82,7 @@
     'wheel',
     (e) => {
       e.preventDefault();
+      if (view.wheel) return view.wheel(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.003));
       const was = eye.near,
         at = [e.offsetX - eye.wide / 2, e.offsetY - eye.high / 2];
       eye.near = Math.max(0.6, Math.min(5, was * Math.exp(-e.deltaY * 0.0012)));
@@ -91,7 +104,7 @@
       if (on === undefined) b.removeAttribute('aria-pressed');
       else b.setAttribute('aria-pressed', String(on));
       b.onclick = () => {
-        set();
+        if (set() === 'restart') restart();
         bars();
       };
     });
@@ -128,7 +141,7 @@
   const show = () => {
     const page = PAGES.find((i) => i.id === location.hash.slice(1)) ?? PAGES[0];
     view = page.view;
-    Object.assign(eye, { yaw: 0, tilt: view.tilt, near: 1, slide: [0, 0] });
+    Object.assign(eye, { yaw: 0, tilt: view.tilt, near: 1, slide: [0, 0], deep: false, far: 70 });
     $('name').textContent = page.name;
     $('idea').textContent = page.idea;
     $('try').textContent = page.try;
@@ -154,7 +167,9 @@
   addEventListener('keydown', (e) => {
     if (e.target.matches?.('button, select, a')) return;
     const l = view.leads();
-    if (e.key === ' ') {
+    if (e.key === 'Escape') view.out?.();
+    else if (e.key === 'f' && chosen.size) view.fly?.({ fleet: [...chosen][0] });
+    else if (e.key === ' ') {
       e.preventDefault();
       $('pause').click();
     } else if (/^[1-9]$/.test(e.key) && l[e.key - 1]) {
@@ -171,6 +186,7 @@
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); // the first frame can be older than the page
     last = now;
     if (!paused) for (let i = 0; i < (fast ? 2 : 1); i++) view.step(dt, chosen);
+    view.glide?.(dt);
     draw();
     if (now - drawn > 150) {
       drawn = now;

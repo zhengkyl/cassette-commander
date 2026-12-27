@@ -5,7 +5,7 @@
     <title>Fighting ideas</title>
     <meta
       name="claude:search"
-      content="A playable space battle inside a star system. Fleets circle the star at any tilt, courses bend with gravity, and cone, cylinder and sphere fleets are weak from different sides. A second one plays a whole sector joined by supply links. Bright vector lines on black."
+      content="A playable star system with planets far apart. Each planet is its own battlefield that you zoom into, fleets take time to travel between them, and time runs faster the further out you are. A second one plays a whole sector joined by supply links. Bright vector lines on black."
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap" />
@@ -31,7 +31,7 @@
       <footer>
         <div id="fleets" role="group" aria-label="Your leads"></div>
         <div id="acts" role="group" aria-label="Orders"><span id="word"></span></div>
-        <div id="looks" role="group" aria-label="Lines"><span>Lines</span></div>
+        <div id="looks" role="group" aria-label="Size"><span>Size</span></div>
         <div id="time" role="group" aria-label="Time">
           <button id="again" type="button">Restart</button>
           <button id="pause" type="button" aria-pressed="false">Pause</button>
@@ -43,6 +43,7 @@
     <script src="war.js"></script>
     <script src="sector.js"></script>
     <script src="battle.js"></script>
+    <script src="system.js"></script>
     <script src="view.js"></script>
     <script src="sector-view.js"></script>
     <script src="system-view.js"></script>

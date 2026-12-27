@@ -3,8 +3,9 @@ const canvas = document.getElementById('map'),
   g = canvas.getContext('2d'),
   TAU = Math.PI * 2,
   COL = { us: '#00F5A0', them: '#FF1230', '': '#FFFFFF', order: '#FFD92E', planet: '#FF5A00', mesh: '#2443FF' };
-const eye = { yaw: 0, tilt: 0.42, near: 1, slide: [0, 0], size: 12, mid: [0, 0, 0], wide: 0, high: 0 },
-  FAR = 70; // how far off the eye is
+const eye = { yaw: 0, tilt: 0.42, near: 1, slide: [0, 0], size: 12, mid: [0, 0, 0], wide: 0, high: 0, far: 70, deep: false },
+  // how far off the eye is. In a deep view it goes closer as it zooms in, so that near things stand out from far ones
+  off = () => (eye.deep ? eye.far / eye.near : eye.far);
 
 const turn = (p) => {
   const [x, y, z] = sub(p, eye.mid),
@@ -14,9 +15,10 @@ const turn = (p) => {
 };
 const see = (p) => {
   const [x, y, z] = turn(p),
-    k = FAR / (FAR + z),
+    far = off(),
+    k = z > far * -0.85 ? far / (far + z) : NaN, // nothing behind the eye
     s = eye.size * eye.near;
-  return [eye.wide / 2 + eye.slide[0] + x * k * s, eye.high / 2 + eye.slide[1] - y * k * s, k * Math.sqrt(eye.near)];
+  return [eye.wide / 2 + eye.slide[0] + x * k * s, eye.high / 2 + eye.slide[1] - y * k * s, k * (eye.deep ? 1 : Math.sqrt(eye.near))];
 };
 // from a direction on the screen, [across, up, away], back to one in space
 const unturn = ([a, u, d]) => {
@@ -27,7 +29,7 @@ const unturn = ([a, u, d]) => {
 // the point of the level ground under a place on the screen, or null above the horizon
 const ground = (x, y) => {
   const s = eye.size * eye.near,
-    from = unturn([0, 0, -FAR]),
+    from = unturn([0, 0, -off()]),
     to = unturn([(x - eye.wide / 2 - eye.slide[0]) / s, (eye.high / 2 + eye.slide[1] - y) / s, 0]),
     k = (-eye.mid[2] - from[2]) / (to[2] - from[2]);
   return k > 0 ? add(add(from, sub(to, from), k), eye.mid) : null;
@@ -42,8 +44,8 @@ const fit = (points) => {
   g.setTransform(d, 0, 0, d, 0, 0);
   if (!r.width) return;
   eye.mid = [0, 1, 2].map((i) => (Math.max(...points.map((p) => p[i])) + Math.min(...points.map((p) => p[i]))) / 2);
-  const q = points.map(turn).map(([x, y, z]) => [(x * FAR) / (FAR + z), (y * FAR) / (FAR + z)]);
-  eye.size = Math.min((r.width - 90) / 2 / Math.max(...q.map(([x]) => Math.abs(x))), (r.height - 60) / 2 / Math.max(...q.map(([, y]) => Math.abs(y))), 34);
+  const q = points.map(turn).map(([x, y, z]) => [(x * eye.far) / (eye.far + z), (y * eye.far) / (eye.far + z)]);
+  eye.size = Math.min((r.width - 90) / 2 / Math.max(...q.map(([x]) => Math.abs(x))), (r.height - 60) / 2 / Math.max(...q.map(([, y]) => Math.abs(y))), eye.deep ? Infinity : 34);
 };
 
 const ink = (col, w = 1, a = 1, dash = []) => {
@@ -54,8 +56,12 @@ const ink = (col, w = 1, a = 1, dash = []) => {
 };
 const trace = (points, close) => {
   g.beginPath();
-  points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-  if (close) g.closePath();
+  let on = false;
+  for (const [x, y] of points) {
+    if (x === x) on ? g.lineTo(x, y) : g.moveTo(x, y);
+    on = x === x;
+  }
+  if (close && points.every(([x]) => x === x)) g.closePath();
   g.stroke();
 };
 const line = (a, b) => trace([a, b]);
@@ -109,7 +115,7 @@ const drawDefence = (x, y, k, r, n, full, col, dash = []) => {
 };
 const drawShip = (s, side) => {
   const [x, y, k] = see(s.pos),
-    r = (s.lead ? 5 : 2.5) * k * Math.max(0.8, Math.min(1.25, eye.size / 13));
+    r = (s.lead ? 5 : 2.5) * k * (eye.deep ? 1.15 : Math.max(0.8, Math.min(1.25, eye.size / 13)));
   ink(COL[side], 1.3);
   g.beginPath();
   if (s.lead) {

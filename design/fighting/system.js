@@ -1,0 +1,217 @@
+// ---------- a whole system: planets far apart, each with a battlefield round it, and fleets that take time between them
+const SIZES = [
+  { name: 'Small', k: 1, pace: 3 },
+  { name: 'Big', k: 5, pace: 9 },
+  { name: 'Vast', k: 25, pace: 24 },
+]; // `pace` is how fast time goes with the whole system in view, against a battle up close
+const BATTLE = {
+  id: 'system',
+  name: 'Inside a system',
+  idea: 'Every planet is its own battlefield, and a system is mostly empty space between them. Zoom out to send fleets from one to another. Zoom in to pick shapes and sides. Time runs faster the further out you are, and slows a little while you have a fight on.',
+  try: 'Double-click a planet, a fleet or a fight to go there, and press Escape to go back. Click to send the fleets you have selected. Up close, press on an enemy and drag to pick the side you come in from. Fleets fight by themselves until you do.',
+};
+const ORBITS = [
+    { name: 'I', R: 62, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },
+    { name: 'II', R: 98, a: 4.1, own: 'us', level: 1, moons: [[9, 1]], axis: tilted(2.6, 1.1) },
+    { name: 'III', R: 140, a: 0.9, own: '', level: 1, moons: [], axis: tilted(4.4, 1.2) },
+    { name: 'IV', R: 185, a: 5.5, own: '', level: 2, moons: [[7.5, 2], [11, 4]], axis: tilted(0.4, 0.8) },
+    { name: 'V', R: 236, a: 0.1, own: 'them', level: 1, moons: [[8, 5]], axis: tilted(3.2, 0.7) },
+    { name: 'VI', R: 290, a: 3.3, own: 'them', level: 1, moons: [], axis: tilted(5.5, 1) },
+  ],
+  // the planet each starts at, and how far up or down it comes in from
+  FORCES = [
+    ['us', 'First', 9, 0, 0.2],
+    ['us', 'Second', 8, 0, 1],
+    ['us', 'Third', 8, 1, -0.9],
+    ['us', 'Fourth', 6, 1, 0.5],
+    ['them', 'Hammer', 9, 4, -0.2, 'cone'],
+    ['them', 'Anvil', 8, 4, -1, 'cylinder'],
+    ['them', 'Tongs', 8, 5, 0.9],
+    ['them', 'Bellows', 6, 5, -0.5, 'cone'],
+  ];
+
+let SYS; // the space of the whole system. Its bodies are the planets, and any fight in the open
+
+const openSystem = (size) => {
+  const { k } = size;
+  // everything goes round the star as slowly as it looks right, whatever the size
+  B = SYS = space({ star: true, size, pull: 0.0009 * (62 * k) ** 3 * (3 / size.pace) ** 2 * 4, inner: 20 * k, outer: 420 * k, lane: [32 * k, 330 * k], thrust: 1.4, tick: 0.35 * Math.sqrt(k), room: 18, due: 0, bare: { us: 0, them: 0 } });
+  for (const p of ORBITS) {
+    const R = p.R * k,
+      planet = { name: p.name, body: true, a: p.a, R, turn: spin(SYS.pull, R), pull: 0 };
+    planet.pos = bodyAt(planet, 0);
+    planet.field = battlefield({
+      planet,
+      core: { core: true, body: true, name: p.name, pos: [0, 0, 0], v: [0, 0, 0], own: p.own, level: p.level, axis: p.axis, hp: p.own ? GUNS[p.level].hp : 0, hold: 0, cd: 0 },
+      bodies: p.moons.map(([R, a]) => ({ body: true, moon: true, R, a, turn: spin(14, R), pull: 1.5, pos: mul(flat(a), R) })),
+      due: 0,
+    });
+    SYS.bodies.push(planet);
+  }
+  for (const [side, name, n, at, lift, shape] of FORCES) {
+    const f = raise(side, name, n, shape),
+      { field } = SYS.bodies[at],
+      a = fleets().length * 2.1;
+    f.lift = lift;
+    f.pos = mul(unit([...flat(a).slice(0, 2), lift]), 7);
+    f.v = mul(square(unit(f.pos), [Math.sin(a), Math.cos(a), 0.4]), 1.4);
+    f.in = field;
+    field.fleets.push(f);
+    B = field;
+    circleRound(f);
+    settleShips(f, 99);
+  }
+  settleFields();
+};
+const fields = () => SYS.bodies.map((b) => b.field),
+  fleets = () => [...SYS.fleets, ...fields().flatMap((z) => z.fleets)],
+  whole = (f) => (f.in === SYS ? f.pos : add(f.in.pos, f.pos)), // where a fleet is in the system
+  foesIn = (z, side) => z.fleets.filter((f) => f.side !== side),
+  fought = (z) => new Set(z.fleets.map((f) => f.side)).size === 2 || (!!z.core?.own && z.core.hp > 0 && foesIn(z, z.core.own).length > 0),
+  weight = (list) => list.reduce((n, f) => n + f.ships.length + 4, 0);
+
+// ---------- from one space to another. Where a fleet is and how fast it goes stay the same
+const shift = (f, to) => {
+  const from = f.in,
+    k = to === SYS ? 1 : -1,
+    z = to === SYS ? from : to;
+  from.fleets.splice(from.fleets.indexOf(f), 1);
+  f.pos = add(f.pos, z.pos, k);
+  f.v = add(f.v, z.v, k);
+  f.in = to;
+  to.fleets.push(f);
+  B = to;
+  circleRound(f);
+};
+const enter = (f, body) => {
+  const next = f.next;
+  f.next = null;
+  f.stay = false;
+  shift(f, body.field);
+  if (body.field.pull) f.ring.R = 7;
+  if (next && (next.to.core || body.field.fleets.includes(next.to))) order(f, next.to, next.dir);
+  B = SYS;
+};
+// a course across the system has ended
+const landfall = (f, to, dir) => {
+  if (to.field) enter(f, to);
+  else if (fleetTo(to) && to.in === SYS && apart(to.pos, f.pos) < 12) {
+    // it caught another, so they fight where they are
+    const body = { name: '', body: true, adrift: true, pos: to.pos, v: to.v, pull: 0 };
+    body.field = battlefield({ planet: body, pull: 0, inner: 0, lane: [3, 9], pos: to.pos, v: to.v });
+    SYS.bodies.push(body);
+    enter(to, body);
+    f.next = { to, dir };
+    enter(f, body);
+  } else circleRound(f);
+};
+// what it was going to has gone somewhere else
+const follow = (f) => {
+  const { to, dir } = f.plan;
+  circleRound(f);
+  if (to.lead.hp <= 0) return;
+  if (to.in.planet) dispatch(f, to.in.planet, null, undefined, { to, dir });
+};
+// the side of a battlefield that a fleet comes in from: the way it came, but from above or below
+const entry = (f, body) => unit(add(unit(sub(f.pos, body.pos)), [0, 0, f.lift]));
+// a fleet as it would be if it left its battlefield now, to try courses with
+const outside = (f) => (f.in === SYS ? f : { ...f, pos: whole(f), v: add(f.v, f.in.v), with: null, plan: null });
+// a course across the system. If what it is after would be somewhere else by then, it goes there instead
+const passage = (f, to, dir, more) => {
+  B = SYS;
+  const g = outside(f),
+    c = course(g, to, dir ?? entry(g, to), more);
+  return c ?? (fleetTo(to) && to.plan?.to.field ? passage(f, to.plan.to, null, more) : null);
+};
+// send one across the system, and say what it should do when it gets there
+const dispatch = (f, to, dir, planned = passage(f, to, dir), next = null) => {
+  if (!planned) return false;
+  if (f.in !== SYS) shift(f, SYS);
+  B = SYS;
+  f.next = planned.to === to ? next : { to, dir: planned.dir };
+  return order(f, planned.to, planned.dir, planned);
+};
+
+const settleFields = () => {
+  for (const b of SYS.bodies) Object.assign(b.field, { pos: b.pos, v: b.adrift ? b.v : bodySpeed(b) });
+};
+
+// ---------- where the enemy sends its fleets. It picks a place, and sends as many as that needs, to arrive together
+const command = () => {
+  const mine = fleets().filter((f) => f.side === 'them'),
+    coming = (b) => weight(mine.filter((f) => f.in === SYS && f.plan?.to === b)),
+    free = mine.filter((f) => {
+      if (f.in === SYS) return !f.plan;
+      const foes = weight(foesIn(f.in, 'them'));
+      // it leaves a battle that is lost, and stays in any other
+      return foes ? foes > weight(fleetsIn(f.in, 'them')) * 2.2 : !f.in.core || f.in.core.own === 'them';
+    });
+  if (!free.length) return;
+  const worth = (b) => {
+    const z = b.field,
+      foes = weight(foesIn(z, 'them')),
+      ours = z.core?.own === 'them',
+      help = coming(b) + weight(fleetsIn(z, 'them')),
+      near = free.filter((f) => f.in !== z).sort((f, h) => apart(whole(f), b.pos) - apart(whole(h), b.pos)),
+      go = [];
+    // nothing to do there, or enough are on their way
+    if (!near.length || (ours && !foes) || help > foes * 1.2 + 4) return null;
+    while (near.length && help + weight(go) < foes * 1.2 + 6) go.push(near.shift());
+    if (help + weight(go) < foes * 1.05) return null;
+    return { b, go, good: (ours ? 16 : z.core ? 10 : 6) - foes * 0.15 - (apart(whole(go[0]), b.pos) / (100 * SYS.size.k)) * 3 + Math.random() * 3 };
+  };
+  const best = SYS.bodies.map(worth).filter(Boolean).sort((a, b) => b.good - a.good)[0];
+  if (!best) return;
+  B = SYS;
+  const ghosts = best.go.map(outside),
+    dirs = ghosts.map((f) => entry(f, best.b)),
+    cs = courses(ghosts, best.b, dirs);
+  best.go.forEach((f, i) => cs[i] && dispatch(f, best.b, dirs[i], cs[i]));
+};
+const fleetsIn = (z, side) => z.fleets.filter((f) => f.side === side);
+
+// ---------- a moment of the whole system
+const pass = (dt) => {
+  B = SYS;
+  for (const b of SYS.bodies) {
+    if (!b.adrift) continue;
+    // a fight in the open slows down until it circles the star like everything else
+    const R = len(b.pos),
+      round = mul(square(unit(b.pos), b.v), spin(SYS.pull, R) * R);
+    b.v = add(b.v, sub(round, b.v), Math.min(1, dt * 0.4));
+    b.pos = add(b.pos, b.v, dt);
+  }
+  fight(dt);
+  settleFields();
+  for (const z of fields()) {
+    B = z;
+    fight(dt);
+    // planets make small ships, which join whichever fleet there has the fewest
+    if (z.core?.own && (z.due += dt) > 9) {
+      z.due = 0;
+      const f = fleetsIn(z, z.core.own).sort((a, b) => a.ships.length - b.ships.length)[0];
+      if (f && f.ships.length < 12) f.ships.push({ ...recruit(mul(f.pos, -1)), pos: [0, 0, 0] });
+    }
+  }
+  // a fight in the open is over once one side is gone
+  for (const b of SYS.bodies.filter((b) => b.adrift && !fought(b.field))) {
+    for (const f of [...b.field.fleets]) shift(f, SYS);
+    b.ended = true;
+  }
+  SYS.bodies = SYS.bodies.filter((b) => !b.ended);
+  if ((SYS.due += dt) > 5) {
+    SYS.due = 0;
+    if (SYS.t > 12 && !SYS.over) command();
+  }
+  if (SYS.over) return;
+  // with no planets left there is a while to win one back
+  const beaten = (side) => {
+    SYS.bare[side] = fields().some((z) => z.core?.own === side) ? 0 : SYS.bare[side] + dt;
+    return SYS.bare[side] > LONGEST * SYS.tick || !fleets().some((f) => f.side === side);
+  };
+  SYS.over = beaten('us') ? 'lost' : beaten('them') ? 'won' : undefined;
+};
+// time goes in small steps, however fast it goes
+const passTime = (dt) => {
+  for (let left = dt; left > 1e-6; left -= 0.05) pass(Math.min(0.05, left));
+};

@@ -1,27 +1,19 @@
-// ---------- inside a system: planets on level orbits over the gravity mesh, and fleets that come from anywhere
-const sag = (x, y) => -0.5 - 5 / (1.4 + Math.hypot(x, y)) - B.planets.reduce((n, p) => n + (p.pull * 0.35) / (1 + Math.hypot(x - p.pos[0], y - p.pos[1])), 0);
-const BALL = 3; // how big the ball is that you pick a side on
+// ---------- a system, from all of it down to one battle. Far out, fleets are marks and planets are dots.
+// Close to a planet its battlefield fades in: every ship, the shapes they fly in, and the sides to attack from
+const BALL = 3, // how big the ball is that you pick a side on
+  CLOSE = 20; // pixels to a unit, right in a battle
 // a circle round any axis
 const wheel = (c, axis, r, n = 40, from = [1, 0.3, 0.2]) => {
   const u = square(axis, from),
     v = cross(axis, u);
   return Array.from({ length: n }, (_, i) => see(add(add(c, u, Math.cos((i / n) * TAU) * r), v, Math.sin((i / n) * TAU) * r)));
 };
-// the part of a course that is still to come, and a dot for every second of it
-const ahead = (f) => [f.pos, ...f.plan.path.slice(Math.ceil((B.t - f.plan.since) / TICK) + 3)];
-const beads = (path, from = 0) => {
-  for (let i = path.length - 1 - from; i > 0; i -= 1 / TICK) spot(...see(path[i]).slice(0, 2), 2.2);
+// part of a circle, starting at a place on it, the way of the axis
+const arc = (axis, r, from, part, n = 14) => {
+  const u = square(axis, from),
+    w = cross(axis, u);
+  return Array.from({ length: n + 1 }, (_, i) => see(add(mul(u, Math.cos((i / n) * TAU * part) * r), w, Math.sin((i / n) * TAU * part) * r)));
 };
-
-// ---------- how loud the lines are that only say where things are. Whatever is selected or pointed at always gets them in full.
-// `orbit` and `ring` are the planets' and fleets' ways round, `stalk` is height, and `part` is how much of each is drawn
-const LOOKS = [
-  { name: 'As it was', mesh: 0.45, orbit: 0.45, ring: 0.16, stalk: 0.5, part: 1 },
-  { name: 'Faded', mesh: 0.28, orbit: 0.2, ring: 0.1, stalk: 0.22, part: 1 },
-  { name: 'Short arcs', mesh: 0.28, orbit: 0.9, ring: 0.6, stalk: 0.6, part: 0.2 },
-  { name: 'In the grid', round: true, mesh: 0.24, orbit: 0.5, ring: 0.6, stalk: 0.6, part: 0.2 },
-];
-let look = LOOKS[3];
 // a line that dies away towards its far end
 const fading = (points, a) => {
   for (let i = 1; i < points.length; i++) {
@@ -29,305 +21,576 @@ const fading = (points, a) => {
     line(points[i - 1], points[i]);
   }
 };
-// part of a circle, starting at a place on it. It goes the way of the axis, or the other way for a negative part
-const arc = (c, axis, r, from, part, n = 14) => {
-  const u = square(axis, from),
-    w = cross(axis, u);
-  return Array.from({ length: n + 1 }, (_, i) => see(add(add(c, u, Math.cos((i / n) * TAU * part) * r), w, Math.sin((i / n) * TAU * part) * r)));
+// the part of a course that is still to come, and a dot for every so many seconds of it
+const ahead = (f) => [f.pos, ...f.plan.path.slice(Math.ceil((B.t - f.plan.since) / B.tick) + 1)];
+const beads = (path) => {
+  const every = B.star ? Math.round((2.5 * SYS.size.pace) / B.tick) : 10;
+  for (let i = path.length - 1; i > 0; i -= every) spot(...see(path[i]).slice(0, 2), 2);
 };
-// a round grid whose rings are the orbits, level but for a well under the star and a dip under each planet
-const dip = (x, y) => -5 * Math.exp(-Math.hypot(x, y) / 1.5) - B.planets.reduce((n, p) => n + 0.16 * p.pull * Math.exp(-Math.hypot(x - p.pos[0], y - p.pos[1])), 0);
-const roundGrid = () => {
-  const ring = (R) => {
-    const l = Array.from({ length: 96 }, (_, i) => flat((i / 96) * TAU)).map(([x, y]) => see([x * R, y * R, dip(x * R, y * R)]));
-    trace(l, true);
-  };
-  ink(COL.mesh, 1, look.mesh);
-  for (const R of [0.7, 1.6, 2.7, 5.4, 10, EDGE]) ring(R);
+// a round grid whose brighter rings are orbits. It sinks under whatever is in the middle, and a little under each body
+const grid = (rings, orbits, edge, dip, a) => {
+  const at = (R, x, y) => see([x * R, y * R, dip(x * R, y * R)]),
+    ring = (R) => trace(Array.from({ length: 96 }, (_, i) => flat((i / 96) * TAU)).map(([x, y]) => at(R, x, y)), true);
+  ink(COL.mesh, 1, 0.24 * a);
+  rings.forEach(ring);
   for (let i = 0; i < 32; i++) {
-    const [x, y] = flat((i / 32) * TAU),
-      l = [];
-    for (let R = i % 2 ? 4 : 0.7; R <= EDGE + 0.01; R += 0.7) l.push(see([x * R, y * R, dip(x * R, y * R)]));
-    trace(l);
+    const [x, y] = flat((i / 32) * TAU);
+    trace(Array.from({ length: 21 }, (_, j) => (i % 2 ? 0.3 : 0.05) + (j / 20) * (i % 2 ? 0.7 : 0.95)).map((s) => at(s * edge, x, y)));
   }
-  ink(COL.mesh, 1.4, look.orbit);
-  for (const p of B.planets) ring(p.R);
+  ink(COL.mesh, 1.4, 0.5 * a);
+  orbits.forEach(ring);
 };
-const squareGrid = () => {
-  ink(COL.mesh, 1, look.mesh);
-  for (let i = -EDGE; i <= EDGE; i += 2)
-    for (const over of [0, 1]) {
-      const w = Math.sqrt(EDGE * EDGE - i * i),
-        l = [];
-      for (let k = -14; k <= 14; k++) {
-        const t = (k / 14) * w;
-        l.push(see(over ? [t, i, sag(t, i)] : [i, t, sag(i, t)]));
-      }
-      trace(l);
-    }
-  ink(COL.planet, 1, look.orbit);
-  for (const p of B.planets) {
-    if (look.part === 1) hoop([0, 0, 0], p.R);
-    // it trails behind the planet
-    else fading(arc([0, 0, 0], [0, 0, 1], p.R, p.pos, -look.part), look.orbit);
-  }
-};
+const DUST = Array.from({ length: 260 }, () => [unit([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5]), 0.15 + Math.random() * 0.4]);
 
 const systemView = () => {
-  let aiming = null, // {to, dir, off} while you hold a target, or {lift} while you raise or lower a place
-    ideas = [], // the courses the leads selected would take
-    thought = {}; // what they were for
-  // the first fleet comes in from the side you pick, and the others spread out round the far side
-  const dirs = (list, to, dir) => {
-    if (!to.v && !to.R) {
-      const u = unit(to.pos);
-      return list.map((f, i) => mul(square(u, [0, 0, 1]), i && (i === 1 ? 2.8 : -2.8)));
+  let size = SIZES[1],
+    spotOn = null, // what the view follows: {body} or {fleet}, or the star
+    drifting = [0, 0, 0], // how far the view still is from it
+    flying = 0, // the zoom it is going to
+    aiming = null, // {to, dir, off} while you hold a target, or {lift} while you raise or lower a place
+    ideas = [], // [{f, c, ...}] the courses the leads selected would take
+    thought = {}, // what they were for
+    marks = []; // where the marks of fleets and planets are on the screen
+
+  const scale = () => eye.size * eye.near,
+    // how far in the view is, from 0 where fleets are marks to 1 where they are ships
+    close = () => Math.max(0, Math.min(1, Math.log(scale() / 4) / Math.log(9 / 4))),
+    // the battlefield you are in
+    here = () => (close() > 0.5 && spotOn?.body && SYS.bodies.includes(spotOn.body) ? spotOn.body.field : null),
+    mine = () => fields().some((z) => fought(z) && z.fleets.some((f) => f.side === 'us')),
+    // time goes faster the further out you are
+    pace = () => {
+      const far = Math.max(0, Math.min(1, Math.log(CLOSE / 1.6 / scale()) / Math.log(CLOSE / 1.6 / eye.size)));
+      return size.pace ** (far * (mine() ? 0.6 : 1));
+    };
+
+  // ---------- the camera
+  const at = () => {
+    if (spotOn?.fleet) {
+      const f = spotOn.fleet;
+      if (f.lead.hp <= 0) spotOn = null;
+      else if (f.in !== SYS) spotOn = { body: f.in.planet };
+      else return f.pos;
     }
-    if (to.R && to.own === 'us') return list.map((f) => unit(sub(f.pos, to.pos)));
+    if (spotOn?.body && !SYS.bodies.includes(spotOn.body)) spotOn = null;
+    return spotOn?.body?.pos ?? [0, 0, 0];
+  };
+  // follow something else, without a jump
+  const follow = (what) => {
+    drifting = add(drifting, at());
+    spotOn = what;
+    drifting = sub(drifting, at());
+  };
+  const glide = (dt) => {
+    // it closes in on what it follows faster than it zooms, so that it is there when it gets close
+    drifting = mul(drifting, Math.exp(-dt * 5));
+    if (flying) {
+      eye.near *= Math.exp(Math.log(flying / eye.near) * Math.min(1, dt * 3.2));
+      eye.slide = mul([...eye.slide, 0], Math.exp(-dt * 5)).slice(0, 2);
+      if (Math.abs(Math.log(flying / eye.near)) < 0.01) flying = 0;
+    }
+    eye.mid = add(at(), drifting);
+  };
+  const fly = (t) => {
+    if (!t) return out();
+    if (!t.body && !t.fleet) return;
+    follow(t.fleet ? { fleet: t.fleet } : { body: t.body });
+    flying = CLOSE / eye.size;
+  };
+  const out = () => {
+    follow(null);
+    flying = 1;
+  };
+  const wheelTo = (x, y, by) => {
+    flying = 0;
+    const was = eye.near,
+      [a, b] = [x - eye.wide / 2, y - eye.high / 2];
+    eye.near = Math.max(0.7, Math.min(34 / eye.size, was * by));
+    // going in, it follows what is by the pointer
+    const t = by > 1 && close() < 0.9 ? nearest(x, y, 90) : null;
+    if (t) {
+      if ((t.body ?? t.fleet) !== (spotOn?.body ?? spotOn?.fleet)) follow(t.fleet && t.fleet.in === SYS ? { fleet: t.fleet } : { body: t.body ?? t.fleet.in.planet });
+      eye.slide = eye.slide.map((s) => s * 0.8);
+    } else if (spotOn) {
+      if (by < 1 && close() < 0.2) follow(null);
+      eye.slide = eye.slide.map((s) => s * 0.85);
+    } else eye.slide = eye.slide.map((s, i) => [a, b][i] - (([a, b][i] - s) * eye.near) / was);
+  };
+  // draws, or works something out, with a battlefield's own middle as the middle
+  const within = (z, act) => {
+    const was = [eye.mid, B];
+    eye.mid = sub(eye.mid, z.pos);
+    B = z;
+    const x = act();
+    [eye.mid, B] = was;
+    return x;
+  };
+
+  // ---------- what is under the pointer
+  const nearest = (x, y, room) => {
+    let best = null;
+    for (const m of marks) {
+      const d = Math.hypot(m.x - x, m.y - y) - (m.fleet ? 3 : 0);
+      if (d < room) [best, room] = [m, d];
+    }
+    return best;
+  };
+  const target = (x, y, chosen) => {
+    const z = here(),
+      dot = (to) => {
+        const [a, b] = see(to.pos);
+        return Math.hypot(a - x, b - y) < 16 ? { lift: to, to, z, x: a, y: b } : null;
+      },
+      places = (space) => [...chosen].filter((f) => f.in === space && f.plan && !fleetTo(f.plan.to) && !f.plan.to.body).map((f) => f.plan.to);
+    if (z)
+      return within(z, () => {
+        for (const to of places(z)) if (dot(to)) return dot(to);
+        let best = null,
+          d = 26;
+        for (const o of [...(z.core ? [z.core] : []), ...z.fleets]) {
+          const [a, b] = see(o.pos),
+            e = Math.hypot(a - x, b - y) - (o.core ? GLOBE * scale() - 10 : 8);
+          if (e < d) [best, d] = [{ ...(o.core ? { core: o, body: z.planet } : { fleet: o }), to: o, z, x: a, y: b }, e];
+        }
+        if (best) return best;
+        const p = ground(x, y);
+        return p && len(p) < 12 && len(p) > 4 ? { to: { pos: p }, z, x, y } : null;
+      });
+    for (const to of places(SYS)) if (dot(to)) return dot(to);
+    const m = nearest(x, y, 24);
+    if (m) return { ...m, to: m.body ?? m.fleet };
+    const p = close() < 0.5 && ground(x, y);
+    return p && len(p) < SYS.lane[1] && len(p) > SYS.lane[0] ? { to: { pos: p }, x, y } : null;
+  };
+
+  // ---------- orders. The first fleet comes in from the side you pick, and the others spread out round the far side
+  const spread = (list, to, dir) => {
+    if (!fleetTo(to) && !to.core) {
+      const u = unit(to.pos),
+        far = B.star ? 7 : 2.8;
+      return list.map((f, i) => mul(square(u, [0, 0, 1]), Math.ceil(i / 2) * (i % 2 ? far : -far)));
+    }
+    if (friendly({ side: 'us' }, to)) return list.map((f) => unit(sub(f.pos, to.pos)));
     if (list.length === 1) return [dir ?? unit(sub(list[0].pos, to.pos))];
     const first = dir ?? weakSides(to)[0] ?? unit(sub(list[0].pos, to.pos)),
       side = square(first, [0, 0, 1]);
-    return list.map((_, i) => (i === 0 ? first : i === 1 ? mul(first, -1) : side));
+    return list.map((_, i) => [first, mul(first, -1), side, mul(side, -1), cross(first, side)][i % 5]);
+  };
+  // what an order would do: a course for each fleet, in its battlefield or across the system to it
+  const offer = (list, t, dir, was) => {
+    const old = (f) => was.find((i) => i.f === f && i.c)?.c,
+      side = (f) => was.find((i) => i.f === f)?.dir;
+    if (t.z) {
+      const all = within(t.z, () => (dir || was.length !== list.length ? spread(list.map((f) => (f.in === t.z ? f : { ...f, pos: sub(whole(f), t.z.pos) })), t.to, dir) : list.map(side))),
+        near = list.filter((f) => f.in === t.z),
+        at = (f) => all[list.indexOf(f)],
+        cs = within(t.z, () => courses(near, t.to, near.map(at), near.map(old)));
+      return list.map((f) => {
+        if (f.in === t.z) return { f, z: t.z, to: t.to, dir: at(f), c: cs[near.indexOf(f)], on: f.with?.to === t.to };
+        const body = t.z.planet;
+        return { f, z: SYS, to: body, dir: at(f), next: { to: t.to, dir: at(f) }, c: passage(f, body, fleetTo(t.to) || t.to.core ? unit(add(at(f), entry(outside(f), body))) : null, { was: old(f) }) };
+      });
+    }
+    B = SYS;
+    const to = t.to.in && t.to.in !== SYS ? t.to.in.planet : t.to,
+      go = list.filter((f) => f.in !== to.field),
+      ghosts = go.map(outside),
+      dirs = to.field ? ghosts.map((f) => entry(f, to)) : spread(ghosts, to),
+      cs = courses(ghosts, to, dirs, go.map(old));
+    return go.map((f, i) => {
+      const c = cs[i] ?? passage(f, to, dirs[i]);
+      return { f, z: SYS, to, dir: dirs[i], c, next: to !== t.to ? { to: t.to, dir: dirs[i] } : null };
+    });
   };
   // what was shown is what happens
-  const go = (list, to, dir) => sendAll(list, to, thought.to === to && thought.sides.length === list.length ? thought.sides : dirs(list, to, dir), ideas);
+  const go = (list, t, dir) => {
+    const plans = thought.to === t.to && ideas.length ? ideas : offer(list, t, dir, []);
+    for (const { f, z, to, dir, c, next } of plans) {
+      if (z !== SYS) {
+        within(z, () => order(f, to, dir, c));
+        // told to go somewhere empty, it waits there
+        f.stay = !fleetTo(to) && !to.core;
+      } else if (c) {
+        f.stay = false;
+        dispatch(f, to, dir, c, next);
+      }
+    }
+    ideas = [];
+    thought = {};
+  };
   // which way you mean by a place on the ball, from its middle: the near half out to its rim, and the far half beyond that
   const pointing = ([x, y]) => {
-    const R = BALL * eye.size * eye.near,
+    const R = BALL * scale(),
       d = Math.hypot(x, y),
       a = Math.min(Math.PI, (d / R) * (Math.PI / 2)),
       s = d > 1 ? Math.sin(a) / d : 0;
     return unit(unturn([x * s, -y * s, -Math.cos(a)]));
   };
-  const target = (x, y, chosen) => {
-    let best = null,
-      d = 24;
-    // the dot at the end of a course to somewhere empty can be taken hold of
-    for (const f of chosen) {
-      const to = f.plan?.to;
-      if (!to || to.v || to.R) continue;
-      const [a, b] = see(to.pos);
-      if (Math.hypot(a - x, b - y) < 16) return { lift: to, to, x: a, y: b };
+
+  // ---------- the whole system
+  const mark = (f, x, y, chosen, a) => {
+    ink(COL[f.side], 1.5, a);
+    g.beginPath();
+    for (const [dx, dy] of [[0, -7], [5, 0], [0, 7], [-5, 0]]) g.lineTo(x + dx, y + dy);
+    g.closePath();
+    f.side === 'us' ? g.fill() : g.stroke();
+    if (chosen.has(f)) {
+      ink(COL.order, 1.5, a, [4, 4]);
+      circle(x, y, 12);
     }
-    for (const o of [...B.planets, ...B.fleets]) {
-      const [a, b] = see(o.pos),
-        e = Math.hypot(a - x, b - y) - (o.v ? 6 : 0);
-      if (e < d) [best, d] = [{ ...(o.v ? { fleet: o } : { planet: o }), to: o, x: a, y: b }, e];
-    }
-    if (best) return best;
-    const p = ground(x, y);
-    return p && len(p) < 12.5 && len(p) > 3.6 ? { to: { pos: p }, x, y } : null;
+    marks.push({ fleet: f, x, y });
+    taken.push([x - 8, y - 8, 16, 16]);
   };
+  const drawSystem = (chosen, busy, a) => {
+    const { k } = size,
+      well = (x, y) => -45 * k * Math.exp(-Math.hypot(x, y) / (24 * k));
+    grid([12, 34, 120, 163, 262, 330].map((R) => R * k), SYS.bodies.filter((b) => !b.adrift).map((b) => b.R), 330 * k, well, 0.35 + 0.65 * a);
+    const [sx, sy, sk] = see([0, 0, 0]);
+    ink('#fff');
+    spot(sx, sy, Math.max(3, Math.min(400, Math.max(7, 7 * scale()) * sk)));
+
+    // fleets on their way, or waiting out in the open
+    for (const f of SYS.fleets) {
+      const on = chosen.has(f),
+        full = on && !busy;
+      ink(on ? COL.order : COL[f.side], 1.5, full ? 0.95 : 0.4);
+      if (f.plan) {
+        const l = ahead(f),
+          { to } = f.plan;
+        trace(l.map(see));
+        if (full) {
+          beads(l);
+          if (!fleetTo(to) && !to.body) {
+            const p = see(to.pos);
+            spot(p[0], p[1], 5);
+            ink(COL.order, 1, 0.6, [3, 4]);
+            line(p, see([to.pos[0], to.pos[1], 0]));
+          }
+        }
+      } else if (full) trace(wheel([0, 0, 0], f.ring.n, f.ring.R, 72), true);
+      else fading(arc(f.ring.n, f.ring.R, f.pos, 0.1), 0.4);
+      const [x, y] = see(f.pos);
+      if (x === x) mark(f, x, y, chosen, 1);
+    }
+
+    for (const b of SYS.bodies) {
+      const [x, y, q] = see(b.pos),
+        z = b.field;
+      if (x !== x) continue;
+      const big = GLOBE * scale() * q;
+      marks.push({ body: b, x, y });
+      if (z.core && b.field !== here()) {
+        ink(COL.planet);
+        spot(x, y, Math.max(4, big));
+        taken.push([x - 12, y - 12, 24, 24]);
+        if (z.core.own) {
+          ink(COL[z.core.own], 2, a);
+          circle(x, y, Math.max(9, big + 5));
+        }
+      }
+      if (!a) continue;
+      // a fight is a ring that is shared out by who is stronger there
+      const r = 17,
+        [u, t] = ['us', 'them'].map((s) => weight(fleetsIn(z, s)) + (z.core?.own === s && z.core.hp > 0 ? 6 : 0));
+      if (fought(z)) {
+        const beat = 1 + 0.12 * Math.sin(performance.now() / 160);
+        ink(COL.them, 3, a);
+        circle(x, y, r * beat);
+        ink(COL.us, 3, a);
+        circle(x, y, r * beat, u / (u + t));
+      }
+      // who is there, yours first
+      ['us', 'them'].forEach((s, row) => {
+        const l = fleetsIn(z, s),
+          up = row && fleetsIn(z, 'us').length ? 1 : 0;
+        l.forEach((f, i) => mark(f, x + (i - (l.length - 1) / 2) * 16, y + r + 13 + up * 19, chosen, a));
+      });
+      ink('#fff', 1, a);
+      if (b.name) g.fillText(b.name, x + r + 5, y + 5);
+    }
+  };
+
+  // ---------- one battlefield
+  const drawField = (z, chosen, t, over, a) => {
+    const s = scale(),
+      moons = z.bodies,
+      shade = (n) => n * a;
+    if (z.core) grid([3.2, 5, 6.5, EDGE], moons.length ? moons.map((m) => m.R) : [9], EDGE, (x, y) => -3 * Math.exp(-Math.hypot(x, y) / 2.4) - moons.reduce((n, m) => n + 0.5 * Math.exp(-Math.hypot(x - m.pos[0], y - m.pos[1])), 0), a);
+    else {
+      ink(COL.mesh, 1, shade(0.4));
+      hoop([0, 0, 0], EDGE);
+      hoop([0, 0, 0], EDGE / 2);
+    }
+    for (const m of moons) {
+      const [x, y, k] = see(m.pos);
+      ink(COL.planet, 1, a);
+      spot(x, y, 0.4 * s * k);
+    }
+    const deep = (p) => turn(p)[2],
+      mid = deep([0, 0, 0]),
+      boxes = [];
+    const drawPlanet = () => {
+      const p = z.core,
+        [x, y, k] = see(p.pos),
+        R = GLOBE * s * k,
+        // only the half of a circle on it that faces you
+        half = (c, r) => {
+          const l = wheel(c, p.axis, r, 48),
+            u = square(p.axis, [1, 0.3, 0.2]),
+            v = cross(p.axis, u),
+            on = l.map((_, i) => deep(add(add(c, u, Math.cos((i / 48) * TAU) * r), v, Math.sin((i / 48) * TAU) * r)) < mid);
+          l.forEach((q, i) => on[i] && line(q, l[(i + 1) % 48]));
+        },
+        { belt } = GUNS[p.level];
+      ink('#000', 1, a);
+      spot(x, y, R);
+      ink(COL.planet, 1.8, a);
+      circle(x, y, R);
+      line(see(mul(p.axis, GLOBE)), see(mul(p.axis, GLOBE + 0.9)));
+      line(see(mul(p.axis, -GLOBE)), see(mul(p.axis, -GLOBE - 0.9)));
+      // the belt that its guns cover
+      ink(p.own ? COL[p.own] : COL.planet, 1.3, shade(p.own && p.hp > 0 ? 0.9 : 0.4));
+      for (const e of [-1, 1]) half(mul(p.axis, Math.sin(belt) * GLOBE * e), Math.cos(belt) * GLOBE);
+      if (p.own) {
+        for (let i = 0; i <= p.level; i++) {
+          const part = Math.max(0, Math.min(1, (p.hp / GUNS[p.level].hp) * (p.level + 1) - i));
+          ink(COL[p.own], 1, shade(0.35));
+          circle(x, y, R + 6 + i * 5);
+          ink(COL[p.own], 2.4, a);
+          if (part) circle(x, y, R + 6 + i * 5, part);
+        }
+      }
+      if (p.hold > 0) {
+        ink(COL[p.taker], 4, a);
+        circle(x, y, R + 6, p.hold);
+      }
+      taken.push([x - R, y - R, R * 2, R * 2]);
+      ink('#fff', 1, a);
+      label(p, p.name, x, y, R + 8 + p.level * 5, undefined, 1);
+    };
+    const drawFleet = (f) => {
+      const m = see(f.pos),
+        on = chosen.has(f),
+        col = COL[f.side],
+        full = on || over?.to === f,
+        foot = [f.pos[0], f.pos[1], 0];
+      // how far above or below the level it is
+      if (Math.abs(f.pos[2]) > 0.6) {
+        const down = see(foot);
+        ink(col, 1, shade(0.6));
+        if (full) line(m, down);
+        else fading([0, 1, 2, 3, 4].map((i) => see(add(foot, [0, 0, f.pos[2]], (i / 4) * 0.4))), shade(0.6));
+        g.globalAlpha = shade(0.6);
+        spot(down[0], down[1], 2);
+      }
+      if (f.plan) {
+        const l = ahead(f),
+          { to } = f.plan;
+        ink(on ? COL.order : col, 1.5, shade(on && !t ? 0.95 : 0.35));
+        trace(l.map(see));
+        if (on && !t) {
+          beads(l);
+          const e = see(l.at(-1));
+          circle(e[0], e[1], 7);
+          if (!fleetTo(to) && !to.core) {
+            // a place has a height, which you can change
+            const p = see(to.pos);
+            spot(p[0], p[1], 5);
+            ink(COL.order, 1, shade(0.6), [3, 4]);
+            line(p, see([to.pos[0], to.pos[1], 0]));
+          }
+        }
+      } else if (f.ring && z.pull) {
+        // the ring it goes round. While a new course is shown, it steps back for it
+        ink(on ? COL.order : col, 1, shade(0.5));
+        if (full && !t) trace(wheel([0, 0, 0], f.ring.n, f.ring.R, 72), true);
+        else fading(arc(f.ring.n, f.ring.R, f.pos, 0.2), shade(0.55));
+      }
+      // the outline of its shape
+      ink(col, 1, shade(0.55));
+      const rim = (x, r) => wheel(add(f.pos, f.axis, x), f.axis, r, 28, f.u),
+        e = f.shape === 'cone' ? rim(-1.1, 1.35) : f.shape === 'cylinder' ? rim(-1.6, 0.95) : null;
+      if (f.shape === 'cone') {
+        const tip = see(add(f.pos, f.axis, 1.6));
+        trace(e, true);
+        for (let i = 0; i < 28; i += 7) line(e[i], tip);
+      } else if (f.shape === 'cylinder') {
+        const b = rim(1.6, 0.95);
+        trace(e, true);
+        trace(b, true);
+        for (let i = 0; i < 28; i += 7) line(e[i], b[i]);
+      } else circle(m[0], m[1], (0.8 + 0.24 * Math.sqrt(f.ships.length)) * s * m[2]);
+      if (a > 0.4) for (const x of f.ships) drawShip(x, f.side);
+      if (on) {
+        ink(COL.order, 1.6, a, [4, 4]);
+        circle(m[0], m[1], 17);
+      }
+      const low = Math.max(20, 1.3 * s);
+      boxes.push([f, m, low]);
+      taken.push([m[0] - low * 0.8, m[1] - low * 0.8, low * 1.6, low * 1.6 + 6]);
+    };
+    // what is behind the planet is hidden by it
+    for (const f of z.fleets) if (z.core && deep(f.pos) > mid) drawFleet(f);
+    if (z.core) drawPlanet();
+    for (const f of z.fleets) if (!z.core || deep(f.pos) <= mid) drawFleet(f);
+    if (a > 0.4) drawShots(z.shots, z.bursts);
+    return () => {
+      for (const [f, m, low] of boxes) {
+        ink(COL[f.side], 1, a);
+        label(f, `${f.name} ${f.ships.length - 1}`, m[0], m[1], 20, low);
+      }
+    };
+  };
+  // the ball round what you point at: where it is weak, and the sides you would come in from
+  const drawBall = (to) => {
+    const at = to.pos,
+      R = to.core ? 4 : BALL,
+      mid = turn(at)[2];
+    for (const w of weakSides(to)) {
+      const near = turn(add(at, w))[2] < mid;
+      ink(COL.planet, near ? 1.8 : 1.2, near ? 1 : 0.45, near ? [] : [3, 4]);
+      for (const a of [0.15, 0.4, 0.65, 0.9]) trace(wheel(add(at, w, Math.cos(a) * R), w, Math.sin(a) * R, 28), true);
+    }
+    const [x, y, k] = see(at);
+    ink('#fff', 1, 0.5);
+    circle(x, y, R * scale() * k);
+    for (const { dir } of ideas) {
+      const [a, b] = [see(add(at, dir, R)), see(add(at, dir, R * 0.55))];
+      ink(COL.order, 2.5);
+      line(a, b);
+      spot(a[0], a[1], 5);
+    }
+  };
+
   return {
-    tilt: 0.55,
-    points: () => Array.from({ length: 24 }, (_, i) => mul(flat((i / 24) * TAU), EDGE - 0.5)).concat([-1, 1].flatMap((k) => [0, 1, 2, 3].map((i) => add([0, 0, 9 * k], flat((i / 4) * TAU), 6)))),
+    tilt: 0.6,
+    deep: true,
+    points: () => Array.from({ length: 24 }, (_, i) => mul(flat((i / 24) * TAU), 300 * size.k)),
     begin: () => {
-      engage();
-      aiming = null;
-      ideas = [];
+      openSystem(size);
+      Object.assign(eye, { deep: true, far: 1100 * size.k, near: 1, slide: [0, 0] });
+      [spotOn, flying, aiming, ideas, thought, marks] = [null, 0, null, [], {}, []];
+      drifting = [0, 0, 0];
     },
-    step: fight,
-    over: () => B.over,
-    leads: () => fleetsOf('us'),
+    step: (dt) => passTime(dt * pace()),
+    glide,
+    over: () => SYS.over,
+    leads: () => fleets().filter((f) => f.side === 'us').sort((a, b) => FORCES.findIndex((x) => x[1] === a.name) - FORCES.findIndex((x) => x[1] === b.name)),
     target,
-    send: (list, t) => go(list, t.to),
-    // holding an enemy fleet or planet picks the side to come in from
-    // the ball goes along with it, so that the side you picked stays picked
+    fly,
+    out,
+    wheel: wheelTo,
+    send: (list, t) => go(list, t),
+    // holding an enemy fleet or planet up close picks the side to come in from. The ball goes along with it, so that
+    // the side you picked stays picked
     hold: (t, x, y) => {
-      if (t.lift) return (aiming = { lift: t.lift, z: t.lift.pos[2], y });
-      if ((t.fleet && t.fleet.side !== 'us') || (t.planet && t.planet.own !== 'us')) aiming = { ...t, dir: null, off: [x - t.x, y - t.y], from: [x, y] };
+      if (t.lift) return (aiming = { lift: t.lift, z: t.z, from: t.lift.pos[2], y });
+      if (t.z && ((t.fleet && t.fleet.side !== 'us') || (t.core && t.core.own !== 'us'))) aiming = { ...t, dir: null, off: [x - t.x, y - t.y], from: [x, y] };
       return aiming;
     },
     swing: (x, y, list) => {
       if (!aiming.lift) return (aiming.dir = pointing([x - aiming.from[0] + aiming.off[0], y - aiming.from[1] + aiming.off[1]]));
-      const to = aiming.lift;
-      to.pos = [to.pos[0], to.pos[1], Math.max(-9, Math.min(9, aiming.z + (aiming.y - y) / (eye.size * eye.near * Math.max(0.3, Math.cos(eye.tilt)))))];
-      for (const f of list) if (f.plan?.to === to) amend(f);
+      const to = aiming.lift,
+        most = aiming.z ? 9 : 200 * size.k;
+      to.pos = [to.pos[0], to.pos[1], Math.max(-most, Math.min(most, aiming.from + (aiming.y - y) / (scale() * Math.max(0.3, Math.cos(eye.tilt)))))];
+      for (const f of list) if (f.plan?.to === to) within(f.in, () => amend(f));
     },
     drop: (list) => {
-      const { to, dir, lift } = aiming;
+      const t = aiming;
       aiming = null;
-      if (!lift) go(list, to, dir);
+      if (!t.lift) go(list, t, t.dir);
     },
-    acts: (chosen) => Object.entries(SHAPES).map(([k, s]) => ({ name: s.name, on: chosen.size > 0 && [...chosen].every((f) => f.shape === k), set: () => chosen.forEach((f) => (f.shape = k)) })),
-    looks: () => LOOKS.map((l) => ({ name: l.name, on: l === look, set: () => (look = l) })),
-    say: () => {
-      const c = ideas.find(Boolean);
+    acts: (chosen) => {
+      const first = [...chosen][0],
+        away = first && !(here() && first.in === here());
       return [
-        `Planets ${B.planets.filter((p) => p.own === 'us').length} to ${B.planets.filter((p) => p.own === 'them').length}`,
-        ...(B.shut.us ? ['Your road is cut, so no ships are coming'] : []),
-        ...(c ? [`${Math.round(Math.max(...ideas.map((c) => c?.T ?? 0)))} s`] : ideas.length && !thought.on ? ['No way there from here yet'] : []),
+        ...(here() ? Object.entries(SHAPES).map(([k, s]) => ({ name: s.name, on: chosen.size > 0 && [...chosen].every((f) => f.shape === k), set: () => chosen.forEach((f) => (f.shape = k)) })) : []),
+        ...(away ? [{ name: `Go to ${first.name}`, set: () => fly({ fleet: first }) }] : []),
+        ...(eye.near > 1.3 ? [{ name: 'Zoom out', set: out }] : []),
+      ];
+    },
+    looks: () => SIZES.map((s) => ({ name: s.name, on: s === size, set: () => ((size = s), 'restart') })),
+    say: () => {
+      const c = ideas.filter((i) => i.c),
+        far = ideas.some((i) => i.z === SYS),
+        secs = c.length && Math.round(Math.max(...c.map((i) => i.c.T)));
+      return [
+        `Planets ${fields().filter((z) => z.core?.own === 'us').length} to ${fields().filter((z) => z.core?.own === 'them').length}`,
+        `Time ×${pace() < 9.5 ? Math.round(pace() * 2) / 2 : Math.round(pace())}`,
+        ...(secs ? [`${secs} s away${far && pace() > 1.4 ? `, ${Math.max(1, Math.round(secs / pace()))} s at this speed` : ''}`] : ideas.length && !ideas.every((i) => i.on) ? ['No way there from here yet'] : []),
       ];
     },
 
     draw: (chosen, hover) => {
-      if (look.round) roundGrid();
-      else squareGrid();
-      for (const side of ['us', 'them']) {
-        const at = gate(side);
-        ink(COL[side], 2, 1, B.shut?.[side] ? [3, 5] : []);
-        line(see(at), see(mul(at, 1.12)));
-      }
-
-      const [sx, sy, sk] = see([0, 0, 0]);
-      ink('#fff');
-      spot(sx, sy, 10 * sk);
-      taken.push([sx - 10, sy - 10, 20, 20]);
-      for (const p of B.planets) {
-        const [x, y, k] = see(p.pos);
-        ink(COL.planet);
-        spot(x, y, 6 * k);
-        // its axis, and the two edges of the belt that its guns cover
-        const { belt } = GUNS[p.level];
-        ink(COL.planet, 1.4, 0.9);
-        line(see(add(p.pos, p.axis, -1.5)), see(add(p.pos, p.axis, 1.5)));
-        if (p.own && p.hp > 0) {
-          ink(COL[p.own], 1.2, 0.7);
-          for (const s of [-1, 1]) trace(wheel(add(p.pos, p.axis, Math.sin(belt) * 1.9 * s), p.axis, Math.cos(belt) * 1.9), true);
-        }
-        if (p.own) drawDefence(x, y, k, 10, p.level + 1, p.hp / GUNS[p.level].hp, COL[p.own]);
-        else {
-          ink('#fff', 1, 0.6);
-          for (let i = 0; i <= p.level; i++) circle(x, y, (10 + i * 5) * k);
-        }
-        if (p.hold > 0) {
-          ink(COL[p.taker], 3);
-          circle(x, y, 10 * k, p.hold);
-        }
-        taken.push([x - 14, y - 14, 28, 28]);
+      marks = [];
+      const near = close(),
+        a = 1 - near;
+      for (const [d, bright] of DUST) {
+        const x = turn(add(d, eye.mid));
+        if (x[2] < 0.2) continue;
+        ink('#fff', 1, bright);
+        g.fillRect(eye.wide / 2 + (x[0] / x[2]) * 700, eye.high / 2 - (x[1] / x[2]) * 700, 1.3, 1.3);
       }
 
       // what an order would do is shown for what you point at, unless they are on their way there already
+      B = SYS;
       const list = [...chosen],
-        over = aiming ?? (hover ? target(...hover, chosen) : null),
-        t = over && !over.lift && over.fleet?.side !== 'us' && list.length && (aiming || !list.every((f) => f.plan?.to === over.to)) ? over : null;
-
-      const boxes = [];
-      for (const f of B.fleets) {
-        const m = see(f.pos),
-          mine = chosen.has(f),
-          col = COL[f.side];
-        // how far above or below the planets it is
-        const foot = [f.pos[0], f.pos[1], 0],
-          full = mine || over?.to === f;
-        if (Math.abs(f.pos[2]) > 0.6) {
-          const down = see(foot);
-          ink(col, 1, full ? 0.6 : look.stalk);
-          if (full || look.part === 1) line(m, down);
-          else fading([0, 1, 2, 3, 4].map((i) => see(add(foot, [0, 0, f.pos[2]], (i / 4) * 0.4))), look.stalk);
-          ink(col, 1, full ? 0.6 : look.stalk);
-          if (look.part === 1) hoop(foot, 0.35, 12);
-          else spot(down[0], down[1], 2);
-        }
-        if (f.plan) {
-          const l = ahead(f),
-            { to } = f.plan;
-          ink(mine ? COL.order : col, 1.5, mine && !t ? 0.95 : 0.35);
-          trace(l.map(see));
-          if (mine && !t) {
-            beads(f.plan.path.slice(-l.length));
-            const [x, y] = see(l.at(-1));
-            circle(x, y, 7);
-            if (!to.v && !to.R) {
-              // a place has a height, which you can change
-              const at = see(to.pos);
-              spot(at[0], at[1], 5);
-              ink(COL.order, 1, 0.6, [3, 4]);
-              line(at, see([to.pos[0], to.pos[1], 0]));
-            }
-          }
-        } else if (f.ring) {
-          // the ring it goes round, whichever way it leans
-          const c = f.ring.planet?.pos ?? [0, 0, 0];
-          ink(mine ? COL.order : col, 1, mine ? 0.55 : full ? 0.5 : look.ring);
-          // while a new course is shown, the rings step back for it
-          if ((full && !t) || look.part === 1) trace(wheel(c, f.ring.n, f.ring.R, 72), true);
-          else fading(arc(c, f.ring.n, f.ring.R, sub(f.pos, c), look.part), look.ring);
-        }
-        // the outline of its shape
-        ink(col, 1, 0.55);
-        const rim = (x, r) => wheel(add(f.pos, f.axis, x), f.axis, r, 28, f.u),
-          a = f.shape === 'cone' ? rim(-1.1, 1.35) : f.shape === 'cylinder' ? rim(-1.6, 0.95) : null;
-        if (f.shape === 'cone') {
-          const tip = see(add(f.pos, f.axis, 1.6));
-          trace(a, true);
-          for (let i = 0; i < 28; i += 7) line(a[i], tip);
-        } else if (f.shape === 'cylinder') {
-          const b = rim(1.6, 0.95);
-          trace(a, true);
-          trace(b, true);
-          for (let i = 0; i < 28; i += 7) line(a[i], b[i]);
-        } else circle(m[0], m[1], (0.8 + 0.24 * Math.sqrt(f.ships.length)) * eye.size * eye.near);
-        for (const s of f.ships) drawShip(s, f.side);
-        if (mine) {
-          ink(COL.order, 1.6, 1, [4, 4]);
-          circle(m[0], m[1], 17);
-        }
-        const low = Math.max(20, 1.3 * eye.size * eye.near);
-        boxes.push([f, m, low]);
-        taken.push([m[0] - low * 0.8, m[1] - low * 0.8, low * 1.6, low * 1.6 + 6]);
-      }
-      drawShots(B.shots, B.bursts);
-
-      // the side you come in from, and the course there
+        under = aiming ?? (hover ? target(...hover, chosen) : null),
+        yours = under?.fleet?.side === 'us',
+        same = under && list.every((f) => f.plan?.to === under.to || (f.in === SYS && f.plan && f.next?.to === under.to) || (under.body && !under.z && f.in === under.body.field)),
+        t = under && !under.lift && !yours && list.length && (aiming || !same) ? under : null;
       if (t) {
         // the same courses as a moment ago for as long as they work, so that they do not swap about
-        const key = [t.to.name, ...list.map((f) => f.name)].join(),
-          same = t.to.name && key === thought.key,
+        const key = [t.to.name, !!t.z, ...list.map((f) => f.name)].join(),
+          kept = t.to.name && key === thought.key,
           now = performance.now(),
           turned = aiming?.dir && thought.dir && between(aiming.dir, thought.dir) > 0.5;
-        if (!same || turned || now - thought.t > 60) {
-          // the sides stay put too, until you pick another
-          const sides = same && !aiming?.dir ? thought.sides : dirs(list, t.to, aiming?.dir);
-          ideas = courses(list, t.to, sides, same && !turned ? ideas : []);
-          thought = { key, to: t.to, sides, t: now, dir: turned || !thought.dir || !same ? aiming?.dir : thought.dir, on: list.every((f) => f.with?.to === t.to) };
-        }
-        ink(COL.order, 1.5, 0.9);
-        for (const c of ideas) {
-          if (!c) continue;
-          trace(c.path.map(see));
-          beads(c.path);
-          circle(...see(c.path.at(-1)).slice(0, 2), 7);
-        }
-        // and what it is aimed at gets there by its own way
-        const first = ideas.find(Boolean);
-        if (first && (t.fleet || t.planet)) {
-          ink('#fff', 1.2, 0.6, [2, 5]);
-          trace(track(t.to, Math.round(first.T / TICK)).map(see));
-        }
-        const at = t.to.pos;
-        if (t.fleet || t.planet?.own !== 'us') {
-          if (t.fleet || t.planet) {
-            for (const w of weakSides(t.to)) {
-              const near = dot(turn(add(at, w)).map((v, i) => v - turn(at)[i]), [0, 0, -1]) > 0;
-              ink(COL.planet, near ? 1.8 : 1.2, near ? 1 : 0.45, near ? [] : [3, 4]);
-              for (const a of [0.15, 0.4, 0.65, 0.9]) trace(wheel(add(at, w, Math.cos(a) * BALL), w, Math.sin(a) * BALL, 28), true);
-            }
-            const [x, y] = see(at);
-            ink('#fff', 1, 0.5);
-            circle(x, y, BALL * eye.size * eye.near);
-            thought.sides.forEach((d) => {
-              const [a, b] = [see(add(at, d, BALL)), see(add(at, d, 1.2))];
-              ink(COL.order, 2.5);
-              line(a, b);
-              spot(a[0], a[1], 5);
-            });
-          }
+        if (!kept || turned || now - thought.t > 90) {
+          ideas = offer(list, t, aiming?.dir, kept && !turned ? ideas : []);
+          thought = { key, to: t.to, t: now, dir: turned || !thought.dir || !kept ? aiming?.dir : thought.dir };
         }
       } else {
         ideas = [];
         thought = {};
       }
 
-      for (const [f, m, low] of boxes) {
-        ink(COL[f.side]);
-        label(f, `${f.name} ${f.ships.length - 1}`, m[0], m[1], 20, low);
+      B = SYS;
+      drawSystem(chosen, !!t, a);
+      const names = near ? SYS.bodies.filter((b) => {
+        const [x, y] = see(b.pos),
+          r = EDGE * scale() * 1.3;
+        return x > -r && x < eye.wide + r && y > -r && y < eye.high + r;
+      }).map((b) => [b.field, within(b.field, () => drawField(b.field, chosen, t, under, near))]) : [];
+      // a fleet out in the open, up close
+      if (near)
+        for (const f of SYS.fleets) {
+          const s = see(f.pos);
+          if (!(s[0] > -100 && s[0] < eye.wide + 100)) continue;
+          g.globalAlpha = near;
+          for (const x of f.ships) drawShip(x, f.side);
+        }
+
+      for (const { z, c } of ideas) {
+        if (!c) continue;
+        within(z, () => {
+          ink(COL.order, 1.5, 0.9);
+          trace(c.path.map(see));
+          beads(c.path);
+          const e = see(c.path.at(-1));
+          circle(e[0], e[1], 7);
+        });
       }
-      for (const p of B.planets) {
-        const [x, y, k] = see(p.pos);
-        ink('#fff');
-        label(p, p.name, x, y, (8 + p.level * 5) * k, undefined, 1);
-      }
+      if (t?.z && (t.fleet || (t.core && t.core.own !== 'us')))
+        within(t.z, () => {
+          // what it is aimed at gets there by its own way
+          const first = ideas.find((i) => i.c && i.z === t.z);
+          if (first && t.fleet) {
+            ink('#fff', 1.2, 0.6, [2, 5]);
+            trace(track(t.to, first.c.n).map(see));
+          }
+          drawBall(t.to);
+        });
+      for (const [z, name] of names) within(z, name);
     },
   };
 };
