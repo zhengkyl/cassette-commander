@@ -218,21 +218,17 @@ const clear = (path, to, after = 0) => {
   });
 };
 // the quickest course to one side of something that the engines can manage. `was` is the course shown a moment ago,
-// which is kept for as long as it still works, so that a course never swaps for another by itself. `when` asks to be
-// there after so many ticks, `most` is the longest it may take, and `plain` leaves out the ways round things, with engines no harder than `hard`
-const course = (f, to, dir, { was, least = 0, when, most: longest = LONGEST, plain, hard = 1.5, firm } = {}) => {
+// which is kept for as long as it still works, so that a course never swaps for another by itself. `most` is the
+// longest it may take, and `plain` leaves out the ways round things, with engines no harder than `hard`
+const course = (f, to, dir, { was, least = 0, most: longest = LONGEST, plain, hard = 1.5, firm } = {}) => {
   const there = track(to, LONGEST + 1),
     way = unit(sub(to.pos, f.pos)),
     attempt = (n, bow) => {
       const c = solve({ p: f.pos, v: f.v }, meet(f, to, dir, way, there, n, firm), n, bow);
       return c && clear(c.path, to) ? { ...c, n, T: n * B.tick, tick: B.tick, bow, to, dir, way, firm } : null;
     };
-  if (when) {
-    const c = when >= 5 && when <= LONGEST && attempt(when, was?.bow ?? [0, 0, 0]);
-    if (c && c.peak < B.thrust * 2.2) return c;
-  }
-  // or one much like it
-  else if (was)
+  // one much like it
+  if (was)
     for (const by of [0, 5, -5, 10, -10, 15]) {
       if (was.n + by < Math.max(20, least) || was.n + by > LONGEST) continue;
       const c = attempt(was.n + by, was.bow);

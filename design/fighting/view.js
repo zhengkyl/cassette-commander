@@ -1,8 +1,15 @@
 // ---------- the camera and the pens, shared by both kinds of map
 const canvas = document.getElementById('map'),
-  g = canvas.getContext('2d'),
   TAU = Math.PI * 2,
   COL = { us: '#00F5A0', them: '#FF1230', '': '#FFFFFF', order: '#FFD92E', planet: '#FF5A00', mesh: '#2443FF' };
+let g = canvas.getContext('2d');
+// draws something on another canvas with the same pens
+const drawOn = (pen, act) => {
+  const was = g;
+  g = pen;
+  act();
+  g = was;
+};
 const eye = { yaw: 0, tilt: 0.42, near: 1, slide: [0, 0], size: 12, mid: [0, 0, 0], wide: 0, high: 0, far: 70, deep: false },
   // how far off the eye is. In a deep view it goes closer as it zooms in, so that near things stand out from far ones
   off = () => (eye.deep ? eye.far / eye.near : eye.far);

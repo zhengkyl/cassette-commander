@@ -7,8 +7,8 @@ const SIZES = [
 const BATTLE = {
   id: 'system',
   name: 'Inside a system',
-  idea: 'Every planet is its own battlefield, and a system is mostly empty space between them. Zoom out to send fleets from one to another. Zoom in to pick shapes and sides. Time runs faster the further out you are, and slows a little while you have a fight on.',
-  try: 'Select a fleet and time stops. Click where it should go, and a ball opens there. Drag the mark on the ball to choose the side it comes in from. A longer way round takes longer. Orange patches are weak sides. If another of your fleets is going there already, they arrive together unless you switch that off. Two fleets on opposite sides of an enemy do 1.6 times the damage. Press Send or Enter, or click the middle of the ball.',
+  idea: 'Zoom out to send fleets from planet to planet, and zoom in to fight. Time runs faster the further out you are.',
+  try: 'Select a fleet and time stops. Click a planet or an enemy, and the way there is worked out for you. A yellow ring on an enemy\'s way is the soonest you can meet it. In the window, drag the mark round the ball to choose the side to come in from. Orange is where it is weak, and past the edge is the far side. Click the same place again to send, or press Enter.',
 };
 const ORBITS = [
     { name: 'I', R: 62, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },
@@ -250,21 +250,6 @@ const arriveAt = (ways, n) => {
   return last(cs) > n && ways.length > 1 ? go(last(cs)) : cs;
 };
 
-// how many ticks from now a fleet that is on its way could first be caught by all of a list, or null. `was` is the
-// answer a moment ago, to begin from
-const soonest = (e, list, was) => {
-  B = SYS;
-  if (!e.plan) return null;
-  const left = Math.floor(e.plan.path.length - 1 - (SYS.t - e.plan.since) / SYS.tick) - 6;
-  let n = 0;
-  for (const f of list) {
-    const g = outside(f),
-      c = course(g, e, entry(g, e), { least: Math.max(n, Math.min(left, was ? was - 12 : 0)), most: left, plain: true });
-    if (!c) return null;
-    n = c.n;
-  }
-  return n || null;
-};
 // the battles that are coming: where, in how many seconds, how strong each side will be, and what an order to join is about
 const coming = () => {
   const found = [];

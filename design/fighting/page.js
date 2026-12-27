@@ -20,33 +20,46 @@
     view.draw(chosen, hover);
     // where the next click would send the leads selected
     const t = hover && chosen.size && view.target(...hover, chosen);
+    canvas.style.cursor = t && (t.fleet || t.body || t.star) ? 'pointer' : '';
     if (t && !view.hold && t.fleet?.side !== 'us') {
       ink(COL.order, 1.5, 0.9);
-      circle(t.x, t.y, t.star || t.fleet ? 27 : 8);
+      circle(t.x, t.y, t.r ?? (t.star || t.fleet ? 27 : 8));
     }
     g.globalAlpha = 1;
     place();
   };
 
-  // ---------- the little window at the end of a trip: who goes along, and sending it
+  // ---------- the little window of a trip: the side each fleet comes in from, who goes along, and sending it
+  const ball = $('ball'),
+    pen = ball.getContext('2d');
   const place = () => {
     const el = $('trip'),
       t = view.trip?.() ?? null;
     el.hidden = !t;
     if (!t) return;
-    if ($('whither').textContent !== t.text) $('whither').textContent = t.text;
+    if ($('whither').textContent !== t.title) $('whither').textContent = t.title;
+    if ($('notes').textContent !== t.notes) $('notes').textContent = t.notes;
+    ball.hidden = !t.sided;
     fill($('mates'), t.with);
     $('mates').hidden = !t.with.length;
     $('send').hidden = !t.can;
-    // beside the end of the trip, on the far side from where they come from if there is room
-    const [w, h] = [el.offsetWidth, el.offsetHeight],
-      spots = [[t.side[0], t.side[1]], [t.side[0], -t.side[1]], [-t.side[0], t.side[1]], [-t.side[0], -t.side[1]]].map(([a, b]) => [a < 0 ? t.x - w - t.room : t.x + t.room, b < 0 ? t.y - h : t.y]),
-      over = [-t.side[1], t.side[1]].map((b) => [t.x - w / 2, b < 0 ? t.y - h - t.room : t.y + t.room]),
-      free = ([x, y]) => x > 0 && y > 0 && x + w < eye.wide && y + h < eye.high,
-      [x, y] = [...spots.slice(0, 2), ...over, ...spots.slice(2)].find(free) ?? spots.find(([x]) => x > 0 && x + w < eye.wide) ?? spots[0];
-    el.style.left = `${canvas.offsetLeft + Math.max(0, Math.min(eye.wide - w, x))}px`;
-    el.style.top = `${canvas.offsetTop + Math.max(0, Math.min(eye.high - h, y))}px`;
+    if (!t.sided) return;
+    const d = Math.min(2, devicePixelRatio || 1),
+      [w, h] = [ball.offsetWidth, ball.offsetHeight];
+    if (ball.width !== w * d) [ball.width, ball.height] = [w * d, h * d];
+    pen.setTransform(d, 0, 0, d, 0, 0);
+    pen.clearRect(0, 0, w, h);
+    pen.translate(w / 2, h / 2);
+    pen.font = g.font;
+    drawOn(pen, view.drawSides);
   };
+  const onBall = (e) => [e.offsetX - ball.offsetWidth / 2, e.offsetY - ball.offsetHeight / 2];
+  ball.onpointerdown = (e) => {
+    ball.setPointerCapture(e.pointerId);
+    view.grab(...onBall(e));
+  };
+  ball.onpointermove = (e) => view.twist?.(...onBall(e));
+  ball.onpointerup = ball.onpointercancel = () => view.release();
   const leave = () => {
     if (!view.confirm?.()) return false;
     chosen.clear();
@@ -65,7 +78,7 @@
       else chosen = new Set(chosen.has(f) && chosen.size === 1 ? [] : [f]);
     } else if (chosen.size) {
       acted = performance.now();
-      if (view.send([...chosen], { ...t, at: [x, y] }) === true) chosen.clear();
+      if (view.send([...chosen], t) === true) chosen.clear();
     }
   };
   let acted = 0, // when a click last gave an order

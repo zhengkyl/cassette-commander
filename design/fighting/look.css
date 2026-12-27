@@ -16,7 +16,7 @@ body {
 body {
   margin: 0;
   display: grid;
-  grid-template-columns: 216px minmax(0, 1fr);
+  grid-template-columns: 264px minmax(0, 1fr);
   background: #000;
   color: #fff;
   font:
@@ -65,7 +65,7 @@ p {
   flex: 1;
   min-height: 200px;
 }
-canvas {
+#map {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -93,17 +93,29 @@ canvas {
   background: #000;
   font-size: 20px;
 }
+/* beside the map, so that it covers none of it */
 #trip {
   position: absolute;
+  top: 8px;
+  left: -268px;
   display: grid;
   gap: 6px;
-  width: 176px;
+  width: 256px;
   padding: 8px 10px 10px;
   border: 1px solid var(--orders);
   background: #000;
 }
-#whither {
-  white-space: pre-line;
+#ball {
+  width: 100%;
+  height: 150px;
+  touch-action: none;
+  cursor: grab;
+}
+/* it keeps its height, so that nothing moves while you turn a side */
+#notes {
+  min-height: 2.5em;
+  margin: 0;
+  line-height: 1.25;
 }
 #mates {
   display: grid;
@@ -126,6 +138,7 @@ canvas {
 #trip[hidden],
 #mates[hidden],
 #send[hidden],
+#ball[hidden],
 #over[hidden],
 footer > div[hidden] {
   display: none;
@@ -212,7 +225,7 @@ button:disabled {
     position: static;
     min-height: 4.6em;
   }
-  canvas {
+  #map {
     position: static;
     height: 290px;
   }
