@@ -13,6 +13,66 @@ const beads = (path, from = 0) => {
   for (let i = path.length - 1 - from; i > 0; i -= 1 / TICK) spot(...see(path[i]).slice(0, 2), 2.2);
 };
 
+// ---------- how loud the lines are that only say where things are. Whatever is selected or pointed at always gets them in full.
+// `orbit` and `ring` are the planets' and fleets' ways round, `stalk` is height, and `part` is how much of each is drawn
+const LOOKS = [
+  { name: 'As it was', mesh: 0.45, orbit: 0.45, ring: 0.16, stalk: 0.5, part: 1 },
+  { name: 'Faded', mesh: 0.28, orbit: 0.2, ring: 0.1, stalk: 0.22, part: 1 },
+  { name: 'Short arcs', mesh: 0.28, orbit: 0.9, ring: 0.6, stalk: 0.6, part: 0.2 },
+  { name: 'In the grid', round: true, mesh: 0.24, orbit: 0.5, ring: 0.6, stalk: 0.6, part: 0.2 },
+];
+let look = LOOKS[3];
+// a line that dies away towards its far end
+const fading = (points, a) => {
+  for (let i = 1; i < points.length; i++) {
+    g.globalAlpha = a * (1 - (i - 1) / (points.length - 1));
+    line(points[i - 1], points[i]);
+  }
+};
+// part of a circle, starting at a place on it. It goes the way of the axis, or the other way for a negative part
+const arc = (c, axis, r, from, part, n = 14) => {
+  const u = square(axis, from),
+    w = cross(axis, u);
+  return Array.from({ length: n + 1 }, (_, i) => see(add(add(c, u, Math.cos((i / n) * TAU * part) * r), w, Math.sin((i / n) * TAU * part) * r)));
+};
+// a round grid whose rings are the orbits, level but for a well under the star and a dip under each planet
+const dip = (x, y) => -5 * Math.exp(-Math.hypot(x, y) / 1.5) - B.planets.reduce((n, p) => n + 0.16 * p.pull * Math.exp(-Math.hypot(x - p.pos[0], y - p.pos[1])), 0);
+const roundGrid = () => {
+  const ring = (R) => {
+    const l = Array.from({ length: 96 }, (_, i) => flat((i / 96) * TAU)).map(([x, y]) => see([x * R, y * R, dip(x * R, y * R)]));
+    trace(l, true);
+  };
+  ink(COL.mesh, 1, look.mesh);
+  for (const R of [0.7, 1.6, 2.7, 5.4, 10, EDGE]) ring(R);
+  for (let i = 0; i < 32; i++) {
+    const [x, y] = flat((i / 32) * TAU),
+      l = [];
+    for (let R = i % 2 ? 4 : 0.7; R <= EDGE + 0.01; R += 0.7) l.push(see([x * R, y * R, dip(x * R, y * R)]));
+    trace(l);
+  }
+  ink(COL.mesh, 1.4, look.orbit);
+  for (const p of B.planets) ring(p.R);
+};
+const squareGrid = () => {
+  ink(COL.mesh, 1, look.mesh);
+  for (let i = -EDGE; i <= EDGE; i += 2)
+    for (const over of [0, 1]) {
+      const w = Math.sqrt(EDGE * EDGE - i * i),
+        l = [];
+      for (let k = -14; k <= 14; k++) {
+        const t = (k / 14) * w;
+        l.push(see(over ? [t, i, sag(t, i)] : [i, t, sag(i, t)]));
+      }
+      trace(l);
+    }
+  ink(COL.planet, 1, look.orbit);
+  for (const p of B.planets) {
+    if (look.part === 1) hoop([0, 0, 0], p.R);
+    // it trails behind the planet
+    else fading(arc([0, 0, 0], [0, 0, 1], p.R, p.pos, -look.part), look.orbit);
+  }
+};
+
 const systemView = () => {
   let aiming = null, // {to, dir, off} while you hold a target, or {lift} while you raise or lower a place
     ideas = [], // the courses the leads selected would take
@@ -90,6 +150,7 @@ const systemView = () => {
       if (!lift) go(list, to, dir);
     },
     acts: (chosen) => Object.entries(SHAPES).map(([k, s]) => ({ name: s.name, on: chosen.size > 0 && [...chosen].every((f) => f.shape === k), set: () => chosen.forEach((f) => (f.shape = k)) })),
+    looks: () => LOOKS.map((l) => ({ name: l.name, on: l === look, set: () => (look = l) })),
     say: () => {
       const c = ideas.find(Boolean);
       return [
@@ -100,20 +161,8 @@ const systemView = () => {
     },
 
     draw: (chosen, hover) => {
-      ink(COL.mesh, 1, 0.45);
-      const R = EDGE;
-      for (let i = -R; i <= R; i += 2)
-        for (const over of [0, 1]) {
-          const w = Math.sqrt(R * R - i * i),
-            l = [];
-          for (let k = -14; k <= 14; k++) {
-            const t = (k / 14) * w;
-            l.push(see(over ? [t, i, sag(t, i)] : [i, t, sag(i, t)]));
-          }
-          trace(l);
-        }
-      ink(COL.planet, 1, 0.45);
-      for (const p of B.planets) hoop([0, 0, 0], p.R);
+      if (look.round) roundGrid();
+      else squareGrid();
       for (const side of ['us', 'them']) {
         const at = gate(side);
         ink(COL[side], 2, 1, B.shut?.[side] ? [3, 5] : []);
@@ -150,7 +199,7 @@ const systemView = () => {
 
       // what an order would do is shown for what you point at, unless they are on their way there already
       const list = [...chosen],
-        over = aiming ?? (hover && list.length ? target(...hover, chosen) : null),
+        over = aiming ?? (hover ? target(...hover, chosen) : null),
         t = over && !over.lift && over.fleet?.side !== 'us' && list.length && (aiming || !list.every((f) => f.plan?.to === over.to)) ? over : null;
 
       const boxes = [];
@@ -159,11 +208,16 @@ const systemView = () => {
           mine = chosen.has(f),
           col = COL[f.side];
         // how far above or below the planets it is
-        const foot = [f.pos[0], f.pos[1], 0];
+        const foot = [f.pos[0], f.pos[1], 0],
+          full = mine || over?.to === f;
         if (Math.abs(f.pos[2]) > 0.6) {
-          ink(col, 1, 0.5);
-          line(m, see(foot));
-          hoop(foot, 0.35, 12);
+          const down = see(foot);
+          ink(col, 1, full ? 0.6 : look.stalk);
+          if (full || look.part === 1) line(m, down);
+          else fading([0, 1, 2, 3, 4].map((i) => see(add(foot, [0, 0, f.pos[2]], (i / 4) * 0.4))), look.stalk);
+          ink(col, 1, full ? 0.6 : look.stalk);
+          if (look.part === 1) hoop(foot, 0.35, 12);
+          else spot(down[0], down[1], 2);
         }
         if (f.plan) {
           const l = ahead(f),
@@ -184,8 +238,11 @@ const systemView = () => {
           }
         } else if (f.ring) {
           // the ring it goes round, whichever way it leans
-          ink(mine ? COL.order : col, 1, mine ? 0.55 : 0.16);
-          trace(wheel(f.ring.planet?.pos ?? [0, 0, 0], f.ring.n, f.ring.R, 72), true);
+          const c = f.ring.planet?.pos ?? [0, 0, 0];
+          ink(mine ? COL.order : col, 1, mine ? 0.55 : full ? 0.5 : look.ring);
+          // while a new course is shown, the rings step back for it
+          if ((full && !t) || look.part === 1) trace(wheel(c, f.ring.n, f.ring.R, 72), true);
+          else fading(arc(c, f.ring.n, f.ring.R, sub(f.pos, c), look.part), look.ring);
         }
         // the outline of its shape
         ink(col, 1, 0.55);

@@ -108,6 +108,8 @@
     $('acts').hidden = !acts.length;
     $('word').textContent = view.word ?? '';
     fill($('acts'), acts);
+    $('looks').hidden = !view.looks;
+    fill($('looks'), view.looks?.() ?? []);
     const say = view.say().join('\n');
     if (say !== shown) $('side').textContent = shown = say;
     const over = view.over();
