@@ -210,8 +210,8 @@ const meet = (f, to, dir, way, there, n) => {
 };
 // clear of the middle, and of every body but the one it leaves and the one it, or what it is after, is going to.
 // The path begins `after` so many ticks
-const clear = (path, to, after = 0, left = null) => {
-  const bodies = B.bodies.filter((q) => q !== to && q !== left && q !== to.past && q !== to.plan?.to && apart(path[0], bodyAt(q, B.t + after * B.tick)) > B.room * 2.5);
+const clear = (path, to, after = 0) => {
+  const bodies = B.bodies.filter((q) => q !== to && q !== to.past && q !== to.plan?.to && apart(path[0], bodyAt(q, B.t + after * B.tick)) > B.room * 2.5);
   return path.every((p, i) => {
     const r = len(p);
     return r > B.inner && r < B.outer && bodies.every((q) => Math.abs(p[2] - q.pos[2]) > B.room || apart(p, bodyAt(q, B.t + (after + i) * B.tick)) > B.room);
@@ -219,8 +219,8 @@ const clear = (path, to, after = 0, left = null) => {
 };
 // the quickest course to one side of something that the engines can manage. `was` is the course shown a moment ago,
 // which is kept for as long as it still works, so that a course never swaps for another by itself. `when` asks to be
-// there after so many ticks, `most` is the longest it may take, and `plain` leaves out the ways round things
-const course = (f, to, dir, { was, least = 0, when, most: longest = LONGEST, plain } = {}) => {
+// there after so many ticks, `most` is the longest it may take, and `plain` leaves out the ways round things, with engines no harder than `hard`
+const course = (f, to, dir, { was, least = 0, when, most: longest = LONGEST, plain, hard = 1.5 } = {}) => {
   const there = track(to, LONGEST + 1),
     way = unit(sub(to.pos, f.pos)),
     attempt = (n, bow) => {
@@ -242,7 +242,7 @@ const course = (f, to, dir, { was, least = 0, when, most: longest = LONGEST, pla
     side = cross(way, up),
     bows = [1.2, 2.2].flatMap((k) => Array.from({ length: 8 }, (_, i) => mul(add(mul(up, Math.cos((i * Math.PI) / 4)), side, Math.sin((i * Math.PI) / 4)), k * Math.max(B.inner, B.room))));
   // if there is no way within what the engines like, they push harder
-  for (const most of plain ? [B.thrust * 1.5] : [B.thrust, B.thrust * 2.2]) {
+  for (const most of plain ? [B.thrust * hard] : [B.thrust, B.thrust * 2.2]) {
     let blocked = 0;
     for (let n = Math.max(20, least); n <= longest; n += 5) {
       const T = n * B.tick;
@@ -258,10 +258,10 @@ const course = (f, to, dir, { was, least = 0, when, most: longest = LONGEST, pla
   }
   return null;
 };
-// courses for several fleets at once, that get there at the same moment if they can, and not before `least`
-const courses = (list, to, dirs, was = [], least = 0) => {
+// courses for several fleets at once, that get there at the same moment if they can
+const courses = (list, to, dirs, was = []) => {
   const all = list.map((f, i) => (f.with?.to === to ? null : course(f, to, dirs[i], { was: was[i] }))),
-    last = Math.max(least, ...all.map((c) => c?.n ?? 0));
+    last = Math.max(...all.map((c) => c?.n ?? 0));
   return all.map((c, i) => (c && c.n < last ? (course(list[i], to, dirs[i], { was: was[i], least: last }) ?? c) : c));
 };
 // a place on a course, between two of its points
@@ -292,7 +292,7 @@ const amend = (f) => {
     T = left * B.tick;
   if (left > 12 && (6 * len(p)) / T ** 2 > B.thrust * 1.5) {
     // too far to bend, so it needs a new one
-    const next = f.plan.again ? f.plan.again(f) : course(f, to, dir);
+    const next = course(f, to, dir);
     if (next) setOff(f, next);
     return;
   }

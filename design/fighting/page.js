@@ -25,23 +25,66 @@
       circle(t.x, t.y, t.star || t.fleet ? 27 : 8);
     }
     g.globalAlpha = 1;
+    place();
   };
+
+  // ---------- the little window at the end of a trip: when to get there, and sending it
+  let holding = false; // it stays where it is while you drag the time, though where they arrive moves
+  const place = () => {
+    const el = $('trip'),
+      t = view.trip?.() ?? null;
+    el.hidden = !t;
+    if (!t) return;
+    const input = $('later');
+    if ($('whither').textContent !== t.text) $('whither').textContent = t.text;
+    [input.min, input.max] = [t.low, t.most];
+    input.disabled = t.low >= t.most;
+    input.value = t.n;
+    input.setAttribute('aria-valuetext', t.text);
+    $('send').hidden = !t.can;
+    // the thumb is as wide as the marks are kept from the ends
+    const marks = t.others.map((o) => `<i class="${o.side}" style="left:calc(8px + (100% - 16px) * ${(o.n - t.low) / Math.max(1, t.most - t.low)})"></i>`).join('');
+    if ($('others').dataset.now !== marks) $('others').innerHTML = $('others').dataset.now = marks;
+    if (holding) return;
+    // beside the end of the trip, on the far side from where they come from if there is room
+    const [w, h] = [el.offsetWidth, el.offsetHeight],
+      spots = [[t.side[0], t.side[1]], [t.side[0], -t.side[1]], [-t.side[0], t.side[1]], [-t.side[0], -t.side[1]]].map(([a, b]) => [a < 0 ? t.x - w - 18 : t.x + 18, b < 0 ? t.y - h - 18 : t.y + 18]),
+      [x, y] = spots.find(([x, y]) => x > 0 && y > 0 && x + w < eye.wide && y + h < eye.high) ?? spots[0];
+    el.style.left = `${canvas.offsetLeft + Math.max(0, Math.min(eye.wide - w, x))}px`;
+    el.style.top = `${canvas.offsetTop + Math.max(0, Math.min(eye.high - h, y))}px`;
+  };
+  $('later').oninput = () => view.trip().set(+$('later').value);
+  $('later').onpointerdown = () => (holding = true);
+  addEventListener('pointerup', () => (holding = false));
+  addEventListener('pointercancel', () => (holding = false));
+  const leave = () => {
+    if (!view.confirm?.()) return false;
+    chosen.clear();
+    bars();
+    return true;
+  };
+  $('send').onclick = leave;
 
   // ---------- the mouse. Left turns the view and gives orders, right moves it, and the wheel zooms
   const tap = (x, y, more) => {
     const t = view.target(x, y, chosen),
       f = t?.fleet;
-    if (!t) view.busy?.() || chosen.clear();
+    if (!t) chosen.clear();
     else if (f?.side === 'us') {
       if (more) chosen.has(f) ? chosen.delete(f) : chosen.add(f);
       else chosen = new Set(chosen.has(f) && chosen.size === 1 ? [] : [f]);
-    } else if (chosen.size && view.send([...chosen], t) === true) chosen.clear();
+    } else if (chosen.size) {
+      acted = performance.now();
+      if (view.send([...chosen], t) === true) chosen.clear();
+    }
   };
-  let press = null,
+  let acted = 0, // when a click last gave an order
+    press = null,
     waiting = 0;
   canvas.addEventListener('pointerdown', (e) => {
     press = { x: e.offsetX, y: e.offsetY, ...eye, at: [e.offsetX, e.offsetY], pan: e.button === 2, moved: false };
-    press.aim = !!view.hold && !press.pan && chosen.size > 0 && !!view.hold(e.offsetX, e.offsetY, [...chosen]);
+    const t = view.hold && !press.pan && chosen.size && view.target(e.offsetX, e.offsetY, chosen);
+    press.aim = !!t && !!view.hold(t, e.offsetX, e.offsetY);
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -62,12 +105,11 @@
   });
   canvas.addEventListener('pointerup', (e) => {
     const did = press?.aim ? view.drop([...chosen], press.moved) : 'click';
-    if (did === true) chosen.clear();
-    else if (did === 'click' && press && !press.moved && !press.pan) {
+    if (did === 'click' && press && !press.moved && !press.pan) {
       // where a double-click goes somewhere, a click waits a moment to be sure that it is only one
       const { offsetX: x, offsetY: y, shiftKey } = e;
       clearTimeout(waiting);
-      if (view.fly && chosen.size && !view.shapes?.() && view.target(x, y, chosen)?.fleet?.side !== 'us') waiting = setTimeout(() => (tap(x, y, shiftKey), bars()), 230);
+      if (view.fly && chosen.size && !view.picks() && view.target(x, y, chosen)?.fleet?.side !== 'us') waiting = setTimeout(() => (tap(x, y, shiftKey), bars()), 230);
       else tap(x, y, shiftKey);
     }
     press = null;
@@ -75,7 +117,7 @@
   });
   canvas.addEventListener('dblclick', (e) => {
     clearTimeout(waiting);
-    const t = !(chosen.size && view.shapes?.()) && view.target(e.offsetX, e.offsetY, chosen);
+    const t = performance.now() - acted > 500 && view.target(e.offsetX, e.offsetY, chosen);
     if (t) view.fly?.(t);
   });
   canvas.addEventListener('pointercancel', () => (press = null));
@@ -102,10 +144,7 @@
       el.append(...list.map(() => Object.assign(document.createElement('button'), { type: 'button' })));
     }
     el.querySelectorAll('button').forEach((b, i) => {
-      const { name, on, set, off, main } = list[i];
-      b.disabled = !!off;
-      b.title = off || '';
-      b.classList.toggle('main', !!main);
+      const { name, on, set } = list[i];
       if (b.textContent !== name) b.textContent = name;
       if (on === undefined) b.removeAttribute('aria-pressed');
       else b.setAttribute('aria-pressed', String(on));
@@ -130,20 +169,6 @@
     $('acts').hidden = !acts.length && !view.deep;
     $('word').textContent = view.word ?? '';
     fill($('acts'), acts);
-    const when = view.when?.(chosen);
-    $('when').hidden = !when;
-    if (when) {
-      $('later').max = when.most;
-      if (document.activeElement !== $('later') || !when.held) $('later').value = when.value;
-      $('later').oninput = () => {
-        when.set(+$('later').value);
-        bars();
-      };
-      $('then').textContent = when.name;
-    }
-    $('ways').hidden = !view.ways;
-    fill($('ways'), view.ways?.() ?? []);
-    if (view.try && $('try').textContent !== view.try()) $('try').textContent = view.try();
     $('looks').hidden = !view.looks;
     fill($('looks'), view.looks?.() ?? []);
     const say = view.say().join('\n');
@@ -190,15 +215,11 @@
   addEventListener('keydown', (e) => {
     if (e.target.matches?.('button, select, a')) return;
     const l = view.leads();
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (e.key === 'Escape') view.back?.() ? bars() : chosen.size && view.deep ? (chosen.clear(), bars()) : view.out?.();
-    else if (e.key === 'Enter' && view.confirm?.()) {
-      chosen.clear();
-      bars();
-    } else if (['Backspace', 'Delete'].includes(e.key) && view.erase) {
-      e.preventDefault();
-      view.erase();
-      bars();
-    } else if (e.key === 'f' && chosen.size) view.fly?.({ fleet: [...chosen][0] });
+    else if (e.key === 'Enter') leave();
+    else if (by && e.target.id !== 'later' && view.nudge?.(by)) e.preventDefault();
+    else if (e.key === 'f' && chosen.size) view.fly?.({ fleet: [...chosen][0] });
     else if (e.key === ' ') {
       e.preventDefault();
       $('pause').click();

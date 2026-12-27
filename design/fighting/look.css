@@ -93,6 +93,47 @@ canvas {
   background: #000;
   font-size: 20px;
 }
+#trip {
+  position: absolute;
+  display: grid;
+  gap: 4px;
+  width: 214px;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--orders);
+  background: #000;
+}
+#when {
+  position: relative;
+  padding-bottom: 10px;
+}
+#when input {
+  display: block;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--orders);
+}
+/* when others get there */
+#others i {
+  position: absolute;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
+  translate: -4px;
+  rotate: 45deg;
+  background: var(--us);
+}
+#others i.them {
+  border: 1.5px solid var(--them);
+  background: none;
+}
+#send {
+  border-color: var(--orders);
+  background: var(--orders);
+  color: #000;
+  font-weight: 700;
+}
+#trip[hidden],
+#send[hidden],
 #over[hidden],
 footer > div[hidden] {
   display: none;
@@ -106,22 +147,6 @@ footer > div {
 }
 #acts {
   min-height: 34px;
-}
-#when {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  order: -1;
-}
-#when[hidden] {
-  display: none;
-}
-#when input {
-  width: 260px;
-  accent-color: #ffd92e;
-}
-#when output {
-  width: 3.5em;
 }
 footer > div:empty {
   display: none;
@@ -150,13 +175,7 @@ button[aria-pressed='true'] {
   background: var(--us);
   color: #000;
 }
-button.main {
-  border-color: #ffd92e;
-  background: #ffd92e;
-  color: #000;
-}
 button:disabled {
-  background: none;
   border-color: #6b6b6b;
   color: #8f8f8f;
   cursor: default;
@@ -204,6 +223,12 @@ button:disabled {
   canvas {
     position: static;
     height: 290px;
+  }
+  /* there is no room for it on the map */
+  #trip {
+    position: static;
+    width: 100%;
+    margin-bottom: 8px;
   }
   button,
   #acts {
