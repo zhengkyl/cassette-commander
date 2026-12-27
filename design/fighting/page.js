@@ -40,7 +40,7 @@
   let press = null,
     waiting = 0;
   canvas.addEventListener('pointerdown', (e) => {
-    press = { x: e.offsetX, y: e.offsetY, ...eye, pan: e.button === 2, moved: false };
+    press = { x: e.offsetX, y: e.offsetY, ...eye, at: [e.offsetX, e.offsetY], pan: e.button === 2, moved: false };
     const t = view.hold && !press.pan && chosen.size && view.target(e.offsetX, e.offsetY, chosen);
     press.aim = !!t && !!view.hold(t, e.offsetX, e.offsetY);
     canvas.setPointerCapture(e.pointerId);
@@ -52,6 +52,9 @@
     if (Math.hypot(dx, dy) > 6) press.moved = true;
     if (press.aim) {
       if (press.moved) view.swing(e.offsetX, e.offsetY, [...chosen]);
+    } else if (press.moved && press.pan && view.pan) {
+      view.pan(e.offsetX - press.at[0], e.offsetY - press.at[1]);
+      press.at = [e.offsetX, e.offsetY];
     } else if (press.moved && press.pan) eye.slide = [press.slide[0] + dx, press.slide[1] + dy];
     else if (press.moved) {
       eye.yaw = press.yaw + dx * 0.008;

@@ -141,9 +141,10 @@ const solve = (from, to, n, bow) => {
         V += ((g[k][i - 1] + g[k][i]) * tick) / 2;
       }
       const D = to.p[k] - from.p[k] - from.v[k] * T - X,
-        E = to.v[k] - from.v[k] - V;
-      b[k] = (12 * ((E * T) / 2 - D)) / T ** 3;
-      a[k] = E / T - (b[k] * T) / 2;
+        E = to.v ? to.v[k] - from.v[k] - V : 0;
+      // with no speed asked for at the end, the engines ease off to nothing
+      b[k] = to.v ? (12 * ((E * T) / 2 - D)) / T ** 3 : (-3 * D) / T ** 3;
+      a[k] = to.v ? E / T - (b[k] * T) / 2 : -b[k] * T;
       V = X = 0;
       for (let i = 0; i <= n; i++) {
         if (i) {
@@ -200,26 +201,35 @@ const meet = (f, to, dir, way, there, n) => {
     return { p, v: mul(square(u, way), spin(B.pull, len(p)) * len(p)) };
   }
   const v = mul(sub(there[n + 1], there[n]), 1 / B.tick);
+  // catching a fleet on its way only takes being there when it is, at any speed
+  if (B.star && fleetTo(to)) return { p: add(there[n], dir, gap(to)), v: null };
   // a battlefield is entered at its edge, already moving inwards
   return to.field ? { p: add(there[n], dir, EDGE - 3), v: add(v, dir, -2) } : { p: add(there[n], dir, gap(to)), v };
 };
-// clear of the middle, and of every body that is not where it is going or where it leaves
-const clear = (path, to) =>
-  path.every((p, i) => {
+// clear of the middle, and of every body but the one it leaves and the one it, or what it is after, is going to
+const clear = (path, to) => {
+  const bodies = B.bodies.filter((q) => q !== to && q !== to.plan?.to && apart(path[0], q.pos) > B.room * 2.5);
+  return path.every((p, i) => {
     const r = len(p);
-    return r > B.inner && r < B.outer && B.bodies.every((q) => q === to || Math.abs(p[2]) > B.room || apart(p, path[0]) < B.room * 2.5 || apart(p, bodyAt(q, B.t + i * B.tick)) > B.room);
+    return r > B.inner && r < B.outer && bodies.every((q) => Math.abs(p[2] - q.pos[2]) > B.room || apart(p, bodyAt(q, B.t + i * B.tick)) > B.room);
   });
+};
 // the quickest course to one side of something that the engines can manage. `was` is the course shown a moment ago,
-// which is kept for as long as it still works, so that a course never swaps for another by itself
-const course = (f, to, dir, { was, least = 0 } = {}) => {
+// which is kept for as long as it still works, so that a course never swaps for another by itself. `when` asks to be
+// there after so many ticks, `most` is the longest it may take, and `plain` leaves out the ways round things
+const course = (f, to, dir, { was, least = 0, when, most: longest = LONGEST, plain } = {}) => {
   const there = track(to, LONGEST + 1),
     way = unit(sub(to.pos, f.pos)),
     attempt = (n, bow) => {
       const c = solve({ p: f.pos, v: f.v }, meet(f, to, dir, way, there, n), n, bow);
       return c && clear(c.path, to) ? { ...c, n, T: n * B.tick, tick: B.tick, bow, to, dir, way } : null;
     };
+  if (when) {
+    const c = when >= 5 && when <= LONGEST && attempt(when, was?.bow ?? [0, 0, 0]);
+    if (c && c.peak < B.thrust * 2.2) return c;
+  }
   // or one much like it
-  if (was)
+  else if (was)
     for (const by of [0, 5, -5, 10, -10, 15]) {
       if (was.n + by < Math.max(20, least) || was.n + by > LONGEST) continue;
       const c = attempt(was.n + by, was.bow);
@@ -229,16 +239,16 @@ const course = (f, to, dir, { was, least = 0 } = {}) => {
     side = cross(way, up),
     bows = [1.2, 2.2].flatMap((k) => Array.from({ length: 8 }, (_, i) => mul(add(mul(up, Math.cos((i * Math.PI) / 4)), side, Math.sin((i * Math.PI) / 4)), k * Math.max(B.inner, B.room))));
   // if there is no way within what the engines like, they push harder
-  for (const most of [B.thrust, B.thrust * 2.2]) {
+  for (const most of plain ? [B.thrust * 1.5] : [B.thrust, B.thrust * 2.2]) {
     let blocked = 0;
-    for (let n = Math.max(20, least); n <= LONGEST; n += 5) {
+    for (let n = Math.max(20, least); n <= longest; n += 5) {
       const T = n * B.tick;
       // too far to go in that time, before trying to find how
       if ((4 * apart(there[n], add(f.pos, f.v, T / 2))) / T ** 2 > most * 2.7) continue;
       const straight = attempt(n, [0, 0, 0]);
       if (straight && straight.peak <= most) return straight;
       // swinging wide costs more push than going straight, so it is only worth trying when straight is blocked
-      if (straight || n < 50 || n % 10 || blocked++ > 5) continue;
+      if (straight || plain || n < 50 || n % 10 || blocked++ > 5) continue;
       const best = bows.map((b) => attempt(n, b)).filter((c) => c && c.peak <= most).sort((a, b) => a.peak - b.peak)[0];
       if (best) return best;
     }
@@ -269,16 +279,18 @@ const amend = (f) => {
     from = Math.ceil(now),
     left = n - from;
   if (left < 5) return;
-  // `there` counts from now, which falls between two points of the course
-  const ticks = Math.round(n - now),
-    end = meet(f, to, dir, way, track(to, ticks + 1), ticks),
+  // what it is going to counts its ticks from now, which falls between two points of this course
+  const ticks = Math.floor(n - now),
+    part = n - now - ticks,
+    [a, b, c] = track(to, ticks + 2).slice(ticks),
+    end = meet(f, to, dir, way, [add(mul(a, 1 - part), b, part), add(mul(b, 1 - part), c, part)], 0),
     p = sub(end.p, path[n]),
-    v = sub(end.v, vel[n]),
+    v = end.v ? sub(end.v, vel[n]) : [0, 0, 0],
     T = left * B.tick;
-  if ((6 * len(p)) / T ** 2 > B.thrust * 1.5) {
+  if (left > 12 && (6 * len(p)) / T ** 2 > B.thrust * 1.5) {
     // too far to bend, so it needs a new one
-    const c = course(f, to, dir);
-    if (c) setOff(f, c);
+    const next = course(f, to, dir);
+    if (next) setOff(f, next);
     return;
   }
   for (let i = from; i <= n; i++) {

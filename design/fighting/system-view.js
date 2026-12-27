@@ -45,8 +45,10 @@ const DUST = Array.from({ length: 260 }, () => [unit([Math.random() - 0.5, Math.
 const systemView = () => {
   let size = SIZES[1],
     spotOn = null, // what the view follows: {body} or {fleet}, or the star
-    drifting = [0, 0, 0], // how far the view still is from it
-    flying = 0, // the zoom it is going to
+    apartBy = [0, 0, 0], // how far the middle of the view is from it
+    zoom = null, // {near, on} the zoom it is going to, and what stays still on the screen meanwhile. With no `on`, the middle goes to what it follows
+    reach = new Map(), // for each enemy on its way, the soonest that the leads selected could catch it
+    battles = [], // the ones that are coming
     aiming = null, // {to, dir, off} while you hold a target, or {lift} while you raise or lower a place
     ideas = [], // [{f, c, ...}] the courses the leads selected would take
     thought = {}, // what they were for
@@ -75,46 +77,80 @@ const systemView = () => {
     if (spotOn?.body && !SYS.bodies.includes(spotOn.body)) spotOn = null;
     return spotOn?.body?.pos ?? [0, 0, 0];
   };
-  // follow something else, without a jump
+  // follow something else. That never moves the view by itself
   const follow = (what) => {
-    drifting = add(drifting, at());
+    const was = add(at(), apartBy);
     spotOn = what;
-    drifting = sub(drifting, at());
+    apartBy = sub(was, at());
   };
+  // all of it is drawn at a size that goes with the zoom, so moving the middle towards a point as much as the zoom
+  // grows keeps that point exactly where it is on the screen
   const glide = (dt) => {
-    // it closes in on what it follows faster than it zooms, so that it is there when it gets close
-    drifting = mul(drifting, Math.exp(-dt * 5));
-    if (flying) {
-      eye.near *= Math.exp(Math.log(flying / eye.near) * Math.min(1, dt * 3.2));
-      eye.slide = mul([...eye.slide, 0], Math.exp(-dt * 5)).slice(0, 2);
-      if (Math.abs(Math.log(flying / eye.near)) < 0.01) flying = 0;
+    if (zoom) {
+      const was = eye.near,
+        { near, on } = zoom,
+        done = Math.abs(Math.log(near / was)) < 0.004;
+      eye.near = done ? near : was * Math.exp(Math.log(near / was) * Math.min(1, dt * (on ? 14 : 3.4)));
+      if (on) {
+        const still = sub(on(), at());
+        apartBy = add(still, sub(apartBy, still), was / eye.near);
+        if (done) zoom = null;
+      } else {
+        const left = 1 / was - 1 / near;
+        apartBy = mul(apartBy, Math.abs(left) * near > 0.03 ? Math.min(1, Math.max(0, (1 / eye.near - 1 / near) / left)) : Math.exp(-dt * 6));
+        if (done && len(apartBy) * scale() < 1) zoom = null;
+      }
+      // up close it goes along with whatever is there, and far out with the star
+      if (close() < 0.1 && spotOn && on && near < was) follow(null);
+      const by = close() > 0.15 && !spotOn && SYS.bodies.find((b) => apart(b.pos, add(at(), apartBy)) < EDGE * 2);
+      if (by) follow({ body: by });
     }
-    eye.mid = add(at(), drifting);
+    // with everything in view the star is in the middle, and the further in, the further off it may be
+    const mid = add(at(), apartBy),
+      most = SYS.outer * (1 - 1 / Math.max(1, eye.near));
+    if (len(mid) > most && !(zoom && !zoom.on)) apartBy = sub(mul(mid, most / len(mid)), at());
+    eye.mid = add(at(), apartBy);
   };
   const fly = (t) => {
-    if (!t) return out();
-    if (!t.body && !t.fleet) return;
-    follow(t.fleet ? { fleet: t.fleet } : { body: t.body });
-    flying = CLOSE / eye.size;
+    if (t.body || t.fleet) follow(t.fleet ? { fleet: t.fleet } : { body: t.body });
+    zoom = { near: CLOSE / eye.size };
   };
   const out = () => {
     follow(null);
-    flying = 1;
+    zoom = { near: 1 };
   };
   const wheelTo = (x, y, by) => {
-    flying = 0;
-    const was = eye.near,
-      [a, b] = [x - eye.wide / 2, y - eye.high / 2];
-    eye.near = Math.max(0.7, Math.min(34 / eye.size, was * by));
-    // going in, it follows what is by the pointer
-    const t = by > 1 && close() < 0.9 ? nearest(x, y, 90) : null;
-    if (t) {
-      if ((t.body ?? t.fleet) !== (spotOn?.body ?? spotOn?.fleet)) follow(t.fleet && t.fleet.in === SYS ? { fleet: t.fleet } : { body: t.body ?? t.fleet.in.planet });
-      eye.slide = eye.slide.map((s) => s * 0.8);
-    } else if (spotOn) {
-      if (by < 1 && close() < 0.2) follow(null);
-      eye.slide = eye.slide.map((s) => s * 0.85);
-    } else eye.slide = eye.slide.map((s, i) => [a, b][i] - (([a, b][i] - s) * eye.near) / was);
+    const near = Math.max(1, Math.min(34 / eye.size, (zoom?.on ? zoom.near : eye.near) * by)),
+      z = here(),
+      m = z ? null : (nearest(x, y, 24, 'body') ?? nearest(x, y, 24)),
+      // up close, a fleet or the planet
+      o = z
+        ? within(z, () => {
+            const on = (p, r) => Math.hypot(see(p)[0] - x, see(p)[1] - y) < r;
+            return z.fleets.find((f) => on(f.pos, 26)) ?? (z.core && on([0, 0, 0], GLOBE * scale() + 24) ? z.planet : null);
+          })
+        : m && (m.body ?? (m.fleet.in === SYS ? m.fleet : m.fleet.in.planet));
+    // what is under the pointer: a planet, a fleet, or else the level it lies on
+    if (o) {
+      const last = () => (fleetTo(o) ? (o.lead.hp > 0 ? whole(o) : null) : SYS.bodies.includes(o) ? o.pos : null);
+      zoom = { near, on: () => last() ?? eye.mid };
+      // going in, it goes along with that from now on
+      if (by > 1) follow(fleetTo(o) && o.in === SYS ? { fleet: o } : { body: fleetTo(o) ? o.in.planet : o });
+    } else {
+      const p = z ? within(z, () => ground(x, y)) : ground(x, y),
+        wide = eye.wide / scale(),
+        spot = p && (z ? add(p, z.pos) : p),
+        flat = add(eye.mid, unturn([(x - eye.wide / 2) / scale(), (eye.high / 2 - y) / scale(), 0])),
+        // it moves along with what the view follows now, whatever it follows later
+        body = spotOn?.body ?? spotOn?.fleet,
+        base = () => body?.pos ?? [0, 0, 0],
+        rel = sub(spot && apart(spot, eye.mid) < wide ? spot : flat, base());
+      zoom = { near, on: () => add(base(), rel) };
+    }
+  };
+  const pan = (dx, dy) => {
+    zoom = null;
+    apartBy = add(apartBy, unturn([-dx / scale(), dy / scale(), 0]));
   };
   // draws, or works something out, with a battlefield's own middle as the middle
   const within = (z, act) => {
@@ -127,9 +163,10 @@ const systemView = () => {
   };
 
   // ---------- what is under the pointer
-  const nearest = (x, y, room) => {
+  const nearest = (x, y, room, kind) => {
     let best = null;
     for (const m of marks) {
+      if (kind && !m[kind]) continue;
       const d = Math.hypot(m.x - x, m.y - y) - (m.fleet ? 3 : 0);
       if (d < room) [best, room] = [m, d];
     }
@@ -157,8 +194,32 @@ const systemView = () => {
         return p && len(p) < 12 && len(p) > 4 ? { to: { pos: p }, z, x, y } : null;
       });
     for (const to of places(SYS)) if (dot(to)) return dot(to);
+    // a battle that is coming can be joined, at the time it starts
+    if (close() < 0.5)
+      for (const b of battles) {
+        const [a, c] = see(b.pos);
+        if (Math.hypot(a - x, c - y) < 16) return { to: b.to, ...(b.to.field ? { body: b.to } : { fleet: b.to, when: SYS.t + b.left }), battle: b, x: a, y: c };
+      }
     const m = nearest(x, y, 24);
     if (m) return { ...m, to: m.body ?? m.fleet };
+    // the way an enemy is going is as good to point at as the enemy: that is where to meet it
+    let on = null,
+      d = 14;
+    if (close() < 0.5)
+      for (const e of SYS.fleets) {
+        const first = reach.get(e)?.n;
+        if (e.side === 'us' || !e.plan || !first) continue;
+        const now = (SYS.t - e.plan.since) / SYS.tick;
+        for (let i = 0; i < e.plan.path.length - 1 - now; i += 2) {
+          const [a, c] = see(onCourse(e.plan, now + i).p),
+            far = Math.hypot(a - x, c - y);
+          if (far < d) [on, d] = [{ e, i: Math.max(i, first), now }, far];
+        }
+      }
+    if (on) {
+      const [a, c] = see(onCourse(on.e.plan, on.now + on.i).p);
+      return { fleet: on.e, to: on.e, when: SYS.t + on.i * SYS.tick, x: a, y: c };
+    }
     const p = close() < 0.5 && ground(x, y);
     return p && len(p) < SYS.lane[1] && len(p) > SYS.lane[0] ? { to: { pos: p }, x, y } : null;
   };
@@ -196,7 +257,8 @@ const systemView = () => {
       go = list.filter((f) => f.in !== to.field),
       ghosts = go.map(outside),
       dirs = to.field ? ghosts.map((f) => entry(f, to)) : spread(ghosts, to),
-      cs = courses(ghosts, to, dirs, go.map(old));
+      when = t.when && Math.round((t.when - SYS.t) / SYS.tick),
+      cs = when > 0 ? ghosts.map((f, i) => course(f, to, dirs[i], { when, was: old(go[i]) })) : courses(ghosts, to, dirs, go.map(old));
     return go.map((f, i) => {
       const c = cs[i] ?? passage(f, to, dirs[i]);
       return { f, z: SYS, to, dir: dirs[i], c, next: to !== t.to ? { to: t.to, dir: dirs[i] } : null };
@@ -204,7 +266,7 @@ const systemView = () => {
   };
   // what was shown is what happens
   const go = (list, t, dir) => {
-    const plans = thought.to === t.to && ideas.length ? ideas : offer(list, t, dir, []);
+    const plans = thought.to === t.to && thought.when === t.when && ideas.length ? ideas : offer(list, t, dir, []);
     for (const { f, z, to, dir, c, next } of plans) {
       if (z !== SYS) {
         within(z, () => order(f, to, dir, c));
@@ -228,6 +290,25 @@ const systemView = () => {
   };
 
   // ---------- the whole system
+  // a ring shared out by who is stronger
+  const shares = (x, y, r, { us, them }, wide, a, dash = []) => {
+    ink(COL.them, wide, a, dash);
+    circle(x, y, r);
+    ink('#000', wide + 1, a);
+    circle(x, y, r, us / (us + them));
+    ink(COL.us, wide, a, dash);
+    circle(x, y, r, us / (us + them));
+  };
+  // seconds, at the speed time goes now
+  const soon = (secs) => `${Math.max(1, Math.round(secs / pace()))} s`;
+  const drawComing = (b, a) => {
+    const [x, y] = see(b.pos);
+    if (x !== x) return;
+    shares(x, y, 11, b.sides, 2.4, a, [3, 2]);
+    ink('#fff', 1, a);
+    g.fillText(soon(b.left), x + 16, y - 7);
+    taken.push([x - 12, y - 12, 24, 24]);
+  };
   const mark = (f, x, y, chosen, a) => {
     ink(COL[f.side], 1.5, a);
     g.beginPath();
@@ -258,6 +339,17 @@ const systemView = () => {
         const l = ahead(f),
           { to } = f.plan;
         trace(l.map(see));
+        // the stretch where it can be caught, from the soonest on
+        const first = reach.get(f)?.n;
+        if (first && a) {
+          const rest = l.slice(first).map(see),
+            [x, y] = rest[0] ?? [NaN, NaN];
+          ink(COL.them, 2.4, a);
+          trace(rest);
+          ink(COL.order, 2, a);
+          line([x - 5, y - 5], [x + 5, y + 5]);
+          line([x - 5, y + 5], [x + 5, y - 5]);
+        }
         if (full) {
           beads(l);
           if (!fleetTo(to) && !to.body) {
@@ -291,14 +383,8 @@ const systemView = () => {
       if (!a) continue;
       // a fight is a ring that is shared out by who is stronger there
       const r = 17,
-        [u, t] = ['us', 'them'].map((s) => weight(fleetsIn(z, s)) + (z.core?.own === s && z.core.hp > 0 ? 6 : 0));
-      if (fought(z)) {
-        const beat = 1 + 0.12 * Math.sin(performance.now() / 160);
-        ink(COL.them, 3, a);
-        circle(x, y, r * beat);
-        ink(COL.us, 3, a);
-        circle(x, y, r * beat, u / (u + t));
-      }
+        [us, them] = ['us', 'them'].map((s) => weight(fleetsIn(z, s)) + (z.core?.own === s && z.core.hp > 0 ? 6 : 0));
+      if (fought(z)) shares(x, y, r * (1 + 0.12 * Math.sin(performance.now() / 160)), { us, them }, 3, a);
       // who is there, yours first
       ['us', 'them'].forEach((s, row) => {
         const l = fleetsIn(z, s),
@@ -469,8 +555,8 @@ const systemView = () => {
     begin: () => {
       openSystem(size);
       Object.assign(eye, { deep: true, far: 1100 * size.k, near: 1, slide: [0, 0] });
-      [spotOn, flying, aiming, ideas, thought, marks] = [null, 0, null, [], {}, []];
-      drifting = [0, 0, 0];
+      [spotOn, zoom, aiming, ideas, thought, marks, battles, reach] = [null, null, null, [], {}, [], [], new Map()];
+      apartBy = [0, 0, 0];
     },
     step: (dt) => passTime(dt * pace()),
     glide,
@@ -480,6 +566,7 @@ const systemView = () => {
     fly,
     out,
     wheel: wheelTo,
+    pan,
     send: (list, t) => go(list, t),
     // holding an enemy fleet or planet up close picks the side to come in from. The ball goes along with it, so that
     // the side you picked stays picked
@@ -512,12 +599,11 @@ const systemView = () => {
     looks: () => SIZES.map((s) => ({ name: s.name, on: s === size, set: () => ((size = s), 'restart') })),
     say: () => {
       const c = ideas.filter((i) => i.c),
-        far = ideas.some((i) => i.z === SYS),
-        secs = c.length && Math.round(Math.max(...c.map((i) => i.c.T)));
+        secs = c.length && Math.max(...c.map((i) => i.c.T));
       return [
         `Planets ${fields().filter((z) => z.core?.own === 'us').length} to ${fields().filter((z) => z.core?.own === 'them').length}`,
         `Time ×${pace() < 9.5 ? Math.round(pace() * 2) / 2 : Math.round(pace())}`,
-        ...(secs ? [`${secs} s away${far && pace() > 1.4 ? `, ${Math.max(1, Math.round(secs / pace()))} s at this speed` : ''}`] : ideas.length && !ideas.every((i) => i.on) ? ['No way there from here yet'] : []),
+        ...(secs ? [`${soon(secs)} away`] : ideas.length && !ideas.every((i) => i.on) ? ['No way there from here yet'] : []),
       ];
     },
 
@@ -534,20 +620,32 @@ const systemView = () => {
 
       // what an order would do is shown for what you point at, unless they are on their way there already
       B = SYS;
-      const list = [...chosen],
-        under = aiming ?? (hover ? target(...hover, chosen) : null),
+      const list = [...chosen];
+      battles = coming();
+      // one enemy at a time, since it takes a moment to work out
+      const who = list.map((f) => f.name).join(),
+        moving = SYS.fleets.filter((e) => e.side !== 'us' && e.plan);
+      for (const e of reach.keys()) if (!moving.includes(e) || reach.get(e).who !== who) reach.delete(e);
+      for (const r of reach.values()) if (r.n) r.n = Math.max(1, Math.round((r.at - SYS.t) / SYS.tick));
+      const next = close() < 0.5 && list.length ? moving.sort((d, e) => (reach.get(d)?.t ?? 0) - (reach.get(e)?.t ?? 0))[0] : null;
+      if (next && performance.now() - (reach.get(next)?.t ?? 0) > 250) {
+        const n = soonest(next, list, reach.get(next)?.n);
+        reach.set(next, { n, at: SYS.t + n * SYS.tick, t: performance.now(), who });
+      }
+      const under = aiming ?? (hover ? target(...hover, chosen) : null),
         yours = under?.fleet?.side === 'us',
         same = under && list.every((f) => f.plan?.to === under.to || (f.in === SYS && f.plan && f.next?.to === under.to) || (under.body && !under.z && f.in === under.body.field)),
         t = under && !under.lift && !yours && list.length && (aiming || !same) ? under : null;
       if (t) {
         // the same courses as a moment ago for as long as they work, so that they do not swap about
-        const key = [t.to.name, !!t.z, ...list.map((f) => f.name)].join(),
+        const key = [t.to.name, !!t.z, t.when && Math.round(t.when / SYS.tick / 4), ...list.map((f) => f.name)].join(),
           kept = t.to.name && key === thought.key,
           now = performance.now(),
           turned = aiming?.dir && thought.dir && between(aiming.dir, thought.dir) > 0.5;
+        thought.when = t.when;
         if (!kept || turned || now - thought.t > 90) {
           ideas = offer(list, t, aiming?.dir, kept && !turned ? ideas : []);
-          thought = { key, to: t.to, t: now, dir: turned || !thought.dir || !kept ? aiming?.dir : thought.dir };
+          thought = { key, to: t.to, when: t.when, t: now, dir: turned || !thought.dir || !kept ? aiming?.dir : thought.dir };
         }
       } else {
         ideas = [];
@@ -580,6 +678,7 @@ const systemView = () => {
           circle(e[0], e[1], 7);
         });
       }
+      if (a) for (const b of battles) drawComing(b, a);
       if (t?.z && (t.fleet || (t.core && t.core.own !== 'us')))
         within(t.z, () => {
           // what it is aimed at gets there by its own way

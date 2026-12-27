@@ -8,7 +8,7 @@ const BATTLE = {
   id: 'system',
   name: 'Inside a system',
   idea: 'Every planet is its own battlefield, and a system is mostly empty space between them. Zoom out to send fleets from one to another. Zoom in to pick shapes and sides. Time runs faster the further out you are, and slows a little while you have a fight on.',
-  try: 'Double-click a planet, a fleet or a fight to go there, and press Escape to go back. Click to send the fleets you have selected. Up close, press on an enemy and drag to pick the side you come in from. Fleets fight by themselves until you do.',
+  try: 'Double-click a planet, a fleet or a fight to go there, and press Escape to go back. Click to send the fleets you have selected. A yellow cross on the way of an enemy is the soonest you can catch it. Click there or anywhere further along to meet it. Dashed rings are battles that are coming, and other fleets can join them.',
 };
 const ORBITS = [
     { name: 'I', R: 62, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },
@@ -88,6 +88,9 @@ const enter = (f, body) => {
   f.next = null;
   f.stay = false;
   shift(f, body.field);
+  // whatever speed it came with, it pulls up for the fight
+  if (len(f.v) > 3) f.v = mul(unit(f.v), 3);
+  circleRound(f);
   if (body.field.pull) f.ring.R = 7;
   if (next && (next.to.core || body.field.fleets.includes(next.to))) order(f, next.to, next.dir);
   B = SYS;
@@ -100,9 +103,11 @@ const landfall = (f, to, dir) => {
     const body = { name: '', body: true, adrift: true, pos: to.pos, v: to.v, pull: 0 };
     body.field = battlefield({ planet: body, pull: 0, inner: 0, lane: [3, 9], pos: to.pos, v: to.v });
     SYS.bodies.push(body);
+    // whoever flies close by is caught in it too
+    const near = SYS.fleets.filter((g) => g !== f && g !== to && apart(g.pos, to.pos) < EDGE * 2);
     enter(to, body);
     f.next = { to, dir };
-    enter(f, body);
+    for (const g of [f, ...near]) enter(g, body);
   } else circleRound(f);
 };
 // what it was going to has gone somewhere else
@@ -130,6 +135,42 @@ const dispatch = (f, to, dir, planned = passage(f, to, dir), next = null) => {
   B = SYS;
   f.next = planned.to === to ? next : { to, dir: planned.dir };
   return order(f, planned.to, planned.dir, planned);
+};
+
+// how many ticks from now a fleet that is on its way could first be caught by all of a list, or null. `was` is the
+// answer a moment ago, to begin from
+const soonest = (e, list, was) => {
+  B = SYS;
+  if (!e.plan) return null;
+  const left = Math.floor(e.plan.path.length - 1 - (SYS.t - e.plan.since) / SYS.tick) - 6;
+  let n = 0;
+  for (const f of list) {
+    const g = outside(f),
+      c = course(g, e, entry(g, e), { least: Math.max(n, Math.min(left, was ? was - 12 : 0)), most: left, plain: true });
+    if (!c) return null;
+    n = c.n;
+  }
+  return n || null;
+};
+// the battles that are coming: where, in how many seconds, how strong each side will be, and what an order to join is about
+const coming = () => {
+  const found = [];
+  for (const f of SYS.fleets) {
+    if (!f.plan || f.plan.alone) continue;
+    const { to, path, since } = f.plan,
+      { field } = to,
+      left = since + (path.length - 1) * SYS.tick - SYS.t,
+      also = (side) => SYS.fleets.filter((g) => g.side === side && g.plan?.to === to),
+      foes = field ? [...foesIn(field, f.side), ...also(other(f.side))] : fleetTo(to) ? [to] : [],
+      guns = field?.core?.own === other(f.side) ? 6 : 0;
+    if (!foes.length && !guns) continue;
+    const old = found.find((b) => b.to === to),
+      sides = { [f.side]: weight(also(f.side)) + (field ? weight(fleetsIn(field, f.side)) : 0), [other(f.side)]: weight(foes) + guns };
+    // several on their way to one place make one battle, from when the first gets there
+    if (!old) found.push({ to, left, pos: path.at(-1), sides });
+    else if (left < old.left) Object.assign(old, { left, pos: path.at(-1) });
+  }
+  return found.filter((b) => !b.to.field || !fought(b.to.field));
 };
 
 const settleFields = () => {
