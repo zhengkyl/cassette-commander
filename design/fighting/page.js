@@ -31,7 +31,7 @@
   const tap = (x, y, more) => {
     const t = view.target(x, y, chosen),
       f = t?.fleet;
-    if (!t) chosen.clear();
+    if (!t) view.busy?.() || chosen.clear();
     else if (f?.side === 'us') {
       if (more) chosen.has(f) ? chosen.delete(f) : chosen.add(f);
       else chosen = new Set(chosen.has(f) && chosen.size === 1 ? [] : [f]);
@@ -41,8 +41,7 @@
     waiting = 0;
   canvas.addEventListener('pointerdown', (e) => {
     press = { x: e.offsetX, y: e.offsetY, ...eye, at: [e.offsetX, e.offsetY], pan: e.button === 2, moved: false };
-    const t = view.hold && !press.pan && chosen.size && view.target(e.offsetX, e.offsetY, chosen);
-    press.aim = !!t && !!view.hold(t, e.offsetX, e.offsetY, [...chosen]);
+    press.aim = !!view.hold && !press.pan && chosen.size > 0 && !!view.hold(e.offsetX, e.offsetY, [...chosen]);
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -68,7 +67,7 @@
       // where a double-click goes somewhere, a click waits a moment to be sure that it is only one
       const { offsetX: x, offsetY: y, shiftKey } = e;
       clearTimeout(waiting);
-      if (view.fly && chosen.size && view.target(x, y, chosen)?.fleet?.side !== 'us') waiting = setTimeout(() => (tap(x, y, shiftKey), bars()), 230);
+      if (view.fly && chosen.size && !view.shapes?.() && view.target(x, y, chosen)?.fleet?.side !== 'us') waiting = setTimeout(() => (tap(x, y, shiftKey), bars()), 230);
       else tap(x, y, shiftKey);
     }
     press = null;
@@ -76,7 +75,7 @@
   });
   canvas.addEventListener('dblclick', (e) => {
     clearTimeout(waiting);
-    const t = view.target(e.offsetX, e.offsetY, chosen);
+    const t = !(chosen.size && view.shapes?.()) && view.target(e.offsetX, e.offsetY, chosen);
     if (t) view.fly?.(t);
   });
   canvas.addEventListener('pointercancel', () => (press = null));
@@ -103,13 +102,18 @@
       el.append(...list.map(() => Object.assign(document.createElement('button'), { type: 'button' })));
     }
     el.querySelectorAll('button').forEach((b, i) => {
-      const { name, on, set } = list[i];
+      const { name, on, set, off, main } = list[i];
+      b.disabled = !!off;
+      b.title = off || '';
+      b.classList.toggle('main', !!main);
       if (b.textContent !== name) b.textContent = name;
       if (on === undefined) b.removeAttribute('aria-pressed');
       else b.setAttribute('aria-pressed', String(on));
-      b.onclick = () => {
+      b.onclick = (e) => {
         if (set() === 'restart') restart();
         bars();
+        // after a click the keys are for the map again
+        if (e.detail) b.blur();
       };
     });
   };
@@ -137,6 +141,9 @@
       };
       $('then').textContent = when.name;
     }
+    $('ways').hidden = !view.ways;
+    fill($('ways'), view.ways?.() ?? []);
+    if (view.try && $('try').textContent !== view.try()) $('try').textContent = view.try();
     $('looks').hidden = !view.looks;
     fill($('looks'), view.looks?.() ?? []);
     const say = view.say().join('\n');
@@ -184,7 +191,14 @@
     if (e.target.matches?.('button, select, a')) return;
     const l = view.leads();
     if (e.key === 'Escape') view.back?.() ? bars() : chosen.size && view.deep ? (chosen.clear(), bars()) : view.out?.();
-    else if (e.key === 'f' && chosen.size) view.fly?.({ fleet: [...chosen][0] });
+    else if (e.key === 'Enter' && view.confirm?.()) {
+      chosen.clear();
+      bars();
+    } else if (['Backspace', 'Delete'].includes(e.key) && view.erase) {
+      e.preventDefault();
+      view.erase();
+      bars();
+    } else if (e.key === 'f' && chosen.size) view.fly?.({ fleet: [...chosen][0] });
     else if (e.key === ' ') {
       e.preventDefault();
       $('pause').click();

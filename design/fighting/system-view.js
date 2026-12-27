@@ -61,7 +61,8 @@ const systemView = () => {
     later = [], // the marks of where things will be
     // the planet they swing past on the way. `at` is when, in ticks, and `on` is while you choose that, by sliding the
     // planet along its orbit. Once you pull away from the orbit you are choosing where they go from there
-    via = null;
+    via = null,
+    editing = true; // whether clicks shape a path that you send yourself, or send fleets straight away
 
   const scale = () => eye.size * eye.near,
     // how far in the view is, from 0 where fleets are marks to 1 where they are ships
@@ -294,9 +295,9 @@ const systemView = () => {
       return go.map((f, i) => ({ f, z: SYS, to, dir: dirs[i], c: approach(f, via.body, together), next: null }));
     }
     const straight = via && !when ? courses(ghosts, to, dirs) : [],
-      cs = via ? swings(go, via.body, to, dirs, via.at, when) : when > 0 ? ghosts.map((f, i) => course(f, to, dirs[i], { when, was: old(go[i]) })) : courses(ghosts, to, dirs, go.map(old), ahead.held);
+      cs = editing ? chains(go, [{ to, at: when ?? 0 }]) : via ? swings(go, via.body, to, dirs, via.at, when) : when > 0 ? ghosts.map((f, i) => course(f, to, dirs[i], { when, was: old(go[i]) })) : courses(ghosts, to, dirs, go.map(old), ahead.held);
     return go.map((f, i) => {
-      const c = cs[i] ?? (via ? null : passage(f, to, dirs[i]));
+      const c = cs[i] ?? (via || editing ? null : passage(f, to, dirs[i]));
       return { f, z: SYS, to, dir: dirs[i], c, straight: straight[i], next: to !== t.to ? { to: t.to, dir: dirs[i] } : null };
     });
   };
@@ -413,6 +414,19 @@ const systemView = () => {
     circle(x, y, 10);
     ink('#fff', 1, a);
     g.fillText(`${body.name}, ${soon(n * SYS.tick)}`, x + 15, y + 19);
+  };
+  const draft = drafting({ scale, soon: (secs) => soon(secs), drawPass });
+  // a path is shaped far out, but once there is one, it can be worked on from anywhere
+  const drawing = () => editing && draft.busy();
+  const shaping = () => editing && (close() < 0.5 || draft.busy());
+  const choosing = (chosen) => !!aiming || (chosen.size > 0 && (close() < 0.5 || (editing && draft.changed())));
+  // what a click would add to the path. Your own fleets are not in the way of that
+  const added = (x, y) => {
+    if (close() > 0.5) return null;
+    const t = target(x, y, new Set());
+    if (t?.fleet?.side !== 'us' || (!draft.changed() && Math.hypot(t.x - x, t.y - y) < 12)) return t;
+    const pos = ground(x, y);
+    return pos && { to: { pos }, x, y };
   };
   const drawComing = (b, a) => {
     const [x, y] = see(b.pos);
@@ -672,6 +686,7 @@ const systemView = () => {
     deep: true,
     points: () => Array.from({ length: 24 }, (_, i) => mul(flat((i / 24) * TAU), 300 * size.k)),
     begin: () => {
+      draft.drop();
       openSystem(size);
       Object.assign(eye, { deep: true, far: 1100 * size.k, near: 1, slide: [0, 0] });
       [spotOn, zoom, aiming, ideas, thought, marks, battles, reach, later, via] = [null, null, null, [], {}, [], [], new Map(), [], null];
@@ -679,22 +694,54 @@ const systemView = () => {
       apartBy = [0, 0, 0];
     },
     step: (dt, chosen) => {
-      routing = !!aiming || (chosen.size > 0 && close() < 0.5);
+      routing = choosing(chosen);
       flowing = routing ? Math.max(0, flowing - dt * 6) : Math.min(1, flowing + dt * 3);
       if (flowing) passTime(dt * pace() * flowing);
     },
     glide,
     over: () => SYS.over,
     leads: () => fleets().filter((f) => f.side === 'us').sort((a, b) => FORCES.findIndex((x) => x[1] === a.name) - FORCES.findIndex((x) => x[1] === b.name)),
-    target: (x, y, chosen) => (via ? beyond([x, y], chosen) : target(x, y, chosen)),
+    target: (x, y, chosen) => (chosen.size && shaping() ? added(x, y) : via ? beyond([x, y], chosen) : target(x, y, chosen)),
     fly,
     out,
     wheel: wheelTo,
     pan,
-    send: (list, t) => go(list, t),
+    send: (list, t) => {
+      if (!shaping()) return go(list, t);
+      draft.sync(list);
+      draft.insert(t);
+    },
+    // a path that is not sent yet is not lost by a click on nothing
+    busy: () => draft.changed(),
+    shapes: () => editing,
+    confirm: () => editing && draft.send(),
+    erase: () => editing && draft.remove(),
+    try: () => HOW[editing ? 'edit' : 'send'],
+    ways: () =>
+      [
+        ['Shape a path, then send', true],
+        ['Click to send', false],
+      ].map(([name, on]) => ({
+        name,
+        on: editing === on,
+        set: () => {
+          editing = on;
+          via = null;
+          ahead.held = 0;
+          draft.drop();
+        },
+      })),
     // holding an enemy fleet or planet up close picks the side to come in from. The ball goes along with it, so that
     // the side you picked stays picked
-    hold: (t, x, y, list) => {
+    hold: (x, y, list) => {
+      if (shaping()) {
+        draft.sync(list);
+        if (draft.press(x, y)) return true;
+        if (close() < 0.5) return null;
+      }
+      const chosen = new Set(list),
+        t = via ? beyond([x, y], chosen) : target(x, y, chosen);
+      if (!t) return null;
       if (close() < 0.5 && !t.lift) {
         // pulling on a planet swings past it. A planet they are already at has nothing to swing past
         const again = via?.on,
@@ -708,6 +755,7 @@ const systemView = () => {
       return aiming;
     },
     swing: (x, y, list) => {
+      if (shaping() && !aiming) return draft.pull(x, y);
       if (via) {
         ahead.held = 0;
         return (via.held = [x, y]);
@@ -720,6 +768,7 @@ const systemView = () => {
     },
     // says 'click' if it was only that, and true if they were sent
     drop: (list, moved) => {
+      if (shaping() && !aiming) return draft.release();
       if (via) {
         const { held, again } = via,
           t = moved && beyond(held, new Set(list));
@@ -736,6 +785,14 @@ const systemView = () => {
       if (!t.lift) go(list, t, t.dir);
     },
     acts: (chosen) => {
+      if (chosen.size && shaping() && draft.busy()) {
+        const wrong = draft.trouble();
+        return [
+          ...(draft.changed() ? [{ name: 'Send', main: true, off: wrong, set: () => draft.send() && chosen.clear() }] : []),
+          ...draft.acts(),
+          { name: 'Cancel', set: () => draft.undo() || chosen.clear() },
+        ];
+      }
       const first = [...chosen][0],
         away = first && !(here() && first.in === here());
       return [
@@ -749,16 +806,18 @@ const systemView = () => {
     },
     // the time you look ahead to, for the slider: how far along it is, and what it says. With a swing it is when to go by
     when: (chosen) =>
-      routing && via
+      chosen.size && shaping() && draft.busy()
+        ? draft.when()
+        : routing && via
         ? { value: via.n, most: LONGEST - 20, held: true, name: soon(via.n * SYS.tick), set: (n) => (via.at = n) }
-        : routing && chosen.size && close() < 0.5
+        : routing && chosen.size && close() < 0.5 && !editing
         ? { value: ahead.held || ahead.to, most: LONGEST, held: !!ahead.held, name: ahead.to || ahead.held ? soon((ahead.held || ahead.to) * SYS.tick) : 'Now', set: (n) => (ahead.held = Math.max(0, n)) }
         : null,
     // forgets the swing, if there is one
     back: () => {
       const was = via;
       via = null;
-      return !!was;
+      return !!was || (editing && draft.changed() && draft.undo());
     },
     looks: () => SIZES.map((s) => ({ name: s.name, on: s === size, set: () => ((size = s), 'restart') })),
     say: () => {
@@ -767,11 +826,13 @@ const systemView = () => {
       return [
         `Planets ${fields().filter((z) => z.core?.own === 'us').length} to ${fields().filter((z) => z.core?.own === 'them').length}`,
         flowing ? `Time ×${Math.round(pace() * 2) / 2}` : 'Time stopped while you choose',
+        ...(drawing() && draft.trouble() ? [draft.trouble()] : drawing() && draft.failed() ? ['No way there from here'] : []),
         ...(secs ? (routing ? [] : [`${soon(secs)} away`]) : ideas.length && !ideas.every((i) => i.on) ? ['No way there from here yet'] : []),
       ];
     },
 
     draw: (chosen, hover) => {
+      routing = choosing(chosen);
       marks = [];
       const near = close(),
         a = 1 - near;
@@ -797,7 +858,10 @@ const systemView = () => {
         reach.set(next, { n, at: SYS.t + n * SYS.tick, when: SYS.t, t: performance.now(), who });
       }
       if (via && (!list.length || close() > 0.5 || list.some((f) => f.in === via.body.field))) via = null;
-      const under = via ? beyond(via.held ?? hover, chosen) : (aiming ?? (hover ? target(...hover, chosen) : null)),
+      if (editing) draft.sync(list);
+      const drawn = list.length > 0 && editing && draft.busy(),
+        more = drawn && hover ? added(...hover) : null;
+      const under = drawn ? aiming : editing && !aiming && hover && close() < 0.5 ? target(...hover, new Set()) : via ? beyond(via.held ?? hover, chosen) : (aiming ?? (hover ? target(...hover, chosen) : null)),
         yours = under?.fleet?.side === 'us',
         same = under && list.every((f) => f.plan?.to === under.to || (f.in === SYS && f.plan && f.next?.to === under.to) || (under.body && !under.z && f.in === under.body.field)),
         t = under && !under.lift && !yours && list.length && (aiming || via || !same) ? under : null;
@@ -822,7 +886,7 @@ const systemView = () => {
       if (routing && list.length && a) {
         // it looks ahead to when you would get there, once the pointer rests on something for a moment
         const ways = ideas.filter((i) => i.c && i.z === SYS),
-          n = ahead.held || Math.max(0, ...ways.map((i) => i.c.n)),
+          n = drawn ? draft.focus(hover) : ahead.held || Math.max(0, ...ways.map((i) => i.c.n)),
           now = performance.now();
         if (n && n !== ahead.next) [ahead.next, ahead.since] = [n, now];
         // an enemy on its way is caught in passing
@@ -831,7 +895,8 @@ const systemView = () => {
         ahead.at += (ahead.to - ahead.at) * (Math.abs(ahead.to - ahead.at) < 0.3 ? 1 : 0.16);
         const thrown = ways.filter((i) => via && !via.on && i.c.pass && ahead.at - i.c.pass.n > 6),
           key = [Math.round(ahead.at), ahead.passing, ...thrown.map((i) => [i.c.pass.body.name, i.c.pass.n]), ...list.map((f) => f.name)].join();
-        if (key !== ahead.key && ahead.at > 5) {
+        if (drawn) [ahead.key, ahead.edge] = ['', []];
+        else if (key !== ahead.key && ahead.at > 5) {
           ahead.key = key;
           ahead.edge = [...list.map((f) => ({ line: reachIn(f, ahead.at, ahead.passing), faint: thrown.length > 0 })), ...thrown.map((i) => ({ line: reachPast(i.c, ahead.at, ahead.passing) }))];
         }
@@ -840,7 +905,7 @@ const systemView = () => {
         ahead = { to: 0, at: 0, held: 0, edge: [], key: '' };
         later = [];
       }
-      drawSystem(chosen, !!t, a);
+      drawSystem(chosen, !!t || drawn, a);
       const names = near ? SYS.bodies.filter((b) => {
         const [x, y] = see(b.pos),
           r = EDGE * scale() * 1.3;
@@ -881,6 +946,7 @@ const systemView = () => {
         if (!c.to.past) g.fillText(soon(c.T) + (straight ? (won ? `, ${Math.abs(won)} s ${won > 0 ? 'sooner' : 'later'}` : ', no sooner') : ''), x + (right ? 12 : -12), y - 12);
         g.textAlign = 'left';
       }
+      if (drawn) draft.draw(hover, more);
       if (t?.z && (t.fleet || (t.core && t.core.own !== 'us')))
         within(t.z, () => {
           // what it is aimed at gets there by its own way

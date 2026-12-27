@@ -150,7 +150,13 @@ button[aria-pressed='true'] {
   background: var(--us);
   color: #000;
 }
+button.main {
+  border-color: #ffd92e;
+  background: #ffd92e;
+  color: #000;
+}
 button:disabled {
+  background: none;
   border-color: #6b6b6b;
   color: #8f8f8f;
   cursor: default;

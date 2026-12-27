@@ -8,7 +8,12 @@ const BATTLE = {
   id: 'system',
   name: 'Inside a system',
   idea: 'Every planet is its own battlefield, and a system is mostly empty space between them. Zoom out to send fleets from one to another. Zoom in to pick shapes and sides. Time runs faster the further out you are, and slows a little while you have a fight on.',
-  try: 'Select a fleet and time stops while you pick where it goes. Point at something and the hollow marks show where everything will be when you get there. The yellow outline is everywhere else you could be by then. To swing past a planet, press on it and drag. Along its orbit picks when to go by, and pulling away picks where to go after that. A yellow cross is the soonest you can catch an enemy. Double-click to go somewhere, and press Escape to go back.',
+  try: '',
+};
+// how to give orders, in both ways of doing it
+const HOW = {
+  edit: 'Select a fleet and time stops. Every click adds a point to its path. Drag a point to move it, press on the path to add one in between, and pull on the round handles to bend it. Drag a point onto a planet to swing past it. Point at the path to see where everything will be by then, and use the slider to pass a point later. Nothing happens until you press Send or Enter. Select a fleet again to change its path.',
+  send: 'Select a fleet and time stops while you pick where it goes. Point at something and the hollow marks show where everything will be when you get there. The yellow outline is everywhere else you could be by then. To swing past a planet, press on it and drag. Along its orbit picks when to go by, and pulling away picks where to go after that. A yellow cross is the soonest you can catch an enemy. Double-click to go somewhere, and press Escape to go back.',
 };
 const ORBITS = [
     { name: 'I', R: 62, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },
@@ -140,16 +145,19 @@ const dispatch = (f, to, dir, planned = passage(f, to, dir), next = null) => {
 // ---------- swinging past a planet. Its pull turns a fleet without costing any push, less the faster it goes by, and
 // throws it on harder than its engines could. That is more than a real planet would do, so that it is worth planning
 const FLING = 2.5; // how hard the throw is, against the engines
+// going by a planet: how fast the planet goes there, how the fleet goes `by` as the planet sees it, and the `most` it can turn
+const passing = (body, pos, speed) => {
+  const v = mul(cross([0, 0, 1], pos), body.turn),
+    by = sub(speed, v),
+    gentle = 2 * Math.sqrt(SYS.thrust * 62 * SYS.size.k);
+  return { body, pos, v, by, most: 2 * Math.asin(1 / (1 + (len(by) / gentle) ** 2)) };
+};
 // how a fleet comes to a planet it swings past, `at` ticks from now or as soon after as it can. `aside` is where it goes by
 const approach = (f, body, at = 0, aside = [0, 0, 0]) => {
   B = SYS;
   const c = course(outside(f), { ...body, field: null, past: body }, aside, { least: at, plain: true });
   if (!c) return null;
-  const pos = c.path[c.n],
-    v = mul(cross([0, 0, 1], pos), body.turn),
-    by = sub(c.vel[c.n], v), // how it goes by, as the planet sees it
-    gentle = 2 * Math.sqrt(SYS.thrust * 62 * SYS.size.k);
-  return { ...c, pass: { body, n: c.n, pos, v, by, most: 2 * Math.asin(1 / (1 + (len(by) / gentle) ** 2)) } };
+  return { ...c, pass: { n: c.n, ...passing(body, c.path[c.n], c.vel[c.n]) } };
 };
 // the speed it leaves with that is best for getting to a place with a speed, or with any if that is null
 const leaving = ({ pos, v, by, most }, end, T) => {
@@ -180,8 +188,8 @@ const swing = (f, body, to, dir, { at = 0, least = 0 } = {}) => {
       v = leaving(pass, end, T);
     if (effort(pass.pos, v, end, T) > SYS.thrust * FLING) continue;
     // it goes by on the far side from where it turns to
-    first = approach(f, body, n, mul(unit(sub(first.vel[n], v)), EDGE)) ?? first;
-    if (first.n !== n) return null;
+    const past = approach(f, body, n, mul(unit(sub(first.vel[n], v)), EDGE));
+    if (past?.n === n) first = past;
     const next = solve({ p: first.path[n], v }, end, m, [0, 0, 0]);
     if (!next || !clear(next.path, to, n)) continue;
     const vel = [...first.vel, ...next.vel.slice(1)];

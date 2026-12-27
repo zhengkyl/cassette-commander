@@ -210,8 +210,8 @@ const meet = (f, to, dir, way, there, n) => {
 };
 // clear of the middle, and of every body but the one it leaves and the one it, or what it is after, is going to.
 // The path begins `after` so many ticks
-const clear = (path, to, after = 0) => {
-  const bodies = B.bodies.filter((q) => q !== to && q !== to.past && q !== to.plan?.to && apart(path[0], bodyAt(q, B.t + after * B.tick)) > B.room * 2.5);
+const clear = (path, to, after = 0, left = null) => {
+  const bodies = B.bodies.filter((q) => q !== to && q !== left && q !== to.past && q !== to.plan?.to && apart(path[0], bodyAt(q, B.t + after * B.tick)) > B.room * 2.5);
   return path.every((p, i) => {
     const r = len(p);
     return r > B.inner && r < B.outer && bodies.every((q) => Math.abs(p[2] - q.pos[2]) > B.room || apart(p, bodyAt(q, B.t + (after + i) * B.tick)) > B.room);
@@ -292,7 +292,7 @@ const amend = (f) => {
     T = left * B.tick;
   if (left > 12 && (6 * len(p)) / T ** 2 > B.thrust * 1.5) {
     // too far to bend, so it needs a new one
-    const next = course(f, to, dir);
+    const next = f.plan.again ? f.plan.again(f) : course(f, to, dir);
     if (next) setOff(f, next);
     return;
   }
