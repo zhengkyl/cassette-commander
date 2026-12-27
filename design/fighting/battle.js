@@ -200,18 +200,21 @@ const meet = (f, to, dir, way, there, n) => {
       u = unit(p);
     return { p, v: mul(square(u, way), spin(B.pull, len(p)) * len(p)) };
   }
+  // a planet is swung past at any speed
+  if (to.past) return { p: add(there[n], dir), v: null };
   const v = mul(sub(there[n + 1], there[n]), 1 / B.tick);
   // catching a fleet on its way only takes being there when it is, at any speed
   if (B.star && fleetTo(to)) return { p: add(there[n], dir, gap(to)), v: null };
   // a battlefield is entered at its edge, already moving inwards
   return to.field ? { p: add(there[n], dir, EDGE - 3), v: add(v, dir, -2) } : { p: add(there[n], dir, gap(to)), v };
 };
-// clear of the middle, and of every body but the one it leaves and the one it, or what it is after, is going to
-const clear = (path, to) => {
-  const bodies = B.bodies.filter((q) => q !== to && q !== to.plan?.to && apart(path[0], q.pos) > B.room * 2.5);
+// clear of the middle, and of every body but the one it leaves and the one it, or what it is after, is going to.
+// The path begins `after` so many ticks
+const clear = (path, to, after = 0) => {
+  const bodies = B.bodies.filter((q) => q !== to && q !== to.past && q !== to.plan?.to && apart(path[0], bodyAt(q, B.t + after * B.tick)) > B.room * 2.5);
   return path.every((p, i) => {
     const r = len(p);
-    return r > B.inner && r < B.outer && bodies.every((q) => Math.abs(p[2] - q.pos[2]) > B.room || apart(p, bodyAt(q, B.t + i * B.tick)) > B.room);
+    return r > B.inner && r < B.outer && bodies.every((q) => Math.abs(p[2] - q.pos[2]) > B.room || apart(p, bodyAt(q, B.t + (after + i) * B.tick)) > B.room);
   });
 };
 // the quickest course to one side of something that the engines can manage. `was` is the course shown a moment ago,

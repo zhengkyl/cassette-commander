@@ -58,7 +58,10 @@ const systemView = () => {
     // how far ahead you are looking, in ticks. It goes to when you would get to what you point at, and stays there until
     // you point at something else. `held` is a time you picked yourself, `edge` is everywhere in reach by then
     ahead = { to: 0, at: 0, held: 0, edge: [], key: '' },
-    later = []; // the marks of where things will be
+    later = [], // the marks of where things will be
+    // the planet they swing past on the way. `at` is when, in ticks, and `on` is while you choose that, by sliding the
+    // planet along its orbit. Once you pull away from the orbit you are choosing where they go from there
+    via = null;
 
   const scale = () => eye.size * eye.near,
     // how far in the view is, from 0 where fleets are marks to 1 where they are ships
@@ -234,6 +237,24 @@ const systemView = () => {
     return p && len(p) < SYS.lane[1] && len(p) > SYS.lane[0] ? { to: { pos: p }, x, y } : null;
   };
 
+  // what you point at while a swing is planned: when to go by, or where to go after
+  const beyond = (p, chosen) => {
+    const spotAt = (i) => see(bodyAt(via.body, SYS.t + i * SYS.tick)),
+      gone = (i) => Math.hypot(spotAt(i)[0] - p[0], spotAt(i)[1] - p[1]),
+      room = Math.max(8, Math.min(16, eye.wide / 60));
+    if (!p) via.on = true;
+    else if (via.held && via.on) {
+      let best = 0;
+      for (let i = 0; i < LONGEST - 20; i++) if (gone(i) < gone(best)) best = i;
+      via.on = gone(best) < room;
+      if (via.on) via.at = best;
+    } else via.on = gone(via.n) < room; // having left the orbit, it takes going back to the planet to slide it again
+    if (!via.on && via.n) via.at = via.n;
+    if (via.on) return { to: via.body, body: via.body, x: spotAt(via.at)[0], y: spotAt(via.at)[1] };
+    const t = target(...p, chosen);
+    return t?.to === via.body ? null : t;
+  };
+
   // ---------- orders. The first fleet comes in from the side you pick, and the others spread out round the far side
   const spread = (list, to, dir) => {
     if (!fleetTo(to) && !to.core) {
@@ -267,15 +288,20 @@ const systemView = () => {
       go = list.filter((f) => f.in !== to.field),
       ghosts = go.map(outside),
       dirs = to.field ? ghosts.map((f) => entry(f, to)) : spread(ghosts, to),
-      when = t.when && Math.round((t.when - SYS.t) / SYS.tick),
-      cs = when > 0 ? ghosts.map((f, i) => course(f, to, dirs[i], { when, was: old(go[i]) })) : courses(ghosts, to, dirs, go.map(old), ahead.held);
+      when = t.when && Math.round((t.when - SYS.t) / SYS.tick);
+    if (via?.on) {
+      const together = Math.max(...go.map((f) => approach(f, via.body, via.at)?.n ?? 0));
+      return go.map((f, i) => ({ f, z: SYS, to, dir: dirs[i], c: approach(f, via.body, together), next: null }));
+    }
+    const straight = via && !when ? courses(ghosts, to, dirs) : [],
+      cs = via ? swings(go, via.body, to, dirs, via.at, when) : when > 0 ? ghosts.map((f, i) => course(f, to, dirs[i], { when, was: old(go[i]) })) : courses(ghosts, to, dirs, go.map(old), ahead.held);
     return go.map((f, i) => {
-      const c = cs[i] ?? passage(f, to, dirs[i]);
-      return { f, z: SYS, to, dir: dirs[i], c, next: to !== t.to ? { to: t.to, dir: dirs[i] } : null };
+      const c = cs[i] ?? (via ? null : passage(f, to, dirs[i]));
+      return { f, z: SYS, to, dir: dirs[i], c, straight: straight[i], next: to !== t.to ? { to: t.to, dir: dirs[i] } : null };
     });
   };
   // which order this is, whatever way it is pointed at
-  const about = (list, t) => [t.to.name || t.to.pos.map((x) => Math.round(x * scale())), !!t.z, t.when && Math.round(t.when / SYS.tick / 4), ahead.held, ...list.map((f) => f.name)].join();
+  const about = (list, t) => [t.to.name || t.to.pos.map((x) => Math.round(x * scale())), !!t.z, t.when && Math.round(t.when / SYS.tick / 4), ahead.held, via && [via.body.name, via.at, via.on], ...list.map((f) => f.name)].join();
   // what was shown is what happens
   const go = (list, t, dir) => {
     const plans = thought.key === about(list, t) && ideas.length ? ideas : offer(list, t, dir, []);
@@ -293,6 +319,7 @@ const systemView = () => {
     }
     ideas = [];
     thought = {};
+    if (sent) via = null;
     // across the system, a fleet that has been sent off is done with
     return sent && !t.z;
   };
@@ -323,12 +350,14 @@ const systemView = () => {
       t = SYS.t + n * SYS.tick,
       there = new Map();
     later = [];
-    ink(COL.order, 1.2, 0.7 * a, [2, 4]);
-    for (const e of ahead.edge) trace(e.map(see), true);
-    for (const e of ahead.edge) {
+    // going straight there steps back for what a swing can do
+    for (const { line, faint } of ahead.edge) {
+      ink(COL.order, 1.2, (faint ? 0.35 : 0.7) * a, [2, 4]);
+      trace(line.map(see), true);
+      if (faint) continue;
       g.globalAlpha = 0.05 * a;
       g.beginPath();
-      for (const p of e) g.lineTo(...see(p).slice(0, 2));
+      for (const p of line) g.lineTo(...see(p).slice(0, 2));
       g.fill();
     }
     const hollow = (f, x, y) => {
@@ -351,7 +380,8 @@ const systemView = () => {
         [x, y] = see(p),
         // the stretch of its orbit until then
         part = Array.from({ length: 17 }, (_, i) => see(bodyAt(b, SYS.t + (i / 16) * n * SYS.tick)));
-      if (b.adrift) continue;
+      // the planet of a swing stays where it is passed
+      if (b.adrift || b === via?.body) continue;
       ink(COL.planet, 1.2, 0.45 * a);
       trace(part);
       ink(b.field.core.own ? COL[b.field.core.own] : COL.planet, 1.5, 0.9 * a, [3, 3]);
@@ -362,6 +392,27 @@ const systemView = () => {
       const l = [...b.field.fleets.filter((f) => !chosen.has(f)), ...(there.get(b) ?? [])];
       l.forEach((f, i) => hollow(f, x + (i - (l.length - 1) / 2) * 13, y + 20));
     }
+  };
+  // a planet where it will be when a fleet goes by, and the ways it can throw it from there
+  const drawPass = ({ body, n, pos, v, by, most }, a) => {
+    const [x, y] = see(pos),
+      long = 64 / scale(),
+      level = Math.atan2(by[1], by[0]),
+      ways = Array.from({ length: 21 }, (_, i) => see(add(pos, unit(add(v, flat(level + (i / 10 - 1) * most), len(by))), long)));
+    ink(COL.order, 1, 0.14 * a);
+    g.beginPath();
+    g.moveTo(x, y);
+    for (const [p, q] of ways) g.lineTo(p, q);
+    g.fill();
+    ink(COL.order, 1.2, 0.6 * a);
+    trace([[x, y], ...ways], true);
+    ink(COL.planet, 2, a);
+    trace(Array.from({ length: 25 }, (_, i) => see(bodyAt(body, SYS.t + (i / 24) * n * SYS.tick))));
+    spot(x, y, 6);
+    ink(COL.order, 2, a);
+    circle(x, y, 10);
+    ink('#fff', 1, a);
+    g.fillText(`${body.name}, ${soon(n * SYS.tick)}`, x + 15, y + 19);
   };
   const drawComing = (b, a) => {
     const [x, y] = see(b.pos);
@@ -414,8 +465,14 @@ const systemView = () => {
         }
         if (full) {
           beads(l);
+          const { pass, since } = f.plan;
+          if (pass && since + pass.n * SYS.tick > SYS.t) {
+            ink(COL.planet, 1.5, 0.9, [3, 3]);
+            circle(...see(pass.pos).slice(0, 2), 8);
+          }
           if (!fleetTo(to) && !to.body) {
             const p = see(to.pos);
+            ink(COL.order);
             spot(p[0], p[1], 5);
             ink(COL.order, 1, 0.6, [3, 4]);
             line(p, see([to.pos[0], to.pos[1], 0]));
@@ -434,7 +491,7 @@ const systemView = () => {
       const big = GLOBE * scale() * q;
       marks.push({ body: b, x, y });
       if (z.core && b.field !== here()) {
-        ink(COL.planet);
+        ink(COL.planet, 1, b === via?.body ? 0.4 : 1);
         spot(x, y, Math.max(4, big));
         taken.push([x - 12, y - 12, 24, 24]);
         if (z.core.own) {
@@ -617,7 +674,7 @@ const systemView = () => {
     begin: () => {
       openSystem(size);
       Object.assign(eye, { deep: true, far: 1100 * size.k, near: 1, slide: [0, 0] });
-      [spotOn, zoom, aiming, ideas, thought, marks, battles, reach, later] = [null, null, null, [], {}, [], [], new Map(), []];
+      [spotOn, zoom, aiming, ideas, thought, marks, battles, reach, later, via] = [null, null, null, [], {}, [], [], new Map(), [], null];
       ahead = { to: 0, at: 0, held: 0, edge: [], key: '' };
       apartBy = [0, 0, 0];
     },
@@ -629,7 +686,7 @@ const systemView = () => {
     glide,
     over: () => SYS.over,
     leads: () => fleets().filter((f) => f.side === 'us').sort((a, b) => FORCES.findIndex((x) => x[1] === a.name) - FORCES.findIndex((x) => x[1] === b.name)),
-    target,
+    target: (x, y, chosen) => (via ? beyond([x, y], chosen) : target(x, y, chosen)),
     fly,
     out,
     wheel: wheelTo,
@@ -637,19 +694,43 @@ const systemView = () => {
     send: (list, t) => go(list, t),
     // holding an enemy fleet or planet up close picks the side to come in from. The ball goes along with it, so that
     // the side you picked stays picked
-    hold: (t, x, y) => {
+    hold: (t, x, y, list) => {
+      if (close() < 0.5 && !t.lift) {
+        // pulling on a planet swings past it. A planet they are already at has nothing to swing past
+        const again = via?.on,
+          body = again ? via.body : !via && t.body;
+        if (!body || body.adrift || list.some((f) => f.in === body.field)) return null;
+        via = { at: 0, n: 0, on: true, ...(again ? via : {}), body, again, held: [x, y] };
+        return via;
+      }
       if (t.lift) return (aiming = { lift: t.lift, z: t.z, from: t.lift.pos[2], y });
       if (t.z && ((t.fleet && t.fleet.side !== 'us') || (t.core && t.core.own !== 'us'))) aiming = { ...t, dir: null, off: [x - t.x, y - t.y], from: [x, y] };
       return aiming;
     },
     swing: (x, y, list) => {
+      if (via) {
+        ahead.held = 0;
+        return (via.held = [x, y]);
+      }
       if (!aiming.lift) return (aiming.dir = pointing([x - aiming.from[0] + aiming.off[0], y - aiming.from[1] + aiming.off[1]]));
       const to = aiming.lift,
         most = aiming.z ? 9 : 200 * size.k;
       to.pos = [to.pos[0], to.pos[1], Math.max(-most, Math.min(most, aiming.from + (aiming.y - y) / (scale() * Math.max(0.3, Math.cos(eye.tilt)))))];
       for (const f of list) if (f.plan?.to === to) within(f.in, () => amend(f));
     },
-    drop: (list) => {
+    // says 'click' if it was only that, and true if they were sent
+    drop: (list, moved) => {
+      if (via) {
+        const { held, again } = via,
+          t = moved && beyond(held, new Set(list));
+        via.held = null;
+        if (!moved && !again) {
+          via = null;
+          return 'click';
+        }
+        // let go of on its orbit, the planet waits there until you click where to go
+        return !!t && !via.on && go(list, t);
+      }
       const t = aiming;
       aiming = null;
       if (!t.lift) go(list, t, t.dir);
@@ -662,14 +743,23 @@ const systemView = () => {
         ...(away ? [{ name: `Go to ${first.name}`, set: () => fly({ fleet: first }) }] : []),
         ...(eye.near > 1.3 ? [{ name: 'Zoom out', set: out }] : []),
         ...(routing && first ? [{ name: 'Cancel', set: () => chosen.clear() }] : []),
+        ...(via ? [{ name: 'Go straight', set: () => (via = null) }] : []),
         ...(ahead.held ? [{ name: 'As soon as possible', set: () => (ahead.held = 0) }] : []),
       ];
     },
-    // the time you look ahead to, for the slider: how far along it is, and what it says
+    // the time you look ahead to, for the slider: how far along it is, and what it says. With a swing it is when to go by
     when: (chosen) =>
-      routing && chosen.size && close() < 0.5
+      routing && via
+        ? { value: via.n, most: LONGEST - 20, held: true, name: soon(via.n * SYS.tick), set: (n) => (via.at = n) }
+        : routing && chosen.size && close() < 0.5
         ? { value: ahead.held || ahead.to, most: LONGEST, held: !!ahead.held, name: ahead.to || ahead.held ? soon((ahead.held || ahead.to) * SYS.tick) : 'Now', set: (n) => (ahead.held = Math.max(0, n)) }
         : null,
+    // forgets the swing, if there is one
+    back: () => {
+      const was = via;
+      via = null;
+      return !!was;
+    },
     looks: () => SIZES.map((s) => ({ name: s.name, on: s === size, set: () => ((size = s), 'restart') })),
     say: () => {
       const c = ideas.filter((i) => i.c),
@@ -706,10 +796,11 @@ const systemView = () => {
         const n = soonest(next, list, reach.get(next)?.n);
         reach.set(next, { n, at: SYS.t + n * SYS.tick, when: SYS.t, t: performance.now(), who });
       }
-      const under = aiming ?? (hover ? target(...hover, chosen) : null),
+      if (via && (!list.length || close() > 0.5 || list.some((f) => f.in === via.body.field))) via = null;
+      const under = via ? beyond(via.held ?? hover, chosen) : (aiming ?? (hover ? target(...hover, chosen) : null)),
         yours = under?.fleet?.side === 'us',
         same = under && list.every((f) => f.plan?.to === under.to || (f.in === SYS && f.plan && f.next?.to === under.to) || (under.body && !under.z && f.in === under.body.field)),
-        t = under && !under.lift && !yours && list.length && (aiming || !same) ? under : null;
+        t = under && !under.lift && !yours && list.length && (aiming || via || !same) ? under : null;
       if (t) {
         // the same courses as a moment ago for as long as they work, so that they do not swap about
         const key = about(list, t),
@@ -720,6 +811,7 @@ const systemView = () => {
         if (!kept || turned || (now - thought.t > 90 && (SYS.t !== thought.at || aiming))) {
           ideas = offer(list, t, aiming?.dir, kept && !turned ? ideas : []);
           thought = { key, at: SYS.t, t: now, dir: turned || !thought.dir || !kept ? aiming?.dir : thought.dir };
+          if (via?.on) via.n = Math.max(0, ...ideas.map((i) => i.c?.n ?? 0));
         }
       } else {
         ideas = [];
@@ -734,11 +826,15 @@ const systemView = () => {
           now = performance.now();
         if (n && n !== ahead.next) [ahead.next, ahead.since] = [n, now];
         // an enemy on its way is caught in passing
-        if (ways.length) ahead.passing = ways.some((i) => i.c.to.plan);
+        if (ways.length) ahead.passing = ways.some((i) => i.c.to.plan || i.c.to.past);
         if (n && now - ahead.since > (ahead.held ? 0 : 110)) ahead.to = n;
         ahead.at += (ahead.to - ahead.at) * (Math.abs(ahead.to - ahead.at) < 0.3 ? 1 : 0.16);
-        const key = [Math.round(ahead.at), ahead.passing, ...list.map((f) => f.name)].join();
-        if (key !== ahead.key && ahead.at > 5) [ahead.key, ahead.edge] = [key, list.map((f) => reachIn(f, ahead.at, ahead.passing))];
+        const thrown = ways.filter((i) => via && !via.on && i.c.pass && ahead.at - i.c.pass.n > 6),
+          key = [Math.round(ahead.at), ahead.passing, ...thrown.map((i) => [i.c.pass.body.name, i.c.pass.n]), ...list.map((f) => f.name)].join();
+        if (key !== ahead.key && ahead.at > 5) {
+          ahead.key = key;
+          ahead.edge = [...list.map((f) => ({ line: reachIn(f, ahead.at, ahead.passing), faint: thrown.length > 0 })), ...thrown.map((i) => ({ line: reachPast(i.c, ahead.at, ahead.passing) }))];
+        }
         if (ahead.at > 5) drawLater(chosen, a * Math.min(1, ahead.at / 25));
       } else if (!list.length) {
         ahead = { to: 0, at: 0, held: 0, edge: [], key: '' };
@@ -759,6 +855,9 @@ const systemView = () => {
           for (const x of f.ships) drawShip(x, f.side);
         }
 
+      const passed = via && (ideas.find((i) => i.c?.pass)?.c.pass ?? via.last);
+      if (passed && a) drawPass(passed, a);
+      if (via) via.last = passed;
       for (const { z, c } of ideas) {
         if (!c) continue;
         within(z, () => {
@@ -773,11 +872,13 @@ const systemView = () => {
       // when they would get there
       const far = ideas.filter((i) => i.c && i.z === SYS);
       if (far.length && a) {
-        const { c } = far.reduce((d, e) => (d.c.n > e.c.n ? d : e)),
-          [x, y] = see(c.path.at(-1));
+        const { c, straight } = far.reduce((d, e) => (d.c.n > e.c.n ? d : e)),
+          [x, y] = see(c.path.at(-1)),
+          won = straight ? Math.round((straight.T - c.T) / pace()) : 0,
+          right = x < eye.wide / 2;
         ink(COL.order, 1, a);
-        g.textAlign = 'right';
-        g.fillText(soon(c.T), x - 12, y - 8);
+        g.textAlign = right ? 'left' : 'right';
+        if (!c.to.past) g.fillText(soon(c.T) + (straight ? (won ? `, ${Math.abs(won)} s ${won > 0 ? 'sooner' : 'later'}` : ', no sooner') : ''), x + (right ? 12 : -12), y - 12);
         g.textAlign = 'left';
       }
       if (t?.z && (t.fleet || (t.core && t.core.own !== 'us')))

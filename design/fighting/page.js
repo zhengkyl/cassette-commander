@@ -42,7 +42,7 @@
   canvas.addEventListener('pointerdown', (e) => {
     press = { x: e.offsetX, y: e.offsetY, ...eye, at: [e.offsetX, e.offsetY], pan: e.button === 2, moved: false };
     const t = view.hold && !press.pan && chosen.size && view.target(e.offsetX, e.offsetY, chosen);
-    press.aim = !!t && !!view.hold(t, e.offsetX, e.offsetY);
+    press.aim = !!t && !!view.hold(t, e.offsetX, e.offsetY, [...chosen]);
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -62,8 +62,9 @@
     }
   });
   canvas.addEventListener('pointerup', (e) => {
-    if (press?.aim) view.drop([...chosen]);
-    else if (press && !press.moved && !press.pan) {
+    const did = press?.aim ? view.drop([...chosen], press.moved) : 'click';
+    if (did === true) chosen.clear();
+    else if (did === 'click' && press && !press.moved && !press.pan) {
       // where a double-click goes somewhere, a click waits a moment to be sure that it is only one
       const { offsetX: x, offsetY: y, shiftKey } = e;
       clearTimeout(waiting);
@@ -182,7 +183,7 @@
   addEventListener('keydown', (e) => {
     if (e.target.matches?.('button, select, a')) return;
     const l = view.leads();
-    if (e.key === 'Escape') chosen.size && view.deep ? (chosen.clear(), bars()) : view.out?.();
+    if (e.key === 'Escape') view.back?.() ? bars() : chosen.size && view.deep ? (chosen.clear(), bars()) : view.out?.();
     else if (e.key === 'f' && chosen.size) view.fly?.({ fleet: [...chosen][0] });
     else if (e.key === ' ') {
       e.preventDefault();

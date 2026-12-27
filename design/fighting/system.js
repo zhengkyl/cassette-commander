@@ -8,7 +8,7 @@ const BATTLE = {
   id: 'system',
   name: 'Inside a system',
   idea: 'Every planet is its own battlefield, and a system is mostly empty space between them. Zoom out to send fleets from one to another. Zoom in to pick shapes and sides. Time runs faster the further out you are, and slows a little while you have a fight on.',
-  try: 'Select a fleet and time stops while you pick where it goes. Point at something and the hollow marks show where everything will be when you get there. The yellow outline is everywhere else you could be by then. Drag the time to arrive later. A yellow cross is the soonest you can catch an enemy. Double-click to go somewhere, and press Escape to go back.',
+  try: 'Select a fleet and time stops while you pick where it goes. Point at something and the hollow marks show where everything will be when you get there. The yellow outline is everywhere else you could be by then. To swing past a planet, press on it and drag. Along its orbit picks when to go by, and pulling away picks where to go after that. A yellow cross is the soonest you can catch an enemy. Double-click to go somewhere, and press Escape to go back.',
 };
 const ORBITS = [
     { name: 'I', R: 62, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },
@@ -137,6 +137,69 @@ const dispatch = (f, to, dir, planned = passage(f, to, dir), next = null) => {
   return order(f, planned.to, planned.dir, planned);
 };
 
+// ---------- swinging past a planet. Its pull turns a fleet without costing any push, less the faster it goes by, and
+// throws it on harder than its engines could. That is more than a real planet would do, so that it is worth planning
+const FLING = 2.5; // how hard the throw is, against the engines
+// how a fleet comes to a planet it swings past, `at` ticks from now or as soon after as it can. `aside` is where it goes by
+const approach = (f, body, at = 0, aside = [0, 0, 0]) => {
+  B = SYS;
+  const c = course(outside(f), { ...body, field: null, past: body }, aside, { least: at, plain: true });
+  if (!c) return null;
+  const pos = c.path[c.n],
+    v = mul(cross([0, 0, 1], pos), body.turn),
+    by = sub(c.vel[c.n], v), // how it goes by, as the planet sees it
+    gentle = 2 * Math.sqrt(SYS.thrust * 62 * SYS.size.k);
+  return { ...c, pass: { body, n: c.n, pos, v, by, most: 2 * Math.asin(1 / (1 + (len(by) / gentle) ** 2)) } };
+};
+// the speed it leaves with that is best for getting to a place with a speed, or with any if that is null
+const leaving = ({ pos, v, by, most }, end, T) => {
+  const d = sub(end.p, pos),
+    want = end.v ? sub(mul(d, 2 / T), end.v) : mul(d, 1 / T);
+  return add(v, towards(unit(by), unit(sub(want, v)), most), len(by));
+};
+// the hardest push on the way from one place and speed to another
+const effort = (p, v, end, T) => {
+  const D = sub(sub(end.p, p), mul(v, T));
+  if (!end.v) return (3 * len(D)) / T ** 2;
+  const E = sub(end.v, v),
+    b = mul(sub(mul(E, T / 2), D), 12 / T ** 3),
+    a = add(mul(E, 1 / T), b, -T / 2);
+  return Math.max(len(a), len(add(a, b, T)));
+};
+// a course past a planet to something else, that takes at least so many ticks
+const swing = (f, body, to, dir, { at = 0, least = 0 } = {}) => {
+  let first = approach(f, body, at);
+  if (!first) return null;
+  const { n, pass } = first,
+    there = track(to, LONGEST + 1).slice(n),
+    way = unit(sub(there[0], pass.pos));
+  for (let m = Math.max(5, least - n); n + m <= LONGEST; m += m < 20 ? 1 : 3) {
+    const T = m * SYS.tick,
+      side = to.field ? unit(add(unit(sub(pass.pos, there[m])), [0, 0, f.lift])) : dir,
+      end = meet(null, to, side, way, there, m),
+      v = leaving(pass, end, T);
+    if (effort(pass.pos, v, end, T) > SYS.thrust * FLING) continue;
+    // it goes by on the far side from where it turns to
+    first = approach(f, body, n, mul(unit(sub(first.vel[n], v)), EDGE)) ?? first;
+    if (first.n !== n) return null;
+    const next = solve({ p: first.path[n], v }, end, m, [0, 0, 0]);
+    if (!next || !clear(next.path, to, n)) continue;
+    const vel = [...first.vel, ...next.vel.slice(1)];
+    vel[n] = mul(add(first.vel[n], v), 0.5);
+    return { ...first, path: [...first.path, ...next.path.slice(1)], vel, n: n + m, T: (n + m) * SYS.tick, to, dir: side, way };
+  }
+  return null;
+};
+// several fleets that go by together and get there together
+const swings = (list, body, to, dirs, at, least = 0) => {
+  const go = (at, least) => list.map((f, i) => swing(f, body, to, dirs[i], { at, least })),
+    last = (cs, of) => Math.max(...cs.map((c) => (c ? of(c) : 0))),
+    first = go(at, least);
+  if (list.length === 1) return first;
+  const together = go(last(first, (c) => c.pass.n), least);
+  return go(last(together, (c) => c.pass.n), last(together, (c) => c.n));
+};
+
 // how many ticks from now a fleet that is on its way could first be caught by all of a list, or null. `was` is the
 // answer a moment ago, to begin from
 const soonest = (e, list, was) => {
@@ -173,29 +236,31 @@ const coming = () => {
   return found.filter((b) => !b.to.field || !fought(b.to.field));
 };
 
-// the edge of everywhere on the level that a fleet could be after n ticks, at rest there or `passing` through. It leaves the pull of the star out, which
-// hardly matters over such distances
-const reachIn = (f, n, passing) => {
-  B = SYS;
-  const g = outside(f),
-    T = n * SYS.tick,
-    middle = add(g.pos, g.v, passing ? T : T / 2),
-    can = (p) => {
-      // passing through, the push fades away on the way there
-      if (passing) return (3 * len(sub(sub(p, g.pos), mul(g.v, T)))) / T ** 2 <= SYS.thrust;
-      const { v } = meet(g, { pos: p }, [0, 0, 0], unit(sub(p, g.pos)), null, 0),
-        D = sub(sub(p, g.pos), mul(g.v, T)),
-        E = sub(v, g.v),
-        b = mul(sub(mul(E, T / 2), D), 12 / T ** 3),
-        a = add(mul(E, 1 / T), b, -T / 2);
-      return Math.max(len(a), len(add(a, b, T))) <= SYS.thrust;
-    };
-  middle[2] = 0;
-  return Array.from({ length: 60 }, (_, i) => {
+// the edge of everywhere on the level that passes a test, going out from a place that does
+const edge = (middle, can) =>
+  Array.from({ length: 60 }, (_, i) => {
     const d = flat((i / 60) * 2 * Math.PI);
     let [near, far] = [0, SYS.outer * 2];
     for (let k = 0; k < 14; k++) can(add(middle, d, (near + far) / 2)) ? (near = (near + far) / 2) : (far = (near + far) / 2);
     return add(middle, d, near);
+  });
+// everywhere that a fleet could be after n ticks, at rest there or `passing` through. It leaves the pull of the star
+// out, which hardly matters over such distances
+const reachIn = (f, n, passing) => {
+  B = SYS;
+  const { pos, v } = outside(f),
+    T = n * SYS.tick,
+    [x, y] = add(pos, v, passing ? T : T / 2);
+  return edge([x, y, 0], (p) => effort(pos, v, passing ? { p, v: null } : meet(null, { pos: p }, [0, 0, 0], unit(sub(p, pos))), T) <= SYS.thrust);
+};
+// and the same by swinging past a planet
+const reachPast = ({ pass }, n, passing) => {
+  B = SYS;
+  const T = (n - pass.n) * SYS.tick,
+    [x, y] = add(pass.pos, add(pass.v, pass.by), passing ? T : T / 2);
+  return edge([x, y, 0], (p) => {
+    const end = passing ? { p, v: null } : meet(null, { pos: p }, [0, 0, 0], unit(sub(p, pass.pos)));
+    return effort(pass.pos, leaving(pass, end, T), end, T) <= SYS.thrust * FLING;
   });
 };
 
