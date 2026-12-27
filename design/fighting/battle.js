@@ -255,10 +255,10 @@ const course = (f, to, dir, { was, least = 0, when, most: longest = LONGEST, pla
   }
   return null;
 };
-// courses for several fleets at once, that get there at the same moment if they can
-const courses = (list, to, dirs, was = []) => {
+// courses for several fleets at once, that get there at the same moment if they can, and not before `least`
+const courses = (list, to, dirs, was = [], least = 0) => {
   const all = list.map((f, i) => (f.with?.to === to ? null : course(f, to, dirs[i], { was: was[i] }))),
-    last = Math.max(0, ...all.map((c) => c?.n ?? 0));
+    last = Math.max(least, ...all.map((c) => c?.n ?? 0));
   return all.map((c, i) => (c && c.n < last ? (course(list[i], to, dirs[i], { was: was[i], least: last }) ?? c) : c));
 };
 // a place on a course, between two of its points

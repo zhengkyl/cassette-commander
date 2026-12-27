@@ -8,7 +8,7 @@ const BATTLE = {
   id: 'system',
   name: 'Inside a system',
   idea: 'Every planet is its own battlefield, and a system is mostly empty space between them. Zoom out to send fleets from one to another. Zoom in to pick shapes and sides. Time runs faster the further out you are, and slows a little while you have a fight on.',
-  try: 'Select a fleet and time stops while you pick where it goes. A click sends it, and time goes on. A yellow cross on the way of an enemy is the soonest you can catch it, and you can meet it there or anywhere further along. Dashed rings are battles that are coming, and other fleets can join them. Double-click to go somewhere, and press Escape to go back.',
+  try: 'Select a fleet and time stops while you pick where it goes. Point at something and the hollow marks show where everything will be when you get there. The yellow outline is everywhere else you could be by then. Drag the time to arrive later. A yellow cross is the soonest you can catch an enemy. Double-click to go somewhere, and press Escape to go back.',
 };
 const ORBITS = [
     { name: 'I', R: 62, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },
@@ -171,6 +171,32 @@ const coming = () => {
     else if (left < old.left) Object.assign(old, { left, pos: path.at(-1) });
   }
   return found.filter((b) => !b.to.field || !fought(b.to.field));
+};
+
+// the edge of everywhere on the level that a fleet could be after n ticks, at rest there or `passing` through. It leaves the pull of the star out, which
+// hardly matters over such distances
+const reachIn = (f, n, passing) => {
+  B = SYS;
+  const g = outside(f),
+    T = n * SYS.tick,
+    middle = add(g.pos, g.v, passing ? T : T / 2),
+    can = (p) => {
+      // passing through, the push fades away on the way there
+      if (passing) return (3 * len(sub(sub(p, g.pos), mul(g.v, T)))) / T ** 2 <= SYS.thrust;
+      const { v } = meet(g, { pos: p }, [0, 0, 0], unit(sub(p, g.pos)), null, 0),
+        D = sub(sub(p, g.pos), mul(g.v, T)),
+        E = sub(v, g.v),
+        b = mul(sub(mul(E, T / 2), D), 12 / T ** 3),
+        a = add(mul(E, 1 / T), b, -T / 2);
+      return Math.max(len(a), len(add(a, b, T))) <= SYS.thrust;
+    };
+  middle[2] = 0;
+  return Array.from({ length: 60 }, (_, i) => {
+    const d = flat((i / 60) * 2 * Math.PI);
+    let [near, far] = [0, SYS.outer * 2];
+    for (let k = 0; k < 14; k++) can(add(middle, d, (near + far) / 2)) ? (near = (near + far) / 2) : (far = (near + far) / 2);
+    return add(middle, d, near);
+  });
 };
 
 const settleFields = () => {

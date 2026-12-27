@@ -125,6 +125,17 @@
     $('acts').hidden = !acts.length && !view.deep;
     $('word').textContent = view.word ?? '';
     fill($('acts'), acts);
+    const when = view.when?.(chosen);
+    $('when').hidden = !when;
+    if (when) {
+      $('later').max = when.most;
+      if (document.activeElement !== $('later') || !when.held) $('later').value = when.value;
+      $('later').oninput = () => {
+        when.set(+$('later').value);
+        bars();
+      };
+      $('then').textContent = when.name;
+    }
     $('looks').hidden = !view.looks;
     fill($('looks'), view.looks?.() ?? []);
     const say = view.say().join('\n');

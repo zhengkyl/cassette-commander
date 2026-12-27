@@ -107,6 +107,22 @@ footer > div {
 #acts {
   min-height: 34px;
 }
+#when {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  order: -1;
+}
+#when[hidden] {
+  display: none;
+}
+#when input {
+  width: 260px;
+  accent-color: #ffd92e;
+}
+#when output {
+  width: 3.5em;
+}
 footer > div:empty {
   display: none;
 }
