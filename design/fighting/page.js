@@ -279,6 +279,7 @@
   let last = performance.now(),
     drawn = 0;
   const tick = (now) => {
+    requestAnimationFrame(tick); // first, so that an error in one frame does not stop the game
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); // the first frame can be older than the page
     last = now;
     if (!paused) for (let i = 0; i < (fast ? 2 : 1); i++) view.step(dt, chosen);
@@ -288,7 +289,6 @@
       drawn = now;
       bars();
     }
-    requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
 }

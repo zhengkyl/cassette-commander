@@ -3,7 +3,8 @@
 //
 // What things are called:
 //   order     what a fleet is told, in three steps: its target, its timing and its approach
-//   target    what it is sent to: a planet, a link, another fleet, or a spot in open space
+//   target    what it is sent to: a planet, a link, another fleet, a clash, or a spot in open space
+//   clash     a battle away from any planet, from when a fleet sets out to meet another until one side is gone
 //   timing    when it gets there: right away, with another fleet of yours, or as an enemy arrives
 //   approach  the side it comes in from
 //   chevrons  the straight row from a fleet to the target as it is now, for as long as you are choosing
@@ -45,8 +46,8 @@ const mix = (p, q, part) => add(mul(p, 1 - part), q, part);
 const sample = (path, n = 60) =>
   Array.from({ length: n + 1 }, (_, i) => {
     const at = (i / n) * (path.length - 1),
-      j = Math.min(path.length - 2, Math.floor(at));
-    return mix(path[j], path[j + 1], at - j);
+      j = Math.floor(at);
+    return mix(path[j], path[Math.min(j + 1, path.length - 1)], at - j);
   });
 // a round grid whose brighter rings are orbits. It sinks under whatever is in the middle, and a little under each body
 const grid = (rings, orbits, edge, dip, a) => {
@@ -79,6 +80,7 @@ const systemView = () => {
     ghosts = [], // {to, n, x, y} the targets of fleets as they will be n ticks from now. Those with an `option` are buttons, and have a `box`
     over = null, // what the pointer is on
     picked = new Set(), // the leads selected, as the page has them
+    failed = '', // why the last target you picked can't be one
     verb = null, // what you want them to do, before it is clear to what
     step = 'target', // which step of the order you are on: 'target', 'timing' or 'approach'
     // the order you are making: the `goal`, and the time `at` which to meet it if that is not as soon as possible, the
@@ -269,10 +271,10 @@ const systemView = () => {
         if (to && open(to)) put(to, far(...see(to.pos)), 12, see(to.pos));
       }
       // a ghost stands for what it is the ghost of
-      for (const { goal, at, x, y } of ghosts) if (goal) put(goal, far(x, y) - 4, 14, [x, y], { at });
+      for (const { goal, at, x, y } of ghosts) if (goal && !chosen.has(goal)) put(goal, far(x, y) - 4, 14, [x, y], { at, ghost: true, clash: !!goal.ships });
     }
     const best = list.sort((a, b) => a.d - b.d)[0];
-    if (best) return { ...best, ...(fleetTo(best.to) ? { fleet: best.to } : best.to.body ? { body: best.to } : {}), r: 17 };
+    if (best) return { ...best, ...(best.ghost && best.to.side === 'us' ? {} : fleetTo(best.to) ? { fleet: best.to } : best.to.body ? { body: best.to } : {}), r: 17 };
     const p = chosen.size && ground(x, y);
     return p && len(p) < SYS.lane[1] && len(p) > SYS.lane[0] ? { to: { pos: p }, x, y } : null;
   };
@@ -341,9 +343,11 @@ const systemView = () => {
     // with no time to go round a fleet, they slip to that side of it as they get there
     if (slowest(ways) > left && fleetTo(to) && picks.some((p) => p.firm)) ways = waysTo(go, to, picks.map(({ dir }) => ({ dir })), was);
     const low = slowest(ways);
-    // an enemy that they can't catch on its way is met where it is going
+    // a fleet that they can't catch on its way is met where it is going
     if (low > left) {
-      return !sides.size && to.plan?.to.field ? planFor(list, to.plan.to) : null;
+      const end = to.plan?.to.wait?.e ?? to.plan?.to,
+        p = end && !sides.size && !list.includes(end) && !end.plan?.to.ships && planFor(list, end);
+      return p ? { ...p, missed: to } : null;
     }
     return low < Infinity ? { goal, to, ways, low } : null;
   };
@@ -367,7 +371,7 @@ const systemView = () => {
     return plan ? ideasOf(plan, plan.low) : list.map((f) => ({ f, z: SYS, c: null }));
   };
   // which order this is, whatever way it is pointed at
-  const about = (list, t) => [t.to.name || t.to.pos.map((x) => Math.round(x * scale())), !!t.z, t.at && Math.round(t.at / SYS.tick / 2), ...list.map((f) => f.name)].join();
+  const about = (list, t) => [t.to.name || t.to.pos.map((x) => Math.round(x * scale())), !!t.z, t.at && Math.round(t.at / SYS.tick / 2), !!t.clash, ...list.map((f) => f.name)].join();
   // what was shown is what happens
   const go = (list, t, dir) => {
     const plans = thought.key === about(list, t) && ideas.length ? ideas : offer(list, t, dir, []);
@@ -423,7 +427,7 @@ const systemView = () => {
       const by = trip.low - n,
         many = l.length > 1;
       return side === 'us'
-        ? { name: `with ${listed(l)}`, n: Math.max(n, trip.low), sync: l[0], can: true, col: COL.us, note: Math.abs(by) < 2 ? 'Same time anyway' : by > 0 ? `${listed(l)} ${many ? 'wait' : 'waits'} ${soon(by * SYS.tick)} for you` : `You take ${soon(-by * SYS.tick)} longer` }
+        ? { name: `with ${listed(l)}`, n: Math.max(n, trip.low), sync: l[0], can: true, col: COL.us, note: soon(n * SYS.tick) === soon(trip.low * SYS.tick) ? 'Same time anyway' : by > 0 ? `${listed(l)} ${many ? 'wait' : 'waits'} ${soon(by * SYS.tick)} for you` : `You take ${soon(-by * SYS.tick)} longer` }
         : { name: `as ${listed(l)} ${many ? 'arrive' : 'arrives'}`, n, sync: l[0], can: by <= 0, col: COL.them, note: by > 0 ? `You can only be there ${soon(by * SYS.tick)} later` : `You take ${soon(-by * SYS.tick)} longer` };
     }),
   ];
@@ -436,26 +440,33 @@ const systemView = () => {
     }
     if (to === 'target') trip = null;
     if (to !== 'approach') verb = null;
-    [step, pointed, looked] = [to, null, false];
+    [step, pointed, looked, failed] = [to, null, false, ''];
     if (to === 'approach') rebend();
   };
-  const rebend = () => (bend = { t: performance.now(), from: shown, n: shownN, first: !shown.size });
+  const rebend = () => (bend = { t: performance.now(), from: shown, n: shown.size ? shownN : trip.clash ? meeting(trip.goal) : 0, first: !shown.size });
+  // how many ticks from now a fleet is met by whoever is on the way to it
+  const meeting = (f) => Math.min(...chasers(f).filter((g) => !crew.includes(g)).map((g) => (g.plan && !g.plan.to.wait ? ticksLeft(g) : ((g.plan ?? g.with).to.wait.at - SYS.t) / SYS.tick)));
+  // where the chevrons go: to a target as it is now, but to a clash where it will be
+  const aimed = (o, clash) => (clash && chasers(o).some((g) => !crew.includes(g)) ? later(o, meeting(o)) : fleetTo(o) ? whole(o) : o.pos);
   // the target is picked. With nobody else on the way there, there is no timing to choose
   const aimAt = (list, to, more) => {
     plan(list, to, more);
-    if (trip) turnTo(timed() ? 'timing' : 'approach');
+    if (trip) return turnTo(timed() ? 'timing' : 'approach');
+    turnTo('target');
+    const at = (o) => o && list.every((f) => f === o || (f.in !== SYS && f.in === (o.field ?? o.in)));
+    failed = at(to) ? 'Already there' : at(to.plan?.to) ? `${to.name} is coming to you` : `No way to ${nameOf(to)} in time`;
   };
   const time = ({ sync }) => {
     alter(crew, { sync });
     turnTo('approach');
   };
-  const plan = (list, goal, { sides = new Map(), sync = null, ways, at, team, manner } = {}) => {
+  const plan = (list, goal, { sides = new Map(), sync = null, ways, at, team, clash, manner } = {}) => {
     at = manner?.at ?? at;
     if (manner?.dirs) sides = new Map(manner.dirs(list, goal).map((dir, i) => [list[i], { dir, firm: true }]));
     // if there is no way there from a side, it stays as it was
     const p = planFor(list, goal, { sides, ways, at }) ?? (sides.size && trip?.goal === goal ? null : undefined);
     if (p === null) return Object.assign(trip, { t: SYS.t, stuck: true });
-    trip = p ? { ...p, sides, sync, team, manner, changed: true } : null;
+    trip = p ? { ...p, sides, sync, team, clash: clash && p.goal === goal, manner, changed: true } : null;
     if (trip) settle();
   };
   // changes something about the trip, and keeps the rest
@@ -543,7 +554,7 @@ const systemView = () => {
   const sided = () => (trip.to.body || prey(trip.to)) && trip.ideas.some((i) => i.c);
   const face = (f, dir) => alter(crew, { sides: new Map(trip.sides).set(f, { dir, firm: true }), manner: { name: 'from where you point' } });
   // and whether you can pick one
-  const faced = () => sided() && !(trip.to.field && owner(trip.to) === 'us') && !trip.team;
+  const faced = () => sided() && trip.to.field?.core?.own !== 'us' && !trip.team;
   // where a direction is round the ball in the window, from its middle
   const handle = (dir) => {
     const [x, y] = turn(add(eye.mid, dir));
@@ -567,10 +578,16 @@ const systemView = () => {
       ...SYS.bodies.filter((b) => b.adrift),
       ...SYS.fleets.filter((f) => f.side !== 'us'),
       ...fleets().filter((f) => f.side === 'us' && !list.includes(f)).map((f) => besides(f).to),
+      ...clashes().map((c) => c.to).filter((to) => !list.includes(to)),
     ]),
   ];
+  // a fleet that another is on its way to meet goes by the name of their clash
+  const nameOf = (to) => {
+    const f = to.wait?.e ?? to;
+    return f.ships && chasers(f).some((g) => !making() || !crew.includes(g)) ? clash(f) : (f.name ?? 'open space');
+  };
   const listed = (l) => l.map((x) => x.name).join(' and ');
-  const where = (f) => (f.in !== SYS ? (f.in.planet.name ? `At ${f.in.planet.name}` : 'In a fight') : f.plan ? `Going to ${prey(f.plan.to)?.name ?? (f.plan.to.name || 'open space')}` : f.with?.to.link ? `On the ${f.with.to.name}` : 'In open space');
+  const where = (f) => (f.in !== SYS ? (f.in.planet.adrift ? `In ${f.in.planet.name}` : `At ${f.in.planet.name}`) : f.plan ? `Going to ${nameOf(f.plan.to)}` : f.with?.to.link ? `On the ${f.with.to.name}` : 'In open space');
   // what a verb can be about. The ones that can't be picked say why
   const objects = (verb, list) => {
     const from = (o) => reach.get(o.in && o.in !== SYS ? o.in.planet : o)?.n,
@@ -600,23 +617,26 @@ const systemView = () => {
           return row(l, open.length ? `Then you can take ${listed(open)}` : 'Neither end is near yours yet');
         });
     if (verb === 'defend') return [...worlds().filter((b) => owner(b) === 'us'), ...SYS.pairs.filter((l) => linked(l, then(l)) === 'us')].map((o) => row(o, threat(o)));
-    if (verb === 'attack') return [...fleets().filter((f) => f.side !== 'us' && !f.in.planet?.adrift).map((e) => row(e, where(e))), ...SYS.bodies.filter((b) => b.adrift).map((b) => row(b, `Against ${listed(foesIn(b.field, 'us'))}`, true, { name: 'the fight' }))];
-    return fleets()
-      .filter((f) => f.side === 'us' && !list.includes(f))
-      .map((f) => {
+    if (verb === 'attack') return fleets().filter((f) => f.side !== 'us' && !f.in.planet?.adrift).map((e) => row(e, where(e)));
+    const sides = (who) => ['us', 'them'].map((s) => listed(who.filter((f) => f.side === s))).join(' against ');
+    return [
+      ...clashes().filter(({ to, who }) => !list.includes(to) && !who.every((f) => f.side !== 'us' || list.includes(f))).map(({ to, name, who }) => row(to, sides(who), true, { name, clash: !!to.ships })),
+      ...fleets().filter((f) => f.side === 'us' && !list.includes(f)).map((f) => {
         const { to, at } = besides(f),
           x = row(to, where(f), true, { name: f.name, team: f, at });
         return { ...x, can: x.can || x.here };
-      });
+      }),
+    ];
   };
   // the words for a trip, however it was picked
   const said = () => {
     const { goal, to, team, n } = trip;
     if (team) return ['join', team.name];
+    if (goal.ships && (goal.side === 'us' || trip.clash)) return ['join', nameOf(goal)];
     if (goal.ships) return ['attack', goal.name];
     if (to.link) return [owner(to.a) === 'us' ? 'defend' : 'cut', to.name];
     if (!to.field) return ['go to', 'open space'];
-    if (to.adrift) return ['attack', 'the fight'];
+    if (to.adrift) return ['join', to.name];
     return [owner(to) === 'us' ? 'defend' : takeable(to, 'us', SYS.t + n * SYS.tick) ? 'take' : 'attack', to.name];
   };
   // the ways to come in, for one fleet or for several
@@ -656,6 +676,7 @@ const systemView = () => {
       weak = sided() && o.own !== 'us' ? weakThen(o, meets(trip)) : [],
       slow = ideas.filter((i) => i.mate && i.c);
     return [
+      trip.missed && `Too late to catch ${trip.missed.name} on its way`,
       `There in ${soon(n * SYS.tick)}`,
       ...(trip.goal.ships && to.field ? [where(trip.goal)] : chances(trip)),
       ...timing(to, n),
@@ -683,10 +704,10 @@ const systemView = () => {
       return objects(verb, list).map((o) => ({
         ...o,
         time: o.here ? 'Here' : o.n ? soon(o.n * SYS.tick) : '',
-        point: (on) => (pointed = on && !o.here ? { to: o.to, at: o.at, ...(o.to.body ? { body: o.to } : fleetTo(o.to) ? { fleet: o.to } : {}) } : null),
+        point: (on) => (pointed = on && !o.here ? { to: o.to, at: o.at, clash: o.clash, ...(o.to.body ? { body: o.to } : fleetTo(o.to) ? { fleet: o.to } : {}) } : null),
         set: () => {
           pointed = null;
-          o.here ? combine([...list, o.team]) : aimAt(list, o.to, { at: o.at, team: o.team, sync: o.team?.plan ? o.team : null });
+          o.here ? combine([...list, o.team]) : aimAt(list, o.to, { at: o.at, clash: o.clash, team: o.team, sync: o.team?.plan ? o.team : null });
         },
       }));
     if (step === 'timing')
@@ -727,7 +748,7 @@ const systemView = () => {
   // how long before or after others something gets to a place after n ticks, the closest first
   const timing = (to, n) => {
     if (to.wait) return [`${soon(to.wait.at - SYS.t - n * SYS.tick)} early`];
-    if (!to.field) return [];
+    if (!to.field && !to.link) return [];
     return SYS.fleets
       .filter((e) => e.side !== 'us' && e.plan?.to === to)
       .map((e) => ({ e, by: (n - ticksLeft(e)) * SYS.tick }))
@@ -771,7 +792,7 @@ const systemView = () => {
   // where a target is n ticks from now
   const later = (to, n) => {
     const t = SYS.t + n * SYS.tick,
-      e = prey(to);
+      e = to.wait?.e ?? (to.ships ? to : null);
     return e ? (e.plan ? onCourse(e.plan, (t - e.plan.since) / SYS.tick).p : e.pos) : to.link ? middle(to, t) : to.body ? bodyAt(to, t) : to.pos;
   };
   // how far the paths are in changing to the ones you picked, from 0 to 1
@@ -784,13 +805,13 @@ const systemView = () => {
     if (e === 1) return c.path;
     const { goal, to } = trip,
       o = after(to, goal),
-      from = bend.from.get(f) ?? sample(mate ? rest(f) : [c.path[0], fleetTo(o) ? whole(o) : o.pos]),
+      from = bend.from.get(f) ?? sample(mate ? rest(f) : [c.path[0], aimed(o, trip.clash)]),
       off = mate ? [0, 0, 0] : sub(later(to, n), mix(later(to, bend.n), later(to, meets(trip)), e));
     return sample(c.path).map((p, i, l) => add(mix(from[i], p, e), off, i / (l.length - 1)));
   };
   // once it is picked there is a path, and at its end a ghost: what they go to, where and when they get there
   const drawGhost = (to, n, col, a, text, more = {}) => {
-    const e = prey(to),
+    const e = to.wait?.e ?? (to.ships ? to : null),
       // the way it goes until then leads to it
       way = (i) => later(to, n * (1 - i)),
       [x, y] = see(way(0));
@@ -833,7 +854,6 @@ const systemView = () => {
     ink(col, 1.6, 0.6 * a);
     trace(rest(f).map(see));
   };
-  const nameOf = (to) => prey(to)?.name ?? (to.name || (to.body ? 'the fight' : 'open space'));
   const mark = (f, x, y, chosen, a) => {
     ink(COL[f.side], 1.5, a);
     g.beginPath();
@@ -936,8 +956,10 @@ const systemView = () => {
 
     // what you are choosing, and then where everyone else is going
     ghosts = [];
+    const clash = goal && !!(ideas === trip?.ideas ? trip.clash : over?.clash),
+      there = goal && (clash ? see(aimed(goal, true)) : onMap(goal));
     if (goal) {
-      const [x, y] = onMap(goal);
+      const [x, y] = there;
       ink(COL.order, 1.8, a * (picks ? 0.5 : 1));
       circle(x, y, goal.body ? 12 : goal.link ? 9 : open(goal) ? 7 : 11);
       if (open(goal) && goal.pos[2]) {
@@ -949,7 +971,7 @@ const systemView = () => {
     const e = making() ? bent() : 1,
       end = picks ? bend.n + (meets(trip) - bend.n) * e : 0,
       // an enemy or a planet, as it is now, or the ghost that the pointer is on
-      aim = goal && (over?.option ? [over.x, over.y] : onMap(goal));
+      aim = goal && (over?.option ? [over.x, over.y] : there);
     if (picks && making()) {
       shown = new Map();
       shownN = end;
@@ -1229,7 +1251,7 @@ const systemView = () => {
       if (close() > 0.5) return go(list, t);
       keepUp(list);
       if (t.option) time(t.option);
-      else if (step === 'target') aimAt(list, t.to, { at: t.at });
+      else if (step === 'target') aimAt(list, t.to, { at: t.at, clash: t.clash });
     },
     // while an order is being made, a click on nothing is only that
     making,
@@ -1259,7 +1281,7 @@ const systemView = () => {
       return {
         step: on ? step : 'target',
         words,
-        notes: last ? remarks() : !on && trip && !verb ? `Now: ${said().join(' ')}, ${soon(meets(trip) * SYS.tick)}` : '',
+        notes: last ? remarks() : !on && failed ? failed : !on && trip && !verb ? `Now: ${said().join(' ')}, ${soon(meets(trip) * SYS.tick)}` : '',
         rows: answers(crew),
         back: on || !!verb,
         can: last,

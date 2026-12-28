@@ -133,15 +133,31 @@ const combine = (list) => {
   const all = [...new Set(list.flatMap(band))];
   for (const f of all) f.team = all;
 };
+// A clash is a battle away from any planet. It is there from when one fleet sets out to meet another, and gone once one
+// side is. Until they meet it goes along with the fleet that is being met, and then it is a body that is adrift
+const chasers = (f) => SYS.fleets.filter((g) => g.side !== f.side && [g.plan?.to, (g.plan ?? g.with)?.to?.wait?.e].includes(f)),
+  clash = (f) => {
+    // two that go to meet each other are one clash
+    const g = f.plan?.to;
+    if (f.side === 'us' && g?.ships && chasers(f).includes(g)) return clash(g);
+    const used = [...SYS.fleets.map((f) => f.clash), ...SYS.bodies.filter((b) => b.adrift).map((b) => b.name)];
+    return (f.clash ??= Array.from({ length: 26 }, (_, i) => `Clash ${String.fromCharCode(65 + i)}`).find((n) => !used.includes(n)));
+  },
+  // all of them: what to go to, and who is in it
+  clashes = () => [
+    ...SYS.bodies.filter((b) => b.adrift).map((b) => ({ to: b, name: b.name, who: b.field.fleets })),
+    ...SYS.fleets.filter((f) => chasers(f).length && !(f.side === 'us' && chasers(f).includes(f.plan?.to))).map((f) => ({ to: f, name: clash(f), who: [f, ...chasers(f)] })),
+  ];
 // a course across the system has ended
 const landfall = (f, to, dir) => {
   if (to.field) enter(f, to);
   else if (to.wait || to.link) hold(f, to, dir);
   else if (fleetTo(to) && to.side !== f.side && to.in === SYS && apart(to.pos, f.pos) < 12) {
     // it caught another, so they fight where they are
-    const body = { name: '', body: true, adrift: true, pos: to.pos, v: to.v, pull: 0 };
+    const body = { name: clash(to), body: true, adrift: true, pos: to.pos, v: to.v, pull: 0 };
     body.field = battlefield({ planet: body, pull: 0, inner: 0, lane: [3, 9], pos: to.pos, v: to.v });
     SYS.bodies.push(body);
+    to.clash = null;
     // whoever flies close by is caught in it too
     const near = SYS.fleets.filter((g) => g !== f && g !== to && apart(g.pos, to.pos) < EDGE * 2);
     enter(to, body);
@@ -316,6 +332,7 @@ const pass = (dt) => {
   settleLinks();
   lurk();
   guard();
+  for (const f of SYS.fleets) if (f.clash && !chasers(f).length) f.clash = null;
   settleFields();
   for (const z of fields()) {
     B = z;
@@ -324,11 +341,18 @@ const pass = (dt) => {
   for (const b of worlds()) reinforce(b, dt);
   // a fight in the open is over once one side is gone
   for (const b of SYS.bodies.filter((b) => b.adrift && !fought(b.field))) {
+    const left = [];
     for (const f of [...b.field.fleets]) {
       shift(f, SYS);
       if (f.post) dispatch(f, f.post);
+      left.push(f);
     }
     b.ended = true;
+    // whoever was still on the way there goes after an enemy that is left, or else to a friend
+    for (const f of SYS.fleets.filter((f) => f.plan?.to === b)) {
+      const to = left.find((g) => g.side !== f.side) ?? left[0];
+      (to && dispatch(f, to)) || circleRound(f);
+    }
   }
   SYS.bodies = SYS.bodies.filter((b) => !b.ended);
   // it gives an order every few seconds with everything in view, about as often as you can
