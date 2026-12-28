@@ -978,17 +978,15 @@ const systemView = () => {
   // how many seconds to come to show on an orbit, up to once round
   const ahead = (b) => Math.min(AHEAD * size.pace, TAU / Math.abs(b.turn));
   // who can send crews to a planet: on the orbit of each, the stretches where it is near enough. `at` is how many seconds
-  // until you get there, which has a ghost of each on it. A stretch is broken from then on, for as long as you stop those
+  // until you get there, or 0, which has a ghost of each on it. A stretch is broken from then on, for as long as you stop those
   // crews by where you come in
   const drawAhead = (to, at, a) => {
     const whose = owner(to),
-      planning = !!trip && ideas === trip.ideas,
-      room = taken.length,
-      dirs = planning ? [...ideas.filter((i) => i.c), ...mates().filter((m) => m.on).map((m) => m.f.plan)].map((i) => i.dir) : [];
+      dirs = at ? [...ideas.filter((i) => i.c), ...mates().filter((m) => m.on).map((m) => m.f.plan)].map((i) => i.dir) : [];
     for (const b of worlds()) {
       const side = owner(b);
       // it gets crews from its own side, and so do your fleets once they are there
-      if (b === to || !side || (whose && side !== whose && !crew.length)) continue;
+      if (b === to || !side || (whose && side !== whose && !at)) continue;
       if (shut(to, b, side) || SYS.pairs.some((l) => beyond(l, to) === b && cutter(l, side))) continue;
       const far = ahead(b),
         cut = (t) => side === 'them' && t >= at && dirs.length && shut(to, b, side, SYS.t + t, { b: to, dirs });
@@ -1004,8 +1002,6 @@ const systemView = () => {
         spot(x, y, 4);
       }
     }
-    // while you point around, the names of the ghosts must not make way, or they would slip from under the pointer
-    if (!planning) taken.length = room;
   };
   // the crews on their way, and a puff where one was stopped
   const drawCrews = (a) => {
@@ -1041,11 +1037,11 @@ const systemView = () => {
     if (a) drawCrews(a);
     // once you picked where to go, what counts is how the links will be then
     if (a) drawLinks(a, chosen.size > 0, goal, (l) => (busy && l !== goal ? 0.35 : pale(l)));
-    // for what you go to or point at, when you get there
-    const about = goal ?? (over?.to?.in && over.to.in !== SYS ? over.to.in.planet : over?.to);
+    // what is to come, for what you go to, or point at with no fleet selected. While you choose a target all is as it is now
+    const about = picks ? goal : chosen.size ? null : over?.to?.in && over.to.in !== SYS ? over.to.in.planet : over?.to;
     if (a && about?.link && inReach(about))
       for (const b of [about.a, about.b]) drawStretch(b, linked(about), spans(about, ahead(b))[0], { far: ahead(b), a });
-    if (a && about?.body && !about.adrift) drawAhead(about, picks ? meets(trip) * SYS.tick : over?.when ? over.when - SYS.t : (reach.get(about)?.n ?? 0) * SYS.tick, a);
+    if (a && about?.body && !about.adrift) drawAhead(about, picks ? meets(trip) * SYS.tick : 0, a);
     if (a) for (const f of SYS.fleets) if (!picks || !sending.some((i) => i.f === f)) drawFlight(f, COL[f.side], a * (busy ? 0.4 : chosen.size && !chosen.has(f) ? 0.6 : 1));
 
     for (const f of SYS.fleets) {
