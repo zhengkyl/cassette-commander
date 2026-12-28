@@ -58,6 +58,7 @@ const systemView = () => {
     ideas = [], // [{f, c, ...}] the courses the leads selected would take
     thought = {}, // what they were for
     marks = [], // where the marks of fleets and planets are on the screen
+    ghosts = [], // {to, n, x, y} what fleets are going to, as it will be n ticks from now, when they get there
     trails = new Map(), // for each fleet, where it flew and when
     picked = new Set(), // the leads selected, as the page has them
     verb = null, // what you want them to do, before it is clear to what
@@ -244,6 +245,8 @@ const systemView = () => {
         const to = f.side === 'us' && !chosen.has(f) && f.plan?.to;
         if (to && open(to)) put(to, far(...see(to.pos)), 16, see(to.pos), { team: f });
       }
+      // a ghost means what it is the ghost of
+      for (const { to, x, y } of ghosts) if (!open(to)) put(to, far(x, y), 16, onMap(to));
     }
     const best = list.sort((a, b) => a.d - b.d)[0];
     if (best) return { ...best, ...(fleetTo(best.to) ? { fleet: best.to } : best.to.body ? { body: best.to } : {}), r: 17 };
@@ -648,20 +651,44 @@ const systemView = () => {
       when = cutOff(to, 'us', t);
     return [held.length ? `Held by ${names(held.map((l) => beyond(l, to)))}` : !from.length && 'Not near any of yours', when ? `Opens by itself in ${soon(when - SYS.t)}` : ''];
   };
-  // an order you are choosing is a string of dots from a fleet to what it is after, as they are now. It is not the way
-  // the fleet flies, so it looks nothing like that
-  const drawTether = (f, o, n, { col = COL.order, a = 1 } = {}) => {
+  // while you choose, chevrons run from a fleet to what you point at. They only say where, and look nothing like a path
+  const drawChevrons = (f, o, a) => {
     const p = onMap(f),
-      q = o.link ? see(o.pos) : onMap(o),
+      q = onMap(o),
       long = Math.hypot(q[0] - p[0], q[1] - p[1]),
-      [from, to] = [16, long - (o.body ? 17 : 12)];
-    if (to < from) return;
-    const at = (d) => [p[0] + ((q[0] - p[0]) / long) * d, p[1] + ((q[1] - p[1]) / long) * d];
+      u = [(q[0] - p[0]) / long, (q[1] - p[1]) / long],
+      [from, to] = [15, long - (o.body ? 15 : 11)],
+      at = (d, side) => [p[0] + u[0] * d - u[1] * side, p[1] + u[1] * d + u[0] * side];
+    for (let d = from + ((performance.now() / 55) % 11); d < to; d += 11) {
+      // they fade in and out at the ends
+      ink(COL.order, 2.2, a * Math.min(1, (d - from) / 14, (to - d) / 8));
+      trace([at(d - 4, 5), at(d, 0), at(d - 4, -5)]);
+    }
+  };
+  // once it is picked there is a path, and at its end a ghost: what they go to, where and when they get there
+  const drawGhost = (to, n, col, a, past = '') => {
+    if (ghosts.some((h) => h.to === to && Math.abs(h.n - n) < 3)) return;
+    const t = SYS.t + n * SYS.tick,
+      e = prey(to),
+      // a stretch of the way it goes until then leads to it
+      way = (i) => (e ? (e.plan ? onCourse(e.plan, (t - e.plan.since) / SYS.tick - n * i).p : e.pos) : to.link ? middle(to, t - n * i * SYS.tick) : to.body ? bodyAt(to, t - n * i * SYS.tick) : to.pos),
+      [x, y] = see(way(0));
+    ghosts.push({ to: e ?? to, n, x, y });
+    if (!open(to)) {
+      ink(col, 1.4, 0.7 * a, [2, 5]);
+      trace(Array.from({ length: 21 }, (_, i) => see(way(i / 20))));
+    }
+    ink(col, 1.6, 0.9 * a, [3, 3]);
+    if (e) trace([[x, y - 8], [x + 6, y], [x, y + 8], [x - 6, y]], true);
+    else circle(x, y, to.link ? 6 : to.body ? 10 : 7);
+    if (to.link) for (const b of [to.a, to.b]) line([x, y], see(add(mul(way(0), 0.6), bodyAt(b, t), 0.4)));
+    if (to.body) {
+      ink(COL.planet, 1, 0.45 * a);
+      spot(x, y, 5);
+    }
+    taken.push([x - 11, y - 11, 22, 22]);
     ink(col, 1, a);
-    const dots = Math.max(1, Math.round((to - from) / 9));
-    for (let i = 0; i <= dots; i++) spot(...at(from + ((to - from) * i) / dots), 1.4);
-    const [x, y] = at((from + to) / 2);
-    if (n) label(f, soon(n * SYS.tick), x, y, 8, 6, 3);
+    label(to, `${past}${e?.name ?? (to.name || (to.body ? 'the fight' : 'open space'))}, ${soon(n * SYS.tick)}`, x, y, 13, 12, 3);
   };
   // the way a fleet really flies: a trail where it has been, and ahead of it a line that dies away
   const keepTrails = () => {
@@ -674,7 +701,7 @@ const systemView = () => {
       if (!l.length) trails.delete(f);
     }
   };
-  const drawFlight = (f, col, a) => {
+  const drawFlight = (f, col, a, ahead) => {
     const l = trails.get(f) ?? [],
       points = l.map(({ p, t }) => ({ s: see(p), left: 1 - (SYS.t - t) / (TRAIL * size.pace) }));
     if (f.in === SYS) points.push({ s: see(f.pos), left: 1 });
@@ -686,11 +713,11 @@ const systemView = () => {
       ink(col, 0.6 + 2 * left, 0.95 * left * a);
       line(points[i - 1].s, points[i].s);
     }
-    if (f.in !== SYS || !f.plan) return;
+    if (!ahead || f.in !== SYS || !f.plan) return;
     const way = rest(f).map(see);
     ink(col, 1.6, 1);
     for (let i = 1; i < way.length; i++) {
-      g.globalAlpha = a * (0.1 + 0.42 * (1 - i / way.length));
+      g.globalAlpha = a * (0.25 + 0.3 * (1 - i / way.length));
       line(way[i - 1], way[i]);
     }
   };
@@ -734,6 +761,7 @@ const systemView = () => {
       able = crew.length && !trip && verb && a ? new Map(objects(verb, crew).filter((o) => o.can).map((o) => [o.to.in && o.to.in !== SYS ? o.to.in.planet : o.to, o])) : null,
       pale = (o) => (able && !able.has(o) && !chosen.has(o) ? 0.3 : 1),
       sending = ideas.filter((i) => i.c && i.z === SYS),
+      picks = !!trip && ideas === trip.ideas,
       goal = sending[0] && after(sending[0].to, sending[0].next?.to),
       well = (x, y) => -45 * k * Math.exp(-Math.hypot(x, y) / (24 * k));
     grid([12, 34, 120, 163, 262, 330].map((R) => R * k), SYS.bodies.filter((b) => !b.adrift).map((b) => b.R), 330 * k, well, 0.35 + 0.65 * a);
@@ -741,7 +769,7 @@ const systemView = () => {
     ink('#fff');
     spot(sx, sy, Math.max(3, Math.min(400, Math.max(7, 7 * scale()) * sk)));
     if (a) drawLinks(a, chosen.size > 0, goal, pale);
-    if (a) for (const f of new Set([...trails.keys(), ...SYS.fleets])) drawFlight(f, COL[f.side], a * (chosen.size && !chosen.has(f) ? 0.45 : 1));
+    if (a) for (const f of new Set([...trails.keys(), ...SYS.fleets])) drawFlight(f, COL[f.side], a * (chosen.size && !chosen.has(f) ? 0.45 : 1), !picks || !sending.some((i) => i.f === f));
 
     for (const f of SYS.fleets) {
       const [x, y] = see(f.pos);
@@ -791,29 +819,37 @@ const systemView = () => {
     }
     if (!a) return;
 
-    // where everyone is going, and then what you are choosing
-    for (const f of SYS.fleets) {
-      if (!f.plan || sending.some((i) => i.f === f)) continue;
-      const to = after(f.plan.to, f.next?.to),
-        on = chosen.has(f);
-      if (open(to) && f.side === 'us') {
-        ink(on ? COL.order : COL.us, 1.5, 0.8 * a);
-        circle(...see(to.pos).slice(0, 2), 7);
-      }
-      if (on) drawTether(f, to, 0, { a });
-      ink(on ? COL.order : COL[f.side], 1, a * (on || !chosen.size ? 1 : 0.5));
-      label(f, `to ${to.name || 'open space'}, ${soon(ticksLeft(f) * SYS.tick)}`, ...onMap(f), 11, 10, 3);
-    }
-    for (const { f, c, mate } of sending) {
-      // the time is by its name already while you are picking from the list
-      drawTether(f, goal, !able && c.n, { col: mate ? COL.us : COL.order, a: a * (trip ? 1 : 0.75) });
+    // what you are choosing, and then where everyone else is going
+    ghosts = [];
+    if (goal) {
       const [x, y] = onMap(goal);
-      ink(COL.order, 1.8, a);
+      ink(COL.order, 1.8, a * (picks ? 0.5 : 1));
       circle(x, y, goal.body ? 12 : goal.link ? 9 : open(goal) ? 7 : 11);
-      if (!open(goal) || !goal.pos[2]) continue;
-      // how high a place is
-      ink(COL.order, 1, 0.6 * a, [3, 4]);
-      line([x, y], see([goal.pos[0], goal.pos[1], 0]));
+      if (open(goal) && goal.pos[2]) {
+        // how high a place is
+        ink(COL.order, 1, 0.6 * a, [3, 4]);
+        line([x, y], see([goal.pos[0], goal.pos[1], 0]));
+      }
+    }
+    for (const { f, to, c, mate } of sending) {
+      if (!picks) {
+        drawChevrons(f, goal, a);
+        continue;
+      }
+      ink(mate ? COL.us : COL.order, 1.8, 0.9 * a);
+      trace(c.path.map(see));
+      drawGhost(to, to.wait ? meets(trip) : c.n, COL.order, a);
+      // a planet they swing past is a ghost as well, or the turn would look like it comes from nowhere
+      if (c.pass) drawGhost(c.pass.body, c.pass.n, COL.order, 0.75 * a, 'past ');
+    }
+    for (const f of SYS.fleets) {
+      if (!f.plan || (picks && sending.some((i) => i.f === f))) continue;
+      const { to } = f.plan;
+      const { pass, since } = f.plan,
+        turn = pass && pass.n - (SYS.t - since) / SYS.tick,
+        faint = a * (chosen.size ? 0.45 : 0.85);
+      drawGhost(to, to.wait ? Math.max(0, (to.wait.at - SYS.t) / SYS.tick) : ticksLeft(f), COL[f.side], faint);
+      if (turn > 0) drawGhost(pass.body, turn, COL[f.side], 0.75 * faint, 'past ');
     }
   };
 
@@ -1035,7 +1071,7 @@ const systemView = () => {
     begin: () => {
       openSystem(size);
       Object.assign(eye, { deep: true, far: 1100 * size.k, near: 1, slide: [0, 0] });
-      [spotOn, zoom, aiming, ideas, thought, marks, reach, trails] = [null, null, null, [], {}, [], new Map(), new Map()];
+      [spotOn, zoom, aiming, ideas, thought, marks, reach, trails, ghosts] = [null, null, null, [], {}, [], new Map(), new Map(), []];
       [trip, crew, looked, seen, pulling, turning, pointed, verb, asking] = [null, [], false, -1, null, null, null, null, null];
       apartBy = [0, 0, 0];
     },
