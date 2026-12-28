@@ -43,6 +43,12 @@
     e.append(...kids);
     return e;
   };
+  // after a click the keys are for the map again
+  const clicked = (b, e, act) => {
+    act();
+    bars();
+    if (e.detail) b.blur();
+  };
   const place = () => {
     const o = view.order?.() ?? null;
     $('order').hidden = !o;
@@ -53,13 +59,14 @@
       (w) => element(w.set ? 'button' : 'span'),
       (b, w) => {
         say(b, w.text);
-        if (!w.set) return;
-        b.setAttribute('aria-expanded', String(w.on));
-        b.onclick = () => w.set();
+        b.classList.toggle('ask', !!w.ask);
+        if (w.set) b.onclick = (e) => clicked(b, e, w.set);
       },
     );
+    say($('step'), o.step);
     say($('notes'), o.notes);
-    $('sends').hidden = !o.can;
+    $('sends').hidden = !o.back;
+    $('send').hidden = !o.can;
     ball.hidden = !o.ball;
     buttons(
       $('rows'),
@@ -68,10 +75,11 @@
       (b, r) => {
         [r.name, r.time ?? '', r.note ?? ''].forEach((x, i) => say(b.children[i], x));
         b.disabled = !r.can;
+        b.classList.toggle('lit', !!r.lit);
         r.on === undefined ? b.removeAttribute('aria-pressed') : b.setAttribute('aria-pressed', String(r.on));
         b.onpointerenter = b.onfocus = () => r.point?.(true);
         b.onpointerleave = b.onblur = () => r.point?.(false);
-        b.onclick = () => (r.set(), bars());
+        b.onclick = (e) => clicked(b, e, r.set);
       },
     );
     if (!o.ball) return;
@@ -98,7 +106,7 @@
     return true;
   };
   $('send').onclick = leave;
-  $('back').onclick = () => (view.back(), bars());
+  $('back').onclick = (e) => clicked($('back'), e, view.back);
 
   // fleets that stay together are picked together
   const together = (f) => view.band?.(f) ?? [f],
@@ -111,14 +119,15 @@
   const tap = (x, y, more) => {
     const t = view.target(x, y, chosen),
       f = t?.fleet;
-    if (!t) chosen.clear();
+    if (!t) return view.making?.() || chosen.clear();
+    if (view.making?.()) view.send([...chosen], t);
     else if (f?.side === 'us') {
       const all = together(f);
       if (more) pick(all);
       else chosen = new Set(chosen.has(f) && chosen.size === all.length ? [] : all);
     } else if (chosen.size) {
       acted = performance.now();
-      if (view.send([...chosen], t) === true) chosen.clear();
+      view.send([...chosen], t);
     }
   };
   let acted = 0, // when a click last gave an order
@@ -191,12 +200,7 @@
       if (b.textContent !== name) b.textContent = name;
       if (on === undefined) b.removeAttribute('aria-pressed');
       else b.setAttribute('aria-pressed', String(on));
-      b.onclick = (e) => {
-        if (set() === 'restart') restart();
-        bars();
-        // after a click the keys are for the map again
-        if (e.detail) b.blur();
-      };
+      b.onclick = (e) => clicked(b, e, () => set() === 'restart' && restart());
     });
   };
   const bands = () => view.leads().map(together).filter((all, i, l) => l.findIndex((a) => a[0] === all[0]) === i);
@@ -257,7 +261,7 @@
   };
   addEventListener('hashchange', show);
   addEventListener('keydown', (e) => {
-    if (e.target.matches?.('button, select, a')) return;
+    if (e.key !== 'Escape' && e.target.matches?.('button, select, a')) return;
     if (e.key === 'Escape') view.back?.() ? bars() : chosen.size && view.deep ? (chosen.clear(), bars()) : view.out?.();
     else if (e.key === 'Enter') leave();
     else if (e.key === 'f' && chosen.size) view.fly?.({ fleet: [...chosen][0] });

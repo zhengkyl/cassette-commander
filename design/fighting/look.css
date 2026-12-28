@@ -118,7 +118,15 @@ p {
   margin: 0;
   line-height: 1.25;
 }
-/* the order, whose underlined words can be changed */
+#step {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1;
+}
+#step::first-letter {
+  text-transform: uppercase;
+}
+/* the order. An underlined word goes back to where you picked it, and the one you are on is filled */
 #words {
   margin: 0;
   font-size: 21px;
@@ -134,11 +142,15 @@ p {
   text-align: left;
 }
 #words button:hover,
-#words button[aria-expanded='true'] {
+#words .ask {
   background: var(--orders);
   color: #000;
 }
+#words .ask {
+  padding: 0 3px;
+}
 #words > * {
+  display: inline-block;
   margin-right: 0.4em;
 }
 #sends {
@@ -167,14 +179,18 @@ p {
   grid-column: 1 / -1;
   font-size: 13px;
 }
+#rows .lit,
 #rows button:hover:enabled,
 #rows button:focus-visible {
   border-color: var(--orders);
   background: none;
   color: #fff;
 }
+#rows button[aria-pressed='true'] {
+  background: none;
+}
 #rows button[aria-pressed='true'] b {
-  color: var(--us);
+  color: var(--orders);
 }
 #rows button:disabled {
   opacity: 0.45;
@@ -187,6 +203,7 @@ p {
 }
 #order[hidden],
 #sends[hidden],
+#send[hidden],
 #notes:empty,
 #ball[hidden],
 #over[hidden],
