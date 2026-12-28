@@ -952,8 +952,9 @@ const systemView = () => {
     }
   };
   // ways to show time along a stretch, to compare
-  let clock = 'Wave';
-  const CLOCKS = ['Wave', 'Spiral', 'Bumps', 'Ticks'];
+  let clock = 'Ruler';
+  const CLOCKS = ['Ruler', 'Arrows', 'Shades', 'Lines', 'Plain'];
+  const arrow = ([x, y], a, r) => trace([a + 2.6, null, a - 2.6].map((a) => (a === null ? [x, y] : [x + r * Math.cos(a), y + r * Math.sin(a)])));
   // the stretch of its own orbit that a planet goes along from one time to another, in the seconds to come, with ticks that
   // say when. The next one is in words if it is `told`, unless it is right at the planet. It fades with time, the same on
   // every orbit, and is broken while it is `cut`
@@ -969,36 +970,37 @@ const systemView = () => {
           d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
         return [p[0] + ((q[1] - p[1]) / d) * by, p[1] - ((q[0] - p[0]) / d) * by];
       },
-      // a wave every ten seconds, or a turn every five. They stay where they are, and the planet flies through them
-      turns = (t, secs) => (TAU * (SYS.t + t)) / (secs * size.pace),
-      shapes = {
-        Wave: (t) => beside(t, 4 * Math.sin(turns(t, 10))),
-        Spiral: (t) => {
-          const p = bodyAt(b, SYS.t + t),
-            r = 6 / scale(),
-            x = turns(t, 5);
-          return see(add(add(p, unit(p), r * Math.cos(x)), [0, 0, 1], r * Math.sin(x)));
-        },
-        Bumps: (t) => {
-          const n = Math.round(t / every),
-            off = (t / every - n) * 10;
-          return n && n < AHEAD / EVERY && Math.abs(off) < 1 ? beside(t, -4 * (1 + Math.cos((off * TAU) / 2))) : place(t);
-        },
-      },
-      draw = shapes[clock] ?? place;
-    // where crews are stopped it is flat, with a dash every ten seconds
-    for (let k = Math.floor((SYS.t + from) / part); k * part < SYS.t + end; k++) {
-      const [t, next] = [Math.max(from, k * part - SYS.t), Math.min(end, (k + 1) * part - SYS.t)],
-        off = cut?.(t);
-      if (off && k % 8 > 3) continue;
-      ink(hue, 1.6, a * (1 - (0.7 * t) / (AHEAD * size.pace)));
-      trace(Array.from({ length: 9 }, (_, i) => (off ? place : draw)(t + ((next - t) * i) / 8)));
+      bright = (t) => a * (1 - (0.7 * t) / (AHEAD * size.pace)),
+      // how many marks to come
+      marks = (t) => Math.floor(t / every),
+      // the sooner, the more lines, or the closer to white
+      lanes = (t) => (clock !== 'Lines' ? [0] : [[0, -3, -6], [0, -3]][marks(t) >> 1] ?? [0]);
+    // where crews are stopped it has a dash every ten seconds
+    for (let k = Math.floor(from / part); k * part < end; k++) {
+      const [t, next] = [Math.max(from, k * part), Math.min(end, (k + 1) * part)];
+      if (k % 8 > 3 && cut?.(t)) continue;
+      for (const by of lanes(k * part)) {
+        const points = [t, (t + next) / 2, next].map((t) => (by ? beside(t, by) : place(t)));
+        ink(hue, 1.6, clock === 'Shades' ? a * [1, 1, 1, 0.8, 0.6, 0.4][marks(k * part)] : bright(t));
+        trace(points);
+        if (clock !== 'Shades') continue;
+        ink('#fff', 1.6, a * ([0.8, 0.45, 0.2][marks(k * part)] ?? 0));
+        trace(points);
+      }
     }
-    if (clock === 'Ticks')
+    // a mark every ten seconds along the outside, with a longer one every minute
+    if (clock === 'Ruler')
+      for (let i = 1, t; (t = (i * every) / 3) < end; i++) {
+        if (t < from) continue;
+        ink(hue, 1.2, bright(t));
+        line(place(t), beside(t, i % 6 ? -4 : -9));
+      }
+    if (clock === 'Arrows')
       for (let t = every; t < end; t += every) {
         if (t < from) continue;
-        ink(hue, 1.2, a * (1 - (0.7 * t) / (AHEAD * size.pace)));
-        tickOn(place(t), place(t + far / 200), 3.5);
+        const [p, q] = [place(t), place(t + far / 200)];
+        ink(hue, 1.4, bright(t));
+        arrow(p, Math.atan2(q[1] - p[1], q[0] - p[0]), 6);
       }
     const [mx, my] = see([0, 0, 0]),
       [px, py] = place(0),
