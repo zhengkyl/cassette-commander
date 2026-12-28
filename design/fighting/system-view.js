@@ -859,7 +859,7 @@ const systemView = () => {
     }
     ink(col, 1.3, 0.9 * a, [3, 3]);
     if (e) stamp('fleet', x, y, 6, { a: heading(way(0), sub(way(0), way(0.05))), full: false, clear: true });
-    else if (to.link) stamp('stop', x, y, 5, { a: along(to), full: false, clear: true });
+    else if (to.link) gateAt(way(0), sub(...[to.a, to.b].map((b) => bodyAt(b, SYS.t + n * SYS.tick))));
     else to.body ? circle(x, y, 10) : frameRound(x, y, 7);
     if (to.link) for (const b of [to.a, to.b]) line([x, y], see(add(mul(way(0), 0.6), bodyAt(b, SYS.t + n * SYS.tick), 0.4)));
     if (to.body) {
@@ -945,10 +945,8 @@ const systemView = () => {
       }
       // the middle is a place to go to
       if (!pick) continue;
-      ink('#000');
-      spot(mid[0], mid[1], 5);
       ink(goal === l ? COL.order : side ? COL[side] : COL.planet, 1.2, a * pale(l));
-      stamp('stop', mid[0], mid[1], 4.2, { a: along(l), full: false });
+      gateAt(l.pos, sub(l.a.pos, l.b.pos));
     }
   };
   // the stretch of its own orbit that a planet goes along from one time to another, in the seconds to come, with ticks that
@@ -1009,8 +1007,6 @@ const systemView = () => {
     // while you point around, the names of the ghosts must not make way, or they would slip from under the pointer
     if (!planning) taken.length = room;
   };
-  // the way a link runs on the screen
-  const along = (l) => heading(l.a.pos, sub(l.b.pos, l.a.pos));
   // the crews on their way, and a puff where one was stopped
   const drawCrews = (a) => {
     for (const { side, pos, much } of SYS.crews) {
@@ -1110,7 +1106,7 @@ const systemView = () => {
     if (goal) {
       const [x, y] = there;
       ink(COL.order, 1.4, a * (picks ? 0.5 : 1));
-      goal.body ? circle(x, y, 12) : frameRound(x, y, open(goal) ? 7 : 11);
+      goal.body ? circle(x, y, 12) : frameRound(x, y, open(goal) ? 7 : goal.link ? 17 : 11);
       if (open(goal) && goal.pos[2]) {
         // how high a place is
         ink(COL.order, 1, 0.6 * a, [3, 4]);

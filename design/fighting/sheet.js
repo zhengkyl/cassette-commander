@@ -29,7 +29,7 @@ const sheet = (() => {
       ['Fleet', 'its lead ship', () => pair('fleet', 7)],
       ['Ship', 'up close', () => pair('ship', 5.5)],
       ['Crew', 'on its way to mend or join', () => pair('crew', 5)],
-      ['Link', 'crews go along it, and you stop them in the middle', () => (ink(you(), 1.1), line([-34, 0], [34, 0]), ink('#000'), spot(0, 0, 6), ink(you(), 1.2), stamp('stop', 0, 0, 5, { full: false }))],
+      ['Link', 'crews go along it, and you stop them in the middle', () => (ink(you(), 1.1), line([-34, 0], [34, 0]), drawGate(0, 0))],
       ['Blocked', 'crews are stopped', () => (ink(foe(1), 1.1, 1, [3, 5]), [-1, 1].forEach((s) => line([s * 34, 0], [s * 11, 0])), ink(you()), stamp('fleet', 0, 0, 6, { a: UP }))],
       ['Clash', 'a battle in the open', () => (ink('#fff', 1.3), stamp('clash', 0, 0, 6), ink(you(), 1.6), circle(0, 0, 13, 0.6), ink(foe(1), 1.6), g.scale(-1, 1), circle(0, 0, 13, 0.4))],
       ['Selected', '', () => (ink(you()), stamp('fleet', 0, 0, 7, { a: UP }), ink(col(COL.order), 1.4), frameRound(0, 0, 14))],

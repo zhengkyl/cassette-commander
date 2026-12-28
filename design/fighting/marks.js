@@ -7,8 +7,6 @@ const MARKS = {
   ship: { closed: true, lines: [[[1.3, 0], [-0.9, 0.85], [-0.9, -0.85]]] },
   crew: { lines: [[[-1, 0], [1, 0]], [[0, -1], [0, 1]]] },
   clash: { lines: [[[-1, -1], [1, 1]], [[-1, 1], [1, -1]]] },
-  // where to stop the crews on a link
-  stop: { closed: true, lines: [[[1.5, 0], [0, 1.2], [-1.5, 0], [0, -1.2]]] },
 };
 
 // draws one in the ink there is. `a` is the way it points, and a hollow one hides what is behind it unless it is `clear`
@@ -29,6 +27,30 @@ const stamp = (kind, x, y, r, { a = 0, full = true, clear } = {}) => {
     g.fillStyle = col;
   }
   g.stroke();
+};
+// where to stop the crews on a link: two characters that the line runs through. They lie flat along the link, or as a
+// `billboard` they always face you
+const GATES = ['( )', '[ ]', '{ }', '< >', '> <'],
+  GATE = { text: GATES[0], billboard: true };
+const drawGate = (x, y) => {
+  const { font, textAlign } = g;
+  g.font = "400 20px Lekton, 'Lucida Console', monospace";
+  g.textAlign = 'center';
+  const { actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = g.measureText(GATE.text);
+  g.fillText(GATE.text, x, y + (up - down) / 2);
+  Object.assign(g, { font, textAlign });
+};
+// the same at a place in space, on a link that goes `way`
+const gateAt = (p, way) => {
+  const [x, y] = see(p),
+    long = 20 / (eye.size * eye.near),
+    // how a pixel along the link and one across it look from here
+    [a, b] = [unit(way), unit(cross([0, 0, 1], way))].map((u) => see(add(p, u, long))).map(([q, r]) => [(q - x) / 20, (r - y) / 20]);
+  g.save();
+  g.translate(x, y);
+  if (!GATE.billboard) g.transform(...a, ...b, 0, 0);
+  drawGate(0, 0);
+  g.restore();
 };
 // the corners of a frame round what you selected
 const frameRound = (x, y, r) => {

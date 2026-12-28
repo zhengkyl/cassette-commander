@@ -187,6 +187,7 @@ main {
 #field[hidden],
 #sheet[hidden],
 #acts[hidden],
+#gates[hidden],
 .reading footer {
   display: none;
 }
