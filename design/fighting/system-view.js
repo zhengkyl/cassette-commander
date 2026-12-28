@@ -81,6 +81,7 @@ const systemView = () => {
     ghosts = [], // {to, n, x, y} the targets of fleets as they will be n ticks from now. Those you can pick have a fleet to meet (`sync`) and a `box`
     over = null, // what the pointer is on
     picked = new Set(), // the leads selected, as the page has them
+    mustering = false, // whether you are picking who goes along, and not the approach
     failed = '', // why the last target you picked can't be one
     verb = null, // what you want them to do, before it is clear to what
     step = 'target', // which step of the order you are on, or else 'approach'
@@ -446,7 +447,7 @@ const systemView = () => {
       .filter((o, _, l) => !l.some((p) => p.name === o.name && (p.n < o.n || (p.n === o.n && l.indexOf(p) < l.indexOf(o)))));
   // goes to another step. The first time there is a path, the chevrons bend into it, and the ghost comes out of the target
   const turnTo = (to) => {
-    [step, shown, pointed, verb, looked, failed] = [to, new Map(), null, null, false, ''];
+    [step, shown, pointed, verb, looked, failed, mustering] = [to, new Map(), null, null, false, '', false];
     if (to === 'target') trip = null;
     else rebend();
   };
@@ -492,7 +493,10 @@ const systemView = () => {
   // keeps the trip up with the leads selected, and with time, which takes a moment to stop
   const keepUp = (list) => {
     if (crew.length !== list.length || crew.some((f, i) => f !== list[i])) {
-      const go = trip?.changed && list.some((f) => crew.includes(f)) && trip;
+      // one fleet and several have different approaches to pick from
+      const same = crew.length > 1 === list.length > 1,
+        go = trip?.changed && list.some((f) => crew.includes(f)) && { ...trip, ...(same ? {} : { manner: null, sides: new Map() }) };
+      if (go) rebend();
       [crew, trip, looked] = [list, null, false];
       if (go) plan(list, go.goal, go);
       if (!trip) turnTo('target');
@@ -690,6 +694,27 @@ const systemView = () => {
     if (sync) return ghosts.find((h) => h.sync === sync)?.note;
     return (to.body && !to.adrift) || to.link ? chances({ to, n: reach.get(to)?.n ?? 0 }).filter(Boolean).join('. ') : '';
   };
+  // your other fleets, to go along or not. Those that stay together go together, and one that you are to meet is there already
+  const company = (list) => {
+    const met = trip.sync ? (flights().find((o) => o.fleets.includes(trip.sync))?.fleets ?? []) : [],
+      here = trip.to.field,
+      own = fleets().filter((f) => f.side === 'us' && !band(list[0]).includes(f) && !met.includes(f) && f !== trip.team && f !== trip.goal);
+    return [...new Set(own.map((f) => band(f)[0]))].map((f) => {
+      const all = band(f),
+        on = all.every((f) => picked.has(f)),
+        there = !!here && all.every((f) => f.in === here);
+      return {
+        name: listed(all),
+        note: there ? 'Already there' : where(f),
+        on,
+        can: !there,
+        set: () => {
+          failed = on || planFor([...list, ...all], trip.goal, { at: trip.at }) ? '' : `No way there for ${listed(all)}`;
+          if (!failed) for (const f of all) on ? picked.delete(f) : picked.add(f);
+        },
+      };
+    });
+  };
   // what there is to pick from at the step you are on
   const answers = (list) => {
     if (!making() && !verb)
@@ -712,6 +737,7 @@ const systemView = () => {
           o.here ? combine([...list, o.team]) : aimAt(list, o.to, { at: o.at, team: o.team, sync: o.sync, when: o.when });
         },
       }));
+    if (mustering) return company(list);
     if (faced())
       return manners().map((m) => ({
         ...m,
@@ -1262,24 +1288,27 @@ const systemView = () => {
       if (!crew.length || (close() > 0.5 && !making())) return null;
       const on = making(),
         last = on && step === 'approach',
+        others = crew.filter((f) => !band(crew[0]).includes(f)),
         [does, what] = on ? said() : [verb, null],
         ask = (text) => ({ text, ask: true }),
         // a word you picked goes back to where you picked it
         word = (text, set) => ({ text, set }),
         words = [
-          { text: `${listed(crew)},` },
+          { text: `${listed(last ? band(crew[0]).filter((f) => crew.includes(f)) : crew)},` },
           does ? word(does, () => turnTo('target')) : ask('do what?'),
           ...(what ? [does === 'go to' ? { text: what } : word(what, () => (turnTo('target'), (verb = does)))] : does ? [ask('what?')] : []),
-          ...(last && faced() ? [{ text: trip.manner?.name ?? 'straight in' }] : []),
+          // these two are picked in any order, and the one you are on has its list below
+          ...(last ? [{ ...word(others.length ? `with ${listed(others)}` : does === 'join' ? 'with no one else' : 'alone', () => (mustering = !mustering)), ask: mustering }] : []),
+          ...(last && faced() ? [{ ...word(trip.manner?.name ?? 'straight in', () => (mustering = false)), ask: !mustering }] : []),
         ];
       return {
-        step: on ? step : 'target',
+        step: mustering ? 'fleets' : on ? step : 'target',
         words,
-        notes: last ? remarks() : !on && failed ? failed : over && !on && !pointed && hint(over) ? hint(over) : !on && trip && !verb ? `Now: ${said().join(' ')}, ${soon(meets(trip) * SYS.tick)}` : '',
+        notes: last ? [failed, remarks()].filter(Boolean).join('. ') : !on && failed ? failed : over && !on && !pointed && hint(over) ? hint(over) : !on && trip && !verb ? `Now: ${said().join(' ')}, ${soon(meets(trip) * SYS.tick)}` : '',
         rows: answers(crew),
         back: on || !!verb,
         can: last,
-        ball: last && faced(),
+        ball: last && faced() && !mustering,
       };
     },
     // the ball in that window. Pressing it takes the nearest mark, and turns it from there
