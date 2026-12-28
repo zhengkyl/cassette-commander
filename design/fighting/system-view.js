@@ -951,35 +951,54 @@ const systemView = () => {
     }
   };
   // ways to show time along a stretch, to compare
-  let clock = 'Gaps';
-  const CLOCKS = ['Gaps', 'Ticks', 'Blocks', 'Sweep'];
+  let clock = 'Wave';
+  const CLOCKS = ['Wave', 'Spiral', 'Bumps', 'Ticks'];
   // the stretch of its own orbit that a planet goes along from one time to another, in the seconds to come, with ticks that
   // say when. The next one is in words if it is `told`, unless it is right at the planet. It fades with time, the same on
   // every orbit, and is broken while it is `cut`
   const drawStretch = (b, [from, end], { a, cut, told }) => {
     const far = ahead(b),
       every = EVERY * size.pace,
-      n = Math.max(6, Math.ceil((120 * (end - from)) / far)),
+      part = every / 24,
       hue = owner(b) ? COL[owner(b)] : COL.planet,
       place = (t) => see(bodyAt(b, SYS.t + t)),
-      bright = (t) => a * (clock === 'Blocks' ? (Math.floor(t / every) % 2 ? 0.35 : 1) : 1 - (0.7 * t) / (AHEAD * size.pace));
-    for (let i = 0; i < n; i++) {
-      const [t, next] = [i, i + 1].map((i) => from + ((end - from) * i) / n);
-      if (i % 2 && cut?.(t)) continue;
-      ink(hue, 1.6, bright((t + next) / 2));
-      line(place(t), place(next));
+      // to the side of the orbit, as it is on the screen
+      beside = (t, by) => {
+        const [p, q] = [place(t), place(t + far / 500)],
+          d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+        return [p[0] + ((q[1] - p[1]) / d) * by, p[1] - ((q[0] - p[0]) / d) * by];
+      },
+      // a wave every ten seconds, or a turn every five. They stay where they are, and the planet flies through them
+      turns = (t, secs) => (TAU * (SYS.t + t)) / (secs * size.pace),
+      shapes = {
+        Wave: (t) => beside(t, 4 * Math.sin(turns(t, 10))),
+        Spiral: (t) => {
+          const p = bodyAt(b, SYS.t + t),
+            r = 6 / scale(),
+            x = turns(t, 5);
+          return see(add(add(p, unit(p), r * Math.cos(x)), [0, 0, 1], r * Math.sin(x)));
+        },
+        Bumps: (t) => {
+          const n = Math.round(t / every),
+            off = (t / every - n) * 10;
+          return n && n < AHEAD / EVERY && Math.abs(off) < 1 ? beside(t, -4 * (1 + Math.cos((off * TAU) / 2))) : place(t);
+        },
+      },
+      draw = shapes[clock] ?? place;
+    // where crews are stopped it is flat, with a dash every ten seconds
+    for (let k = Math.floor((SYS.t + from) / part); k * part < SYS.t + end; k++) {
+      const [t, next] = [Math.max(from, k * part - SYS.t), Math.min(end, (k + 1) * part - SYS.t)],
+        off = cut?.(t);
+      if (off && k % 8 > 3) continue;
+      ink(hue, 1.6, a * (1 - (0.7 * t) / (AHEAD * size.pace)));
+      trace(Array.from({ length: 9 }, (_, i) => (off ? place : draw)(t + ((next - t) * i) / 8)));
     }
-    for (let t = every; t < end; t += every) {
-      if (t < from) continue;
-      const [p, q] = [place(t), place(t + far / 200)];
-      ink(hue, 1.2, bright(t));
-      if (clock === 'Ticks') tickOn(p, q, 3.5);
-      if (clock !== 'Gaps') continue;
-      const d = Math.hypot(q[0] - p[0], q[1] - p[1]) / 4,
-        [x, y] = [(q[0] - p[0]) / d, (q[1] - p[1]) / d];
-      ink('#000', 4, a);
-      line([p[0] - x, p[1] - y], [p[0] + x, p[1] + y]);
-    }
+    if (clock === 'Ticks')
+      for (let t = every; t < end; t += every) {
+        if (t < from) continue;
+        ink(hue, 1.2, a * (1 - (0.7 * t) / (AHEAD * size.pace)));
+        tickOn(place(t), place(t + far / 200), 3.5);
+      }
     const [mx, my] = see([0, 0, 0]),
       [px, py] = place(0),
       next = from > 0 ? from : end;
@@ -1028,19 +1047,6 @@ const systemView = () => {
         ink(COL.planet, 1, 0.45 * a);
         spot(x, y, 4);
       }
-    }
-    if (clock !== 'Sweep' || at) return;
-    // where they all are at one moment, which runs ahead over and over
-    const secs = ((performance.now() / 1000) * EVERY) % AHEAD,
-      t = secs * size.pace;
-    for (const b of worlds()) {
-      const [x, y] = see(bodyAt(b, SYS.t + t)),
-        near = b === to || inReach({ a: to, b }, SYS.t + t);
-      ink(b === to ? '#fff' : owner(b) ? COL[owner(b)] : COL.planet, 1.3, a * (near ? 1 : 0.35), [3, 3]);
-      circle(x, y, 7);
-      if (b !== to) continue;
-      ink('#fff', 1, a);
-      g.fillText(`in ${soon(t)}`, x + 12, y + 4);
     }
   };
   // the crews on their way, and a puff where one was stopped
