@@ -4,65 +4,73 @@ const SIZES = [
   { name: 'Big', k: 5, pace: 5 },
   { name: 'Vast', k: 25, pace: 11 },
 ]; // still to be picked from. `pace` is how fast time goes with the whole system in view, against a battle up close
-const BATTLE = {
-  id: 'system',
-  name: 'Inside a system',
-};
 // each is about 1.3 times as far out as the one before, with a wide gap in the middle. The last is too far out to link with any
 const RIM = 520, // how far out the map goes
   ORBITS = [
-    { name: 'I', R: 80, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },
-    { name: 'II', R: 104, a: 4.1, own: 'us', level: 1, moons: [[9, 1]], axis: tilted(2.6, 1.1) },
-    { name: 'III', R: 136, a: 2.2, own: '', level: 1, moons: [], axis: tilted(4.4, 1.2) },
-    { name: 'IV', R: 232, a: 5.5, own: '', level: 2, moons: [[7.5, 2], [11, 4]], axis: tilted(0.4, 0.8) },
-    { name: 'V', R: 290, a: 0.1, own: 'them', level: 1, moons: [[8, 5]], axis: tilted(3.2, 0.7) },
-    { name: 'VI', R: 480, a: 0.55, own: 'them', level: 1, moons: [], axis: tilted(5.5, 1) },
+    { name: 'I', R: 80, a: 2.6, level: 0, moons: [], axis: tilted(1, 0.5) },
+    { name: 'II', R: 104, a: 4.1, level: 1, moons: [[9, 1]], axis: tilted(2.6, 1.1) },
+    { name: 'III', R: 136, a: 2.2, level: 1, moons: [], axis: tilted(4.4, 1.2) },
+    { name: 'IV', R: 232, a: 5.5, level: 2, moons: [[7.5, 2], [11, 4]], axis: tilted(0.4, 0.8) },
+    { name: 'V', R: 290, a: 0.1, level: 1, moons: [[8, 5]], axis: tilted(3.2, 0.7) },
+    { name: 'VI', R: 480, a: 0.55, level: 1, moons: [], axis: tilted(5.5, 1) },
   ],
-  // the planet each starts at, and how far up or down it comes in from
+  // how many ships each has, and how far up or down it comes in from
   FORCES = [
-    ['us', 'First', 9, 0, 0.2],
-    ['us', 'Second', 8, 0, 1],
-    ['us', 'Third', 8, 1, -0.9],
-    ['us', 'Fourth', 6, 1, 0.5],
-    ['them', 'Hammer', 9, 4, -0.2, 'cone'],
-    ['them', 'Anvil', 8, 4, -1, 'cylinder'],
-    ['them', 'Tongs', 8, 5, 0.9],
-    ['them', 'Bellows', 6, 5, -0.5, 'cone'],
-  ];
+    ['us', 'First', 9, 0.2],
+    ['us', 'Second', 8, 1],
+    ['us', 'Third', 8, -0.9],
+    ['us', 'Fourth', 6, 0.5],
+    ['them', 'Hammer', 9, -0.2, 'cone'],
+    ['them', 'Anvil', 8, -1, 'cylinder'],
+    ['them', 'Tongs', 8, 0.9],
+    ['them', 'Bellows', 6, -0.5, 'cone'],
+  ],
+  // who holds each planet as a war starts, and which one each fleet is at, or null for one that has just come to the edge
+  STARTS = [
+    { id: 'system', name: 'Attacking a system', own: ORBITS.map(() => 'them'), at: [null, null, null, null, 3, 4, 2, 1] },
+    { id: 'defend', name: 'Defending a system', own: ORBITS.map(() => 'us'), at: [3, 4, 2, 1, null, null, null, null] },
+    { id: 'midway', name: 'Midway through an attack', own: ['us', 'us', '', '', 'them', 'them'], at: [0, 0, 1, 1, 4, 4, 5, 5] },
+  ],
+  ARRIVE = 1; // the angle they come in at
 
 const TEMPO = 6;
 let SYS; // the space of the whole system. Its bodies are the planets, and any fight in the open
 
-const openSystem = (size) => {
+const openSystem = (size, { own, at }) => {
   const { k } = size;
   // the innermost planet goes round in about 75 seconds with everything in view, whatever the size
-  B = SYS = space({ star: true, size, pull: (0.084 / size.pace) ** 2 * (ORBITS[0].R * k) ** 3, inner: 20 * k, outer: (RIM + 90) * k, lane: [32 * k, RIM * k], thrust: 0.47, crews: [], lost: [], swoop: 4 * Math.sqrt(k), tick: 0.6 * Math.sqrt(k), room: 18, due: 0 });
-  for (const p of ORBITS) {
+  B = SYS = space({ star: true, size, pull: (0.084 / size.pace) ** 2 * (ORBITS[0].R * k) ** 3, inner: 20 * k, outer: (RIM + 90) * k, lane: [32 * k, RIM * k], thrust: 0.47, crews: [], lost: [], swoop: 4 * Math.sqrt(k), tick: 0.6 * Math.sqrt(k), room: 18, due: 0, own });
+  ORBITS.forEach((p, i) => {
     const R = p.R * k,
       planet = { name: p.name, body: true, a: p.a, R, turn: spin(SYS.pull, R), pull: 0 };
     planet.pos = bodyAt(planet, 0);
     planet.field = battlefield({
       planet,
-      core: { core: true, body: true, name: p.name, pos: [0, 0, 0], v: [0, 0, 0], own: p.own, level: p.level, axis: p.axis, hp: p.own ? GUNS[p.level].hp : 0, hold: 0, cd: 0 },
+      core: { core: true, body: true, name: p.name, pos: [0, 0, 0], v: [0, 0, 0], own: own[i], level: p.level, axis: p.axis, hp: own[i] ? GUNS[p.level].hp : 0, hold: 0, cd: 0 },
       bodies: p.moons.map(([R, a]) => ({ body: true, moon: true, R, a, turn: spin(14, R), pull: 1.5, pos: mul(flat(a), R) })),
       due: 0,
       turn: 0,
     });
     SYS.bodies.push(planet);
-  }
-  for (const [side, name, n, at, lift, shape] of FORCES) {
+  });
+  FORCES.forEach(([side, name, n, lift, shape], i) => {
     const f = raise(side, name, n, shape),
-      { field } = SYS.bodies[at],
-      a = fleets().length * 2.1;
+      z = at[i] === null ? SYS : SYS.bodies[at[i]].field;
     f.lift = lift;
-    f.pos = mul(unit([...flat(a).slice(0, 2), lift]), 7);
-    f.v = mul(square(unit(f.pos), [Math.sin(a), Math.cos(a), 0.4]), 1.4);
-    f.in = field;
-    field.fleets.push(f);
-    B = field;
+    if (z === SYS) {
+      f.pos = mul(flat(ARRIVE + (i % 4) * 0.09), RIM * k);
+      f.v = bodySpeed({ pos: f.pos, turn: spin(SYS.pull, RIM * k) });
+    } else {
+      const a = i * 2.1;
+      f.pos = mul(unit([...flat(a).slice(0, 2), lift]), 7);
+      f.v = mul(square(unit(f.pos), [Math.sin(a), Math.cos(a), 0.4]), 1.4);
+    }
+    f.in = z;
+    z.fleets.push(f);
+    B = z;
     circleRound(f);
     settleShips(f, 99);
-  }
+  });
   SYS.pairs = pairs();
   settleFields();
   settleLinks();
@@ -364,8 +372,8 @@ const pass = (dt) => {
     if (!SYS.over) command('them');
   }
   if (SYS.over) return;
-  // with no planets left there is nowhere to take one back from
-  const beaten = (side) => !worlds().some((b) => owner(b) === side) || !fleets().some((f) => f.side === side);
+  // one that had planets needs to keep one. One that came with none only has its fleets to lose
+  const beaten = (side) => (SYS.own.includes(side) && !worlds().some((b) => owner(b) === side)) || !fleets().some((f) => f.side === side);
   SYS.over = beaten('us') ? 'lost' : beaten('them') ? 'won' : undefined;
 };
 // time goes in small steps, however fast it goes

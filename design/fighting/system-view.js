@@ -71,7 +71,8 @@ const DUST = Array.from({ length: 260 }, () => [unit([Math.random() - 0.5, Math.
 
 const systemView = () => {
   const size = SIZES[1];
-  let spotOn = null, // what the view follows: {body} or {fleet}, or the star
+  let start = STARTS[0],
+    spotOn = null, // what the view follows: {body} or {fleet}, or the star
     apartBy = [0, 0, 0], // how far the middle of the view is from it
     zoom = null, // {near, on} the zoom it is going to, and what stays still on the screen meanwhile. With no `on`, the middle goes to what it follows
     reach = new Map(), // how many ticks each place is from the leads selected
@@ -801,7 +802,7 @@ const systemView = () => {
       ];
     }
     if (!to.field?.core) return [];
-    const yours = from('us').length ? `Your crews come from ${listed(from('us'))}` : 'Too far away for your crews',
+    const yours = from('us').length ? `Your crews come from ${listed(from('us'))}` : worlds().some((b) => owner(b) === 'us') ? 'Too far away for your crews' : 'You have no crews yet',
       list = [...new Set([...crew, ...(making() ? mates().filter((m) => m.on).map((m) => m.f) : []), ...fleetsIn(to.field, 'us')])];
     if (own !== 'them') return [yours];
     const all = from('them'),
@@ -1419,8 +1420,9 @@ const systemView = () => {
     tilt: 0.6,
     deep: true,
     points: () => Array.from({ length: 24 }, (_, i) => mul(flat((i / 24) * TAU), RIM * 0.92 * size.k)),
-    begin: () => {
-      openSystem(size);
+    begin: (to = start) => {
+      start = to;
+      openSystem(size, start);
       Object.assign(eye, { deep: true, far: RIM * 3.3 * size.k, near: 1, slide: [0, 0] });
       [spotOn, zoom, aiming, ideas, thought, marks, reach, ghosts, over] = [null, null, null, [], {}, [], new Map(), [], null];
       [trip, crew, seen, pulling, turning] = [null, [], -1, null, null];

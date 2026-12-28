@@ -1,12 +1,14 @@
 // ---------- the page round the map: which war is on, orders, and buttons
 {
   const $ = (id) => document.getElementById(id),
+    battle = systemView(),
     PAGES = [
-      { ...BATTLE, view: systemView() },
+      ...STARTS.map((start) => ({ ...start, view: battle, start })),
       { ...SECTOR, view: sectorView },
       { ...LOOK },
     ];
   let view,
+    on = null, // the page it is on
     chosen = new Set(), // the leads selected
     paused = false,
     fast = false,
@@ -225,7 +227,7 @@
   };
 
   const restart = () => {
-    view.begin();
+    view.begin(on.start);
     chosen = new Set(view.deep ? [] : view.leads().slice(0, 1));
     frame();
     bars();
@@ -239,8 +241,8 @@
     $('jump').value = page.id;
     for (const a of $('list').querySelectorAll('a')) a.toggleAttribute('aria-current', a.hash === '#' + page.id);
     if (!page.view) return sheet.show();
-    if (view === page.view) return bars();
-    view = page.view;
+    if (on === page) return bars();
+    [on, view] = [page, page.view];
     Object.assign(eye, { yaw: 0, tilt: view.tilt, near: 1, slide: [0, 0], deep: false, far: 70 });
     restart();
   };

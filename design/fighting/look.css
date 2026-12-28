@@ -75,12 +75,12 @@ main {
 /* beside the map, so that it covers none of it, and below the list */
 #order {
   position: absolute;
-  top: 100px;
+  top: 172px;
   left: -268px;
   display: grid;
   gap: 6px;
   width: 256px;
-  max-height: calc(100vh - 132px);
+  max-height: calc(100vh - 204px);
   overflow-y: auto;
   scrollbar-width: thin;
   padding: 8px 10px 10px;
