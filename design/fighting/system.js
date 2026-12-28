@@ -8,13 +8,15 @@ const BATTLE = {
   id: 'system',
   name: 'Inside a system',
 };
-const ORBITS = [
-    { name: 'I', R: 62, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },
-    { name: 'II', R: 98, a: 4.1, own: 'us', level: 1, moons: [[9, 1]], axis: tilted(2.6, 1.1) },
-    { name: 'III', R: 140, a: 2.2, own: '', level: 1, moons: [], axis: tilted(4.4, 1.2) },
-    { name: 'IV', R: 185, a: 5.5, own: '', level: 2, moons: [[7.5, 2], [11, 4]], axis: tilted(0.4, 0.8) },
-    { name: 'V', R: 236, a: 0.1, own: 'them', level: 1, moons: [[8, 5]], axis: tilted(3.2, 0.7) },
-    { name: 'VI', R: 290, a: 0.55, own: 'them', level: 1, moons: [], axis: tilted(5.5, 1) },
+// three close pairs, with a gap before the last one that is wider still
+const RIM = 450, // how far out the map goes
+  ORBITS = [
+    { name: 'I', R: 84, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },
+    { name: 'II', R: 120, a: 4.1, own: 'us', level: 1, moons: [[9, 1]], axis: tilted(2.6, 1.1) },
+    { name: 'III', R: 206, a: 2.2, own: '', level: 1, moons: [], axis: tilted(4.4, 1.2) },
+    { name: 'IV', R: 250, a: 5.5, own: '', level: 2, moons: [[7.5, 2], [11, 4]], axis: tilted(0.4, 0.8) },
+    { name: 'V', R: 362, a: 0.1, own: 'them', level: 1, moons: [[8, 5]], axis: tilted(3.2, 0.7) },
+    { name: 'VI', R: 404, a: 0.55, own: 'them', level: 1, moons: [], axis: tilted(5.5, 1) },
   ],
   // the planet each starts at, and how far up or down it comes in from
   FORCES = [
@@ -34,7 +36,7 @@ let SYS; // the space of the whole system. Its bodies are the planets, and any f
 const openSystem = (size) => {
   const { k } = size;
   // the innermost planet goes round in about 75 seconds with everything in view, whatever the size
-  B = SYS = space({ star: true, size, pull: (0.084 / size.pace) ** 2 * (62 * k) ** 3, inner: 20 * k, outer: 420 * k, lane: [32 * k, 330 * k], thrust: 0.47, crews: [], lost: [], swoop: 4 * Math.sqrt(k), tick: 0.6 * Math.sqrt(k), room: 18, due: 0 });
+  B = SYS = space({ star: true, size, pull: (0.084 / size.pace) ** 2 * (ORBITS[0].R * k) ** 3, inner: 20 * k, outer: (RIM + 90) * k, lane: [32 * k, RIM * k], thrust: 0.47, crews: [], lost: [], swoop: 4 * Math.sqrt(k), tick: 0.6 * Math.sqrt(k), room: 18, due: 0 });
   for (const p of ORBITS) {
     const R = p.R * k,
       planet = { name: p.name, body: true, a: p.a, R, turn: spin(SYS.pull, R), pull: 0 };
@@ -153,11 +155,14 @@ const landfall = (f, to, dir) => {
   else if (to.wait || to.link) hold(f, to, dir);
   else if (fleetTo(to) && to.side !== f.side && to.in === SYS && apart(to.pos, f.pos) < 12) {
     // it caught another, so they fight where they are
-    const body = { name: clash(to), body: true, adrift: true, pos: to.pos, v: to.v, pull: 0 };
+    const name = clash(to),
+      body = { name, body: true, adrift: true, pos: to.pos, v: to.v, pull: 0 };
     body.field = battlefield({ planet: body, pull: 0, inner: 0, lane: [3, 9], pos: to.pos, v: to.v });
     SYS.bodies.push(body);
     // whoever flies close by is caught in it too
     const near = SYS.fleets.filter((g) => g !== f && g !== to && apart(g.pos, to.pos) < EDGE * 2);
+    // it takes the name along from a fleet that it was after itself
+    for (const g of SYS.fleets) if (g.clash === name) g.clash = null;
     enter(to, body);
     f.next = { to, dir };
     for (const g of [f, ...near]) enter(g, body);

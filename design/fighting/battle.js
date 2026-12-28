@@ -13,7 +13,7 @@ const SMALL = { hp: 10, dmg: 1, range: 4 },
   REACH_GUNS = 5.4, // how far it shoots from its middle
   gap = (to) => (to.core ? 4 : 2.7), // how far off a fleet stays from what it attacks
   EDGE = 14, // of a battlefield
-  LONGEST = 160; // ticks in the longest course
+  LONGEST = 190; // ticks in the longest course
 
 let B; // the space being worked on
 

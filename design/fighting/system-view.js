@@ -1053,7 +1053,7 @@ const systemView = () => {
       busy = making() && ideas === trip.ideas,
       goal = sending[0] && after(sending[0].to, sending[0].next?.to),
       well = (x, y) => -45 * k * Math.exp(-Math.hypot(x, y) / (24 * k));
-    grid([12, 34, 120, 163, 262, 330].map((R) => R * k), SYS.bodies.filter((b) => !b.adrift).map((b) => b.R), 330 * k, well, 0.35 + 0.65 * a);
+    grid([16, 46, 163, 306, RIM].map((R) => R * k), SYS.bodies.filter((b) => !b.adrift).map((b) => b.R), RIM * k, well, 0.35 + 0.65 * a);
     const [sx, sy, sk] = see([0, 0, 0]);
     ink('#fff');
     spot(sx, sy, Math.max(3, Math.min(400, Math.max(7, 7 * scale()) * sk)));
@@ -1418,10 +1418,10 @@ const systemView = () => {
   return {
     tilt: 0.6,
     deep: true,
-    points: () => Array.from({ length: 24 }, (_, i) => mul(flat((i / 24) * TAU), 300 * size.k)),
+    points: () => Array.from({ length: 24 }, (_, i) => mul(flat((i / 24) * TAU), RIM * 0.92 * size.k)),
     begin: () => {
       openSystem(size);
-      Object.assign(eye, { deep: true, far: 1100 * size.k, near: 1, slide: [0, 0] });
+      Object.assign(eye, { deep: true, far: RIM * 3.3 * size.k, near: 1, slide: [0, 0] });
       [spotOn, zoom, aiming, ideas, thought, marks, reach, ghosts, over] = [null, null, null, [], {}, [], new Map(), [], null];
       [trip, crew, seen, pulling, turning] = [null, [], -1, null, null];
       turnTo('target');
