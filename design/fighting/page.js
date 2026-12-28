@@ -219,8 +219,7 @@
     fill($('acts'), acts);
     $('looks').hidden = !view.looks;
     fill($('looks'), view.looks?.() ?? []);
-    fill($('shapes'), MARKS.map((marks) => ({ name: marks.name, on: marks === style.marks, set: () => wear({ marks }) })));
-    fill($('colors'), COLOURS.map((colours) => ({ name: colours.name, on: colours === style.colours, set: () => wear({ colours }) })));
+    fill($('colors'), COLOURS.map((c) => ({ name: c.name, on: c === colours, set: () => wear(c) })));
     const say = view.say().join('\n');
     if (say !== shown) $('side').textContent = shown = say;
     const over = view.over();

@@ -5,6 +5,7 @@
 Cassette futurism, by way of old vector displays: bright flat lines on black.
 
 - Flat colors. No gradients and no shading. Volume comes from lines: hatching, contours, denser grids.
+- Lines stay thin, whatever they mean. Something that matters more gets more lines, never a thicker one. Solid color is for small marks and for a button or word that is on.
 - The text font is Lekton, which is industrial and almost monospaced.
 - Boxes, buttons and toggles are plain rectangles, without cut corners.
 - Keep each 3D view mostly to one color on plain black. White text has no outline.

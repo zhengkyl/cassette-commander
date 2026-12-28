@@ -19,7 +19,9 @@ const BALL = 3, // how big the ball is that you pick a side on
   SIDES = 46, // and the one in the window of a trip, in pixels
   BEND = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 700, // how long the chevrons take to bend into the path, in ms
   SOON = 30, // how many seconds before it breaks a link starts to count down
-  AHEAD = 60, // how many seconds of an orbit show who can help a planet
+  AHEAD = 60, // how many seconds to come show who can help a planet
+  RAIL = 3.5, // how far the two lines of a link are from its middle, in pixels
+  RUNG = 2, // and how many between the lines that show it
   HANDLE = SIDES * 1.35, // how far out the marks round that one are
   CLOSE = 20; // pixels to a unit, right in a battle
 // a circle round any axis
@@ -818,7 +820,7 @@ const systemView = () => {
         [x, y] = [p[0] + ux * (d - ends[i - 1]), p[1] + uy * (d - ends[i - 1])],
         at = (back, side) => [x - ux * back - uy * side, y - uy * back + ux * side];
       // they fade in and out at the ends
-      ink(COL.order, 2.2, a * Math.min(1, (d - 15) / 14, (to - d) / 8));
+      ink(COL.order, 1.4, a * Math.min(1, (d - 15) / 14, (to - d) / 8));
       trace([at(4, 5), at(0, 0), at(4, -5)]);
     }
   };
@@ -852,10 +854,10 @@ const systemView = () => {
       ink(col, 1.4, 0.7 * a, [2, 5]);
       trace(Array.from({ length: 21 }, (_, i) => see(way(i / 20))));
     }
-    ink(col, 1.6, 0.9 * a, [3, 3]);
-    if (e) stamp('fleet', x, y, 6, { a: heading(way(0), sub(way(0), way(0.05))), full: false, clear: false });
-    else if (to.link) stamp('stop', x, y, 5, { a: along(to), full: false, clear: false });
-    else circle(x, y, to.body ? 10 : 7);
+    ink(col, 1.3, 0.9 * a, [3, 3]);
+    if (e) stamp('fleet', x, y, 6, { a: heading(way(0), sub(way(0), way(0.05))), full: false, clear: true });
+    else if (to.link) stamp('stop', x, y, 5, { a: along(to), full: false, clear: true });
+    else to.body ? circle(x, y, 10) : frameRound(x, y, 7);
     if (to.link) for (const b of [to.a, to.b]) line([x, y], see(add(mul(way(0), 0.6), bodyAt(b, SYS.t + n * SYS.tick), 0.4)));
     if (to.body) {
       ink(COL.planet, 1, 0.45 * a);
@@ -885,15 +887,15 @@ const systemView = () => {
   // the way a fleet is still going to fly
   const drawFlight = (f, col, a) => {
     if (!f.plan) return;
-    ink(col, 1.6, 0.6 * a);
+    ink(col, 1.2, 0.6 * a);
     trace(rest(f).map(see));
   };
   const mark = (f, x, y, chosen, a) => {
     ink(COL[f.side], 1.5, a);
     // at a planet they stand in a row
-    stamp('fleet', x, y, 5.2, { a: f.in === SYS ? heading(f.pos, f.v) : -TAU / 4, full: f.side === 'us', clear: false });
+    stamp('fleet', x, y, 5.2, { a: f.in === SYS ? heading(f.pos, f.v) : -TAU / 4, full: f.side === 'us', clear: true });
     if (chosen.has(f)) {
-      ink(COL.order, 1.8, a);
+      ink(COL.order, 1.4, a);
       frameRound(x, y, 12);
     }
     marks.push({ fleet: f, x, y });
@@ -912,8 +914,18 @@ const systemView = () => {
         long = Math.hypot(q[0] - p[0], q[1] - p[1]),
         [ux, uy] = [(q[0] - p[0]) / long, (q[1] - p[1]) / long],
         left = side && flips(l, SOON * size.pace)[0];
-      ink(goal === l ? COL.order : side ? COL[side] : COL.planet, side ? 2.4 : 1.6, a * pale(l) * 0.85 * Math.min(1, 0.25 + (1 - far) * 5), cut ? [3, 5] : side ? [] : [2, 5]);
-      for (const end of [p, q]) line(end, cut ? near(end) : mid);
+      ink(goal === l ? COL.order : side ? COL[side] : COL.planet, 1.1, a * pale(l) * 0.85 * Math.min(1, 0.25 + (1 - far) * 5), cut ? [3, 5] : side ? [] : [2, 5]);
+      // two thin rails that crews go between
+      for (const by of side ? [-RAIL, RAIL] : [0])
+        for (const [end, way] of [
+          [p, 1],
+          [q, -1],
+        ]) {
+          // from the ring round a planet
+          const to = cut ? near(end) : mid,
+            off = Math.min(side ? 9 : 4, long / 2) * way;
+          line([end[0] + ux * off - uy * by, end[1] + uy * off + ux * by], [to[0] - uy * by, to[1] + ux * by]);
+        }
       // a siege stops them right before the planet
       for (const [b, o, [x, y], way] of [
         [l.a, l.b, p, 1],
@@ -921,10 +933,10 @@ const systemView = () => {
       ]) {
         if (!side || long < 60 || !shut(b, o, side)) continue;
         const [cx, cy] = [x + ux * way * 24, y + uy * way * 24];
-        ink('#000', 5, a);
+        ink('#000', RAIL * 2 + 3, a);
         line([x, y], [cx, cy]);
-        ink(COL[other(side)], 3, a);
-        line([cx - uy * 8, cy + ux * 8], [cx + uy * 8, cy - ux * 8]);
+        ink(COL[other(side)], 1.4, a);
+        for (const by of [-1.5, 1.5]) line([cx + ux * by - uy * 9, cy + uy * by + ux * 9], [cx + ux * by + uy * 9, cy + uy * by - ux * 9]);
       }
       if (left) {
         ink(COL[side], 1, a * pale(l));
@@ -933,49 +945,52 @@ const systemView = () => {
       }
       // the middle is a place to go to
       if (!pick || !side) continue;
-      ink(goal === l ? COL.order : COL[side], 1.8, a * pale(l));
+      ink(goal === l ? COL.order : COL[side], 1.2, a * pale(l));
       stamp('stop', mid[0], mid[1], 4.2, { a: along(l), full: false });
     }
   };
-  // the part of its orbit that a body goes along in some seconds, and a dot for every ten
-  const drawOrbit = (b, from, to) => {
-    const at = (t) => see(bodyAt(b, SYS.t + t)),
-      n = Math.max(2, Math.ceil((to - from) / size.pace));
-    trace(Array.from({ length: n + 1 }, (_, i) => at(from + ((to - from) * i) / n)));
-    g.setLineDash([]);
-    for (let t = Math.ceil(from / size.pace / 10) * 10; t * size.pace < to; t += 10) if (t) tickOn(at(t * size.pace), at(t * size.pace + 1), 6);
-  };
-  // how the links of a target change as it goes round. A planet has a thick line where others can send it crews, and a broken
-  // one where nobody can. A link has the way that both its planets go until it breaks
+  // the links of a target over the seconds to come, as a net of thin lines between where the planets will be. It ends where
+  // they get too far apart, and starts again where they meet. Every ten seconds a line is brighter
   const drawAhead = (to, a) => {
-    // on the outside of the orbit
-    const say = (text, b, t) => {
-      const [x, y] = see(bodyAt(b, SYS.t + t)),
-        [mx, my] = see([0, 0, 0]),
-        wide = g.measureText(text).width,
-        left = x < mx ? x - wide - 10 : x + 10,
-        low = y + (y < my ? -6 : 16);
-      g.fillText(text, left, low);
-      taken.push([left, low - 12, wide, 16]);
+    const most = AHEAD * size.pace,
+      side = to.link ? linked(to) : owner(to) || 'us',
+      place = (b, t) => bodyAt(b, SYS.t + t),
+      net = (l, from, end) => {
+        for (let t = Math.ceil(from / size.pace / RUNG) * RUNG; t * size.pace < end; t += RUNG) {
+          ink(COL[side], 1, a * (t % 10 ? 0.28 : 0.8));
+          line(see(place(l.a, t * size.pace)), see(place(l.b, t * size.pace)));
+        }
+        ink(COL[side], 1.2, 0.8 * a);
+        for (const b of [l.a, l.b]) trace(Array.from({ length: 41 }, (_, i) => see(place(b, from + ((end - from) * i) / 40))));
+      },
+      // the last line, and what happens there, on the outside of the orbit
+      say = (text, b, t) => {
+        const [x, y] = see(place(b, t)),
+          [mx, my] = see([0, 0, 0]),
+          wide = g.measureText(text).width,
+          left = x < mx ? x - wide - 10 : x + 10,
+          low = y + (y < my ? -6 : 16);
+        ink('#fff', 1, a);
+        g.fillText(text, left, low);
+        taken.push([left, low - 12, wide, 16]);
+      };
+    if (!side) return;
+    // when each one is there, cut up by when they come and go
+    const spans = (l) => {
+      const at = [0, ...flips(l, most), most];
+      return at.slice(1).map((end, i) => [at[i], end]).filter(([from, end]) => inReach(l, SYS.t + (from + end) / 2));
     };
     if (to.link) {
-      const end = linked(to) && flips(to, AHEAD * size.pace)[0];
-      if (!end) return;
-      ink(COL[linked(to)], 3, a);
-      for (const b of [to.a, to.b]) drawOrbit(b, 0, end);
-      ink(COL[linked(to)], 1.6, a, [3, 5]);
-      line(...[to.a, to.b].map((b) => see(bodyAt(b, SYS.t + end))));
-      ink('#fff', 1, a);
-      return say(`breaks, ${soon(end)}`, to.a, end);
+      const [, end] = spans(to)[0];
+      net(to, 0, end);
+      return end < most && say(`breaks, ${soon(end)}`, to.a, end);
     }
-    const side = owner(to) || 'us';
-    ahead(to, side, AHEAD * size.pace).forEach(({ from, to: end, who }, i) => {
-      who.length ? ink(COL[side], 1.5 + who.length * 1.5, a) : ink('#fff', 1.6, a, [3, 5]);
-      drawOrbit(to, from, end);
-      if (!i || from > (AHEAD - 4) * size.pace) return;
-      ink(who.length ? COL[side] : '#fff', 1, a);
-      say(`${who.length ? `crews from ${listed(who)}` : 'no crews'}, ${soon(from)}`, to, from);
-    });
+    for (const l of SYS.pairs) {
+      const q = beyond(l, to);
+      if (!q || owner(q) !== side || cutter(l, side) || shut(to, q, side) || shut(q, to, side)) continue;
+      for (const [from, end] of spans(l)) net(l, from, end);
+    }
+    ahead(to, side, most).forEach(({ from, who }, i) => i && from < most - 4 * size.pace && say(`${who.length ? `crews from ${listed(who)}` : 'no crews'}, ${soon(from)}`, to, from));
   };
   // the way a link runs on the screen
   const along = (l) => heading(l.a.pos, sub(l.b.pos, l.a.pos));
@@ -984,13 +999,13 @@ const systemView = () => {
     for (const { side, pos } of SYS.crews) {
       if (!pos) continue;
       const [x, y] = see(pos);
-      ink(COL[side], 1, a);
-      stamp('crew', x, y, 4, { halo: 3 });
+      ink(COL[side], 1.4, a);
+      stamp('crew', x, y, 4.5, { a: 0 });
     }
     for (const { side, pos, t } of SYS.lost) {
       const part = (SYS.t - t) / (0.5 * size.pace),
         [x, y] = see(pos);
-      ink(COL[side], 2, a * (1 - part));
+      ink(COL[side], 1.2, a * (1 - part));
       circle(x, y, 6 + part * 12);
     }
   };
@@ -1038,7 +1053,7 @@ const systemView = () => {
         spot(x, y, Math.max(4, big));
         taken.push([x - 12, y - 12, 24, 24]);
         if (owner(b)) {
-          ink(COL[owner(b)], 2, a * pale(b));
+          ink(COL[owner(b)], 1.4, a * pale(b));
           circle(x, y, Math.max(9, big + 5));
         }
       }
@@ -1046,11 +1061,11 @@ const systemView = () => {
       // a fight is a ring that is shared out by who is stronger there
       const r = 17,
         [us, them] = ['us', 'them'].map((s) => weight(fleetsIn(z, s)) + (z.core?.own === s && z.core.hp > 0 ? 6 : 0));
-      if (b.adrift && style.marks.clash) {
-        ink('#fff', 1, a);
+      if (b.adrift) {
+        ink('#fff', 1.3, a);
         stamp('clash', x, y, 6);
       }
-      if (fought(z)) shares(x, y, r * (1 + 0.12 * Math.sin(performance.now() / 160)), { us, them }, 3, a);
+      if (fought(z)) shares(x, y, r * (1 + 0.12 * Math.sin(performance.now() / 160)), { us, them }, 1.6, a);
       // who is there, yours first
       ['us', 'them'].forEach((s, row) => {
         const l = fleetsIn(z, s),
@@ -1072,8 +1087,8 @@ const systemView = () => {
       there = goal && (when ? see(aimed(goal, when)) : onMap(goal));
     if (goal) {
       const [x, y] = there;
-      ink(COL.order, 1.8, a * (picks ? 0.5 : 1));
-      circle(x, y, goal.body ? 12 : goal.link ? 9 : open(goal) ? 7 : 11);
+      ink(COL.order, 1.4, a * (picks ? 0.5 : 1));
+      goal.body ? circle(x, y, 12) : frameRound(x, y, open(goal) ? 7 : 11);
       if (open(goal) && goal.pos[2]) {
         // how high a place is
         ink(COL.order, 1, 0.6 * a, [3, 4]);
@@ -1097,7 +1112,7 @@ const systemView = () => {
         first = making() && bend.first && !mate && e < 1;
       if (making()) shown.set(f, sample(path));
       if (first) drawChevrons(l, a * (1 - e));
-      ink(mate ? COL.us : COL.order, 1.8, 0.9 * a * (first ? e : 1));
+      ink(mate ? COL.us : COL.order, 1.4, 0.9 * a * (first ? e : 1));
       trace(l);
     }
     if (picks && sending.length) drawGhost(trip.to, end, COL.order, a, nameOf(trip.to), { key: trip.goal });
@@ -1150,7 +1165,7 @@ const systemView = () => {
         { belt } = GUNS[p.level];
       ink('#000', 1, a);
       spot(x, y, R);
-      ink(COL.planet, 1.8, a);
+      ink(COL.planet, 1.4, a);
       circle(x, y, R);
       line(see(mul(p.axis, GLOBE)), see(mul(p.axis, GLOBE + 0.9)));
       line(see(mul(p.axis, -GLOBE)), see(mul(p.axis, -GLOBE - 0.9)));
@@ -1162,12 +1177,12 @@ const systemView = () => {
           const part = Math.max(0, Math.min(1, (p.hp / GUNS[p.level].hp) * (p.level + 1) - i));
           ink(COL[p.own], 1, shade(0.35));
           circle(x, y, R + 6 + i * 5);
-          ink(COL[p.own], 2.4, a);
+          ink(COL[p.own], 1.4, a);
           if (part) circle(x, y, R + 6 + i * 5, part);
         }
       }
       if (p.hold > 0) {
-        ink(COL[p.taker], 4, a);
+        ink(COL[p.taker], 1.6, a);
         circle(x, y, R + 6, p.hold);
       }
       taken.push([x - R, y - R, R * 2, R * 2]);
@@ -1229,7 +1244,7 @@ const systemView = () => {
       } else circle(m[0], m[1], (0.8 + 0.24 * Math.sqrt(f.ships.length)) * s * m[2]);
       if (a > 0.4) for (const x of f.ships) drawShip(x, f.side, f.axis);
       if (on) {
-        ink(COL.order, 1.8, a);
+        ink(COL.order, 1.4, a);
         frameRound(m[0], m[1], 17);
       }
       const low = Math.max(20, 1.3 * s);
@@ -1244,10 +1259,10 @@ const systemView = () => {
           stop = shut(z.planet, q, z.core.own),
           across = mul(cross(dir, [0, 0, 1]), 1.2),
           [x, y] = at(EDGE + 1);
-        ink(COL[z.core.own], 2, a);
+        ink(COL[z.core.own], 1.2, a);
         line(at(EDGE), at(stop ? 7 : GLOBE + 1.5));
         g.fillText(q.name, x - 4, y + 5);
-        ink(COL[other(z.core.own)], 3, a);
+        ink(COL[other(z.core.own)], 1.4, a);
         if (stop) line(see(add(mul(dir, 7), across)), see(add(mul(dir, 7), across, -1)));
       }
     // what is behind the planet is hidden by it
@@ -1271,7 +1286,7 @@ const systemView = () => {
       wide = weak.length && softness(o);
     for (const w of weak) {
       const near = turn(add(at, w))[2] < mid;
-      ink(COL.planet, near ? 1.8 : 1.2, near ? 1 : 0.45, near ? [] : [3, 4]);
+      ink(COL.planet, near ? 1.3 : 1, near ? 1 : 0.45, near ? [] : [3, 4]);
       for (const part of CAPS) trace(wheel(add(at, w, Math.cos(part * wide) * R), w, Math.sin(part * wide) * R, 28), true);
     }
     const [x, y, k] = see(at);
@@ -1302,7 +1317,7 @@ const systemView = () => {
       const u = square(w, [1, 0.3, 0.2]),
         v = cross(w, u),
         far = behind(w);
-      ink(COL.planet, far ? 1.2 : 1.8, far ? 0.45 : 1, far ? [3, 4] : []);
+      ink(COL.planet, far ? 1 : 1.3, far ? 0.45 : 1, far ? [3, 4] : []);
       for (const part of CAPS) {
         const wide = part * softness(o);
         trace(Array.from({ length: 28 }, (_, i) => on(add(add(mul(w, Math.cos(wide)), u, Math.cos((i / 28) * TAU) * Math.sin(wide)), v, Math.sin((i / 28) * TAU) * Math.sin(wide)))), true);
@@ -1317,10 +1332,10 @@ const systemView = () => {
           l = Math.max(1, Math.hypot(x, y)),
           [ux, uy] = [x / l, y / l],
           far = behind(dir);
-        ink(COL.them, 2.4, far ? 0.6 : 1, far ? [3, 3] : []);
+        ink(COL.them, 1.3, far ? 0.6 : 1, far ? [3, 3] : []);
         line([x * 0.3, y * 0.3], [x * 1.12, y * 1.12]);
         if (shut(to, q, 'them', then, { b: to, dirs: all.map((i) => i.dir) })) {
-          ink(COL.us, 3);
+          ink(COL.us, 1.6);
           line([x * 1.12 - uy * 7, y * 1.12 + ux * 7], [x * 1.12 + uy * 7, y * 1.12 - ux * 7]);
         }
         names.push({ name: q.name, x: ux * (SIDES - 4), y: uy * (SIDES + 6), left: ux < 0, col: COL.them, a: far ? 0.6 : 1 });
@@ -1336,7 +1351,7 @@ const systemView = () => {
         far = behind(dir),
         r = mate ? 6 : 8;
       // an arrow from the mark to the ball
-      ink(mate ? COL.us : COL.order, 2, far ? 0.55 : 1, far ? [3, 3] : []);
+      ink(mate ? COL.us : COL.order, 1.3, far ? 0.55 : 1, far ? [3, 3] : []);
       line([x, y], [tx, ty]);
       line([tx, ty], [tx + ux * 6 - uy * 4, ty + uy * 6 + ux * 4]);
       line([tx, ty], [tx + ux * 6 + uy * 4, ty + uy * 6 - ux * 4]);
@@ -1576,7 +1591,7 @@ const systemView = () => {
           drawBall(t.to);
           for (const { dir } of ideas) {
             const [a, b] = [1, 0.55].map((s) => see(add(t.to.pos, dir, (t.to.core ? 4 : BALL) * s)));
-            ink(COL.order, 2.5);
+            ink(COL.order, 1.4);
             line(a, b);
             spot(a[0], a[1], 5);
           }

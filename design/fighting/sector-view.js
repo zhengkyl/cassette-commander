@@ -50,7 +50,7 @@ const sectorView = {
         circle(x, y, 10 * k);
       }
       if (s.hold > 0) {
-        ink(COL[s.taker], 3);
+        ink(COL[s.taker], 1.6);
         circle(x, y, 10 * k, s.hold);
       }
       taken.push([x - 8, y - 8, 16, 16]);
@@ -71,8 +71,8 @@ const sectorView = {
       }
       if (!f.lead) continue;
       if (chosen.has(f) || crossed(f)) {
-        ink(crossed(f) ? '#fff' : COL.order, 1.6, 1, crossed(f) ? [] : [4, 4]);
-        circle(m[0], m[1], wide + 7);
+        ink(crossed(f) ? '#fff' : COL.order, 1.4);
+        crossed(f) ? circle(m[0], m[1], wide + 7) : frameRound(m[0], m[1], wide + 7);
       }
       boxes.push([f, m, wide, low]);
       taken.push([m[0] - wide, m[1] - low, wide * 2, low * 2]);

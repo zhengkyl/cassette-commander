@@ -132,7 +132,7 @@ const drawDefence = (x, y, k, r, n, full, col, dash = []) => {
       part = Math.max(0, Math.min(1, full * n - i));
     ink(col, 1, 0.35, dash);
     circle(x, y, q);
-    ink(col, 2.4, 1, dash);
+    ink(col, 1.4, 1, dash);
     if (part > 0) circle(x, y, q, part);
   }
 };
@@ -142,7 +142,7 @@ const drawShip = (s, side, way) => {
   ink(COL[side], 1.3);
   if (x === x) stamp(s.lead ? 'fleet' : 'ship', x, y, r * 1.15, { a: way ? heading(s.pos, way) : 0, full: side === 'us' });
   if (s.lead && s.hp < s.max) {
-    ink('#fff', 1.6);
+    ink('#fff', 1.3);
     circle(x, y, r * 1.5 + 4, s.hp / s.max);
   }
   return [x, y, r];
@@ -150,7 +150,7 @@ const drawShip = (s, side, way) => {
 const drawShots = (shots, bursts) => {
   for (const s of shots) {
     if (!s.a) continue;
-    ink(s.cross ? '#fff' : COL[s.side], s.cross ? 1.8 : 1.1, 0.85);
+    ink(s.cross ? '#fff' : COL[s.side], s.cross ? 1.4 : 1, 0.85);
     line(see(s.a), see(s.b));
   }
   for (const b of bursts) {

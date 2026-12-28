@@ -208,7 +208,7 @@ p {
 #over[hidden],
 #field[hidden],
 #sheet[hidden],
-footer div[hidden],
+#tries > div[hidden],
 .reading footer {
   display: none;
 }
@@ -266,15 +266,11 @@ button:disabled {
 #tries > div {
   margin: 0;
 }
-/* every mark and color side by side */
+/* every mark, and the colors side by side */
 #sheet {
   flex: 1;
   overflow-y: auto;
   padding-top: 8px;
-}
-#sheet h2 {
-  margin: 18px 0 6px;
-  font-size: 21px;
 }
 #sheet .scene {
   display: block;
@@ -282,31 +278,28 @@ button:disabled {
   max-width: 900px;
   height: 380px;
 }
-#sheet table {
-  border-collapse: collapse;
-}
-#sheet th {
-  padding: 3px 12px 3px 0;
-  font-weight: 400;
-  text-align: left;
-}
-#sheet thead th {
-  padding: 0 4px 6px 0;
-}
-#sheet thead button {
-  width: 100%;
-}
-#sheet small {
-  display: block;
-  font-size: 13px;
-}
-#sheet td {
+#sheet ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 10px 16px;
+  max-width: 900px;
+  margin: 16px 0;
   padding: 0;
+  list-style: none;
+}
+#sheet li {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  align-items: end;
 }
 #sheet .mark {
-  display: block;
-  width: 116px;
-  height: 40px;
+  grid-row: 1 / 3;
+  width: 80px;
+  height: 44px;
+}
+#sheet small {
+  align-self: start;
+  font-size: 13px;
 }
 #sheet .swatches {
   width: 300px;
@@ -371,17 +364,6 @@ button:disabled {
   }
   #sheet .scene {
     height: 240px;
-  }
-  #sheet .mark {
-    width: 60px;
-  }
-  #sheet td,
-  #sheet thead th {
-    padding: 0 1px;
-  }
-  #sheet thead button {
-    padding: 4px 2px;
-    font-size: 14px;
   }
   #sheet .swatches {
     width: 240px;
