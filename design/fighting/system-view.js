@@ -829,6 +829,9 @@ const systemView = () => {
       trace([at(4, 5), at(0, 0), at(4, -5)]);
     }
   };
+  // the future can go up from the map, so that all that happens at one time is at one height. `rise` is how much a second
+  let rise = 0;
+  const up = (p, t) => (rise ? add(p, [0, 0, t * rise]) : p);
   // where a target is n ticks from now
   const later = (to, n) => {
     const t = SYS.t + n * SYS.tick,
@@ -853,7 +856,7 @@ const systemView = () => {
   const drawGhost = (to, n, col, a, text, more = {}) => {
     const e = to.wait?.e ?? (to.ships ? to : null),
       // the way it goes until then leads to it
-      way = (i) => later(to, n * (1 - i)),
+      way = (i) => up(later(to, n * (1 - i)), n * (1 - i) * SYS.tick),
       [x, y] = see(way(0));
     if (!open(to)) {
       ink(col, 1.4, 0.7 * a, [2, 5]);
@@ -863,7 +866,7 @@ const systemView = () => {
     if (e) stamp('fleet', x, y, 6, { a: heading(way(0), sub(way(0), way(0.05))), full: false, clear: true });
     else if (to.link) gate(x, y, heading(way(0), sub(...[to.a, to.b].map((b) => bodyAt(b, SYS.t + n * SYS.tick)))));
     else to.body ? circle(x, y, 10) : frameRound(x, y, 7);
-    if (to.link) for (const b of [to.a, to.b]) line([x, y], see(add(mul(way(0), 0.6), bodyAt(b, SYS.t + n * SYS.tick), 0.4)));
+    if (to.link) for (const b of [to.a, to.b]) line([x, y], see(add(mul(way(0), 0.6), up(bodyAt(b, SYS.t + n * SYS.tick), n * SYS.tick), 0.4)));
     if (to.body) {
       ink(COL.planet, 1, 0.45 * a);
       spot(x, y, 5);
@@ -893,7 +896,8 @@ const systemView = () => {
   const drawFlight = (f, col, a) => {
     if (!f.plan) return;
     ink(col, 1.2, 0.6 * a);
-    trace(rest(f).map(see));
+    const gone = Math.ceil((SYS.t - f.plan.since) / SYS.tick);
+    trace(rest(f).map((p, i) => see(up(p, i && f.plan.since + (gone + i) * SYS.tick - SYS.t))));
   };
   const mark = (f, x, y, chosen, a) => {
     ink(COL[f.side], 1.5, a);
@@ -952,9 +956,41 @@ const systemView = () => {
     }
   };
   // ways to show time along a stretch, to compare
-  let clock = 'Ruler';
-  const CLOCKS = ['Ruler', 'Arrows', 'Shades', 'Lines', 'Plain'];
+  let clock = 'Height';
+  const CLOCKS = ['Height', 'Bands', 'Ruler', 'Arrows', 'Shades', 'Lines', 'Plain'];
   const arrow = ([x, y], a, r) => trace([a + 2.6, null, a - 2.6].map((a) => (a === null ? [x, y] : [x + r * Math.cos(a), y + r * Math.sin(a)])));
+  // the same as a flat band with a bar every ten seconds, and slanted stripes where crews are stopped
+  const drawBand = (b, [from, end], { cut, hue, bright, part }) => {
+    const wide = 5 / scale(),
+      at = (t, by) => {
+        const p = bodyAt(b, SYS.t + t);
+        return see(add(p, unit(p), by * wide));
+      };
+    for (let k = Math.floor(from / part); k * part < end; k++) {
+      const [t, next] = [Math.max(from, k * part), Math.min(end, (k + 1) * part)],
+        half = (t + next) / 2;
+      ink(hue, 1.3, bright(t));
+      for (const by of [-1, 1]) trace([t, half, next].map((t) => at(t, by)));
+      if (!cut?.(t)) k % 8 || k * part <= from || line(at(t, -1), at(t, 1));
+      else if (k % 2 && next + part < end) {
+        g.beginPath();
+        for (const p of [at(t, -1), at(half, -1), at(next, -1), at(next + part, 1), at(half + part, 1), at(t + part, 1)]) g.lineTo(p[0], p[1]);
+        g.fill();
+      }
+    }
+  };
+  // time as height: the way each planet goes, up from the map and a little down from it
+  const drawHeight = (a) => {
+    for (const b of worlds())
+      for (const [end, bright] of [
+        [AHEAD, 0.45],
+        [-45, 0.3],
+      ])
+        for (let i = 0; i < 60; i++) {
+          ink(COL.mesh, 1.2, a * bright * (1 - i / 60));
+          line(...[i, i + 1].map((i) => ((i * end) / 60) * size.pace).map((t) => see(up(bodyAt(b, SYS.t + t), t))));
+        }
+  };
   // the stretch of its own orbit that a planet goes along from one time to another, in the seconds to come, with ticks that
   // say when. The next one is in words if it is `told`, unless it is right at the planet. It fades with time, the same on
   // every orbit, and is broken while it is `cut`
@@ -963,7 +999,7 @@ const systemView = () => {
       every = EVERY * size.pace,
       part = every / 24,
       hue = owner(b) ? COL[owner(b)] : COL.planet,
-      place = (t) => see(bodyAt(b, SYS.t + t)),
+      place = (t) => see(up(bodyAt(b, SYS.t + t), t)),
       // to the side of the orbit, as it is on the screen
       beside = (t, by) => {
         const [p, q] = [place(t), place(t + far / 500)],
@@ -975,8 +1011,9 @@ const systemView = () => {
       marks = (t) => Math.floor(t / every),
       // the sooner, the more lines, or the closer to white
       lanes = (t) => (clock !== 'Lines' ? [0] : [[0, -3, -6], [0, -3]][marks(t) >> 1] ?? [0]);
+    if (clock === 'Bands') drawBand(b, [from, end], { cut, hue, bright, part });
     // where crews are stopped it has a dash every ten seconds
-    for (let k = Math.floor(from / part); k * part < end; k++) {
+    else for (let k = Math.floor(from / part); k * part < end; k++) {
       const [t, next] = [Math.max(from, k * part), Math.min(end, (k + 1) * part)];
       if (k % 8 > 3 && cut?.(t)) continue;
       for (const by of lanes(k * part)) {
@@ -988,6 +1025,13 @@ const systemView = () => {
         trace(points);
       }
     }
+    // how high it is above the map, every five seconds
+    if (rise)
+      for (let i = 1, t; (t = (i * every) / 6) < end; i++) {
+        if (t < from) continue;
+        ink(hue, 1, 0.3 * bright(t));
+        line(place(t), see(bodyAt(b, SYS.t + t)));
+      }
     // a mark every ten seconds along the outside, with a longer one every minute
     if (clock === 'Ruler')
       for (let i = 1, t; (t = (i * every) / 3) < end; i++) {
@@ -1020,8 +1064,8 @@ const systemView = () => {
       taken.push([left, low - 12, wide, 16]);
     }
   };
-  // how many seconds to come to show on an orbit, up to once round
-  const ahead = (b) => Math.min(AHEAD * size.pace, TAU / Math.abs(b.turn));
+  // how many seconds to come to show on an orbit, up to once round unless it goes up
+  const ahead = (b) => (rise ? AHEAD * size.pace : Math.min(AHEAD * size.pace, TAU / Math.abs(b.turn)));
   // which planets can send crews to one, whoever holds them: on the orbit of each, the stretches where it is near enough.
   // `at` is how many seconds until you get there, or 0, which has a ghost of each on it. A stretch is broken while its
   // crews would be stopped: on the link, at the planet they leave, or at one of their own that is cut off, also by where
@@ -1042,7 +1086,7 @@ const systemView = () => {
       for (const [i, [from, end]] of spans({ a: to, b }, ahead(b)).entries()) {
         drawStretch(b, [from, end], { a, cut: (t) => cut(t, from), told: !i });
         if (!at || at < from || at >= end) continue;
-        const [x, y] = see(bodyAt(b, SYS.t + at));
+        const [x, y] = see(up(bodyAt(b, SYS.t + at), at));
         ink('#000');
         spot(x, y, 8);
         ink(hue, 1.3, a, [3, 3]);
@@ -1080,6 +1124,8 @@ const systemView = () => {
       goal = sending[0] && after(sending[0].to, sending[0].next?.to),
       well = (x, y) => -45 * k * Math.exp(-Math.hypot(x, y) / (24 * k));
     grid([12, 34, 120, 163, 262, 330].map((R) => R * k), SYS.bodies.filter((b) => !b.adrift).map((b) => b.R), 330 * k, well, 0.35 + 0.65 * a);
+    rise = clock === 'Height' ? (a * 130 * k) / (AHEAD * size.pace) : 0;
+    if (rise) drawHeight(a);
     const [sx, sy, sk] = see([0, 0, 0]);
     ink('#fff');
     spot(sx, sy, Math.max(3, Math.min(400, Math.max(7, 7 * scale()) * sk)));
@@ -1147,7 +1193,7 @@ const systemView = () => {
     // what you are choosing, and then where everyone else is going
     ghosts = [];
     const when = goal && (ideas === trip?.ideas ? trip.when : over?.when),
-      there = goal && (when ? see(aimed(goal, when)) : onMap(goal));
+      there = goal && (when ? see(up(aimed(goal, when), when - SYS.t)) : onMap(goal));
     if (goal) {
       const [x, y] = there;
       ink(COL.order, 1.4, a * (picks ? 0.5 : 1));
@@ -1171,7 +1217,7 @@ const systemView = () => {
         continue;
       }
       const path = making() ? bending(i, e, end) : c.path,
-        l = path.map(see),
+        l = path.map((p, i) => see(up(p, (i / (path.length - 1)) * end * SYS.tick))),
         first = making() && bend.first && !mate && e < 1;
       if (making()) shown.set(f, sample(path));
       if (first) drawChevrons(l, a * (1 - e));
