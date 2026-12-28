@@ -8,7 +8,7 @@ const BATTLE = {
   id: 'system',
   name: 'Inside a system',
   idea: 'Planets of one side that are near each other are linked, and a linked planet can\'t be taken. Cut it off first.',
-  try: 'Select a fleet and time stops. Say what it should do in the window, or click something on the map and the words fill in. The chevrons point at the target as it is now. Once you pick it you see the real path, to a ghost of the target where and when you get there. Park a fleet on a red link to cut it. A planet with a broken ring is cut off, and can be taken from a planet near it.',
+  try: 'Select a fleet and time stops. Say what it should do in the window, or click something on the map and the words fill in. The chevrons point at the target as it is now. Once you pick it you see the real path, to a ghost of the target where and when you get there. Click the ghost of another fleet to arrive together with it. Park a fleet on a red link to cut it. A planet with a broken ring is cut off, and can be taken from a planet near it.',
 };
 const ORBITS = [
     { name: 'I', R: 62, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },

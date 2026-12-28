@@ -88,8 +88,10 @@ const hoop = (c, r, n = 72) => trace(Array.from({ length: n }, (_, i) => see([c[
 // names go where nothing else is, and stay on the side they were on for as long as they can
 let taken = [];
 const sides = new WeakMap();
-const label = (key, t, x, y, r, low = r, first = 0) => {
+// a `button` only gets its place here, with room for a box, and is painted later, over everything. It answers where it is
+const label = (key, t, x, y, r, low = r, first = 0, button) => {
   const w = g.measureText(t).width,
+    [pad, up, high] = button ? [6, 2, 21] : [0, 0, 16],
     spots = [
       [x - w / 2, y + low + 4],
       [x + r + 4, y - 20],
@@ -98,14 +100,29 @@ const label = (key, t, x, y, r, low = r, first = 0) => {
       [x - r - 4 - w, y - 20],
       [x - r - 4 - w, y + 4],
     ],
-    free = ([a, b]) => a > 0 && a + w < eye.wide && b > 0 && b + 16 < eye.high && !taken.some((o) => a < o[0] + o[2] && o[0] < a + w && b < o[1] + o[3] && o[1] < b + 16),
+    free = ([a, b]) =>
+      a > pad && a + w + pad < eye.wide && b > up && b - up + high < eye.high && !taken.some((o) => a - pad < o[0] + o[2] && o[0] < a + w + pad && b - up < o[1] + o[3] && o[1] < b - up + high),
     was = sides.get(key);
-  let i = was !== undefined && free(spots[was]) ? was : free(spots[first]) ? first : spots.findIndex(free);
+  let i = was !== undefined && free(spots[was]) ? was : free(spots[first]) ? first : spots.findIndex(free),
+    spot = spots[i];
+  if (!spot && button) {
+    // a button has to be readable, so it goes to the nearest place above or below that has room, with a line to it
+    const a = Math.max(pad + 1, Math.min(eye.wide - w - pad - 1, x - w / 2));
+    for (let d = r + 8; d < eye.high && !spot; d += 6) spot = [[a, y + d], [a, y - d - 16]].find(free);
+    if (spot) {
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x, spot[1] > y ? spot[1] : spot[1] + 18);
+      g.stroke();
+    }
+  }
   if (i < 0) i = was ?? first;
   sides.set(key, i);
-  const [a, b] = spots[i];
-  taken.push([a, b, w, 16]);
-  g.fillText(t, a, b + 13);
+  const [a, b] = spot ?? spots[i],
+    round = [a - pad, b - up, w + pad * 2, high];
+  taken.push(round);
+  if (!button) g.fillText(t, a, b + 13);
+  return round;
 };
 
 // ---------- what both maps show the same way
