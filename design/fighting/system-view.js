@@ -96,6 +96,7 @@ const systemView = () => {
     bend = { t: 0, from: new Map(), n: 0 }, // when the paths began to change, from which lines, and where the ghost was
     shown = new Map(), // those lines as they are on the screen now
     shownN = 0,
+    shownTo = null, // and what they go to
     crew = [], // the leads it is for
     looked = false, // whether they were looked up already
     seen = -1, // the time of the last picture
@@ -462,6 +463,8 @@ const systemView = () => {
   // the target is picked
   const aimAt = (list, to, more) => {
     plan(list, to, more);
+    // picked too fast to have seen a path to it
+    if (trip && shownTo !== after(trip.to, trip.goal)) shown = new Map();
     if (trip) return turnTo('approach');
     turnTo('target');
     const at = (o) => o && list.every((f) => f === o || f.with?.to === o || (f.in !== SYS && f.in === (o.field ?? o.in)));
@@ -1123,6 +1126,7 @@ const systemView = () => {
       end = making() ? bend.n + (n - bend.n) * e : n;
     shown = new Map();
     shownN = end;
+    shownTo = goal;
     for (const i of sending) {
       const { f, c, mate } = i,
         path = making() ? bending(i, e, end) : c.path;
