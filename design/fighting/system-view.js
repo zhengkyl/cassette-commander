@@ -335,7 +335,8 @@ const systemView = () => {
     const own = to.field ? fan(ghosts.map((f) => entry(f, to))) : spread(ghosts, to),
       picks = go.map((f, i) => sides.get(f) ?? { dir: own[i] }),
       slowest = (ways) => Math.max(...ways.map((w) => w.n));
-    if (at) {
+    // unless it has stopped since
+    if (at && to.plan) {
       // they wait there if they can be there before it, and otherwise pass by just as it does
       const n = Math.round((at - SYS.t) / SYS.tick),
         // the same place as others who wait for it there
