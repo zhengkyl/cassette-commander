@@ -50,7 +50,8 @@ const systemView = () => {
     spotOn = null, // what the view follows: {body} or {fleet}, or the star
     apartBy = [0, 0, 0], // how far the middle of the view is from it
     zoom = null, // {near, on} the zoom it is going to, and what stays still on the screen meanwhile. With no `on`, the middle goes to what it follows
-    reach = new Map(), // for each enemy on its way, the soonest that the leads selected could catch it
+    reach = new Map(), // for each place they could go, how soon the leads selected could be there. For an enemy on its way that is to catch it
+    pointed = null, // the place in the list that the pointer is on
     battles = [], // the ones that are coming
     routing = false, // time stops while you choose where fleets go, or which side to come in from
     flowing = 1, // how much of its speed time has, so that it stops and starts gently
@@ -58,11 +59,9 @@ const systemView = () => {
     ideas = [], // [{f, c, ...}] the courses the leads selected would take
     thought = {}, // what they were for
     marks = [], // where the marks of fleets and planets are on the screen
-    // how far ahead you are looking, in ticks. It goes to when you would get to what you point at, and stays there until
-    // you point at something else
-    ahead = { to: 0, at: 0 },
-    later = [], // the marks of where things will be
-    ends = [], // the marks of where planets will be when somebody gets to them
+    ahead = 0, // how many ticks from now the map shows. While you choose a trip that is when it ends, and otherwise now
+    before = [], // the marks of where planets are now, while it shows another time
+    ends = [], // the marks of where your routes end
     // the trip you are choosing: the `goal`, and the time `at` which to meet it if that is not as soon as possible, the `sides` you picked for some leads, who else goes along (`joined`), and
     // what that comes to: `ideas`, the courses, that all end `n` ticks from now. Nothing is sent while it is `changed`.
     // When it is not, it is what the leads selected are doing already
@@ -71,8 +70,7 @@ const systemView = () => {
     looked = false, // whether they were looked up already
     seen = -1, // the time of the last picture
     pulling = null, // {y, z} while you hold a place, to change its height
-    turning = null, // {f, by} while you turn the side that a fleet comes in from, and how far off its mark you hold it
-    latch = null; // {to, x, y} where you pointed at something as it will be
+    turning = null; // {f, by} while you turn the side that a fleet comes in from, and how far off its mark you hold it
 
   const scale = () => eye.size * eye.near,
     // how far in the view is, from 0 where fleets are marks to 1 where they are ships
@@ -85,6 +83,9 @@ const systemView = () => {
       const far = Math.max(0, Math.min(1, Math.log(CLOSE / 1.6 / scale()) / Math.log(CLOSE / 1.6 / eye.size)));
       return size.pace ** (far * (mine() ? 0.6 : 1));
     };
+
+  // where a planet is on the map, at the time that it shows
+  const shown = (b) => (ahead && !b.adrift ? bodyAt(b, SYS.t + ahead * SYS.tick) : b.pos);
 
   // ---------- the camera
   const at = () => {
@@ -152,7 +153,7 @@ const systemView = () => {
         : m && (m.body ?? (m.fleet.in === SYS ? m.fleet : m.fleet.in.planet));
     // what is under the pointer: a planet, a fleet, or else the level it lies on
     if (o) {
-      const last = () => (fleetTo(o) ? (o.lead.hp > 0 ? whole(o) : null) : SYS.bodies.includes(o) ? o.pos : null);
+      const last = () => (fleetTo(o) ? (o.lead.hp > 0 ? whole(o) : null) : SYS.bodies.includes(o) ? shown(o) : null);
       zoom = { near, on: () => last() ?? eye.mid };
       // going in, it goes along with that from now on
       if (by > 1) follow(fleetTo(o) && o.in === SYS ? { fleet: o } : { body: fleetTo(o) ? o.in.planet : o });
@@ -222,44 +223,55 @@ const systemView = () => {
     const first = reach.get(e)?.n;
     return first ? see(onCourse(e.plan, (SYS.t - e.plan.since) / SYS.tick + first).p) : null;
   };
+  // the links that a fleet can go to
+  const lines = (t = SYS.t) => SYS.pairs.filter((l) => linked(l, t)),
+    // a link is drawn between its planets, and there is room round those for clicks on them
+    ofLine = (l) => {
+      const [p, q] = [l.a, l.b].map((b) => see(shown(b)).slice(0, 2)),
+        long = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      return { p, q, long, mid: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] };
+    },
+    fromLine = ({ p, q, long, mid }, x, y) => {
+      const u = [(q[0] - p[0]) / long, (q[1] - p[1]) / long],
+        half = Math.max(0, long / 2 - 14),
+        along = Math.max(-half, Math.min(half, (x - mid[0]) * u[0] + (y - mid[1]) * u[1]));
+      return Math.hypot(mid[0] + u[0] * along - x, mid[1] + u[1] * along - y);
+    };
   // with the whole system in view it is whatever is nearest of all you could mean, from well around each planet, and
-  // empty space only where there is nothing near. A planet or an enemy is as good to point at now as where it will be
+  // empty space only where there is nothing near
   const farTarget = (x, y, chosen) => {
     B = SYS;
     const list = [],
       far = (a, b) => Math.hypot(a - x, b - y),
-      put = (to, d, room, more) => d < room && list.push({ to, d, ...more }),
-      now = (to) => marks.find((m) => (m.body ?? m.fleet) === to) ?? { x, y };
+      put = (to, d, room, [a, b], more) => d < room && list.push({ to, d, x: a, y: b, ...more });
     for (const m of marks) {
-      const f = m.fleet;
-      if (m.body) put(m.body, far(m.x, m.y) - 6, chosen.size ? 38 : 18);
-      else if (f.side === 'us') put(f, far(m.x, m.y), chosen.size ? 13 : 24);
-      else if (f.in === SYS) put(f, far(m.x, m.y), 24);
+      const f = m.fleet,
+        on = [m.x, m.y];
+      if (m.body) put(m.body, far(...on) - 6, chosen.size ? 38 : 18, on);
+      else if (f.side === 'us') put(f, far(...on), chosen.size ? 13 : 24, on);
+      else if (f.in === SYS) put(f, far(...on), 24, on);
     }
     if (chosen.size) {
-      for (const l of SYS.pairs) if (owner(l.a) && owner(l.a) === owner(l.b) && inReach(l)) put(l, far(...see(l.pos)) + 2, 22);
-      for (const b of battles) put(b.to, far(...see(b.pos)), 18, b.at && { at: b.at, on: see(b.pos) });
+      for (const l of lines(SYS.t + ahead * SYS.tick)) {
+        const at = ofLine(l);
+        // most of all the ring in its middle
+        put(l, Math.min(fromLine(at, x, y), far(...at.mid) - 6), 14, at.mid);
+      }
+      if (!trip?.changed) for (const b of battles) put(b.to, far(...see(b.pos)), 18, see(b.pos), b.at && { at: b.at });
       for (const e of SYS.fleets) {
         if (e.side === 'us' || !e.plan) continue;
         const m = meeting(e),
           way = rest(e).map(see),
           near = way.reduce((n, p, i) => (far(...p) < far(...way[n]) ? i : n), 0);
-        if (m) put(e, far(...m) - 2, 14);
+        if (m && !trip?.changed) put(e, far(...m) - 2, 14, m);
         // further along than the soonest place to meet it, you can get there first
-        if (m && near > reach.get(e).n + 2 && near < way.length - 6) put(e, far(...way[near]) + 4, 20, { at: SYS.t + near * SYS.tick, on: way[near] });
-        else put(e, far(...way[near]) + 8, 20);
+        if (m && near > reach.get(e).n + 2 && near < way.length - 6) put(e, far(...way[near]) + 4, 20, way[near], { at: SYS.t + near * SYS.tick });
+        else put(e, far(...way[near]) + 8, 20, way[near]);
       }
-      for (const l of later) put(l.body ?? l.fleet, far(l.x, l.y), 16);
-      for (const l of ends) put(l.body, far(l.x, l.y), 16);
+      for (const l of [...before, ...ends]) put(l.to, far(l.x, l.y), 16, [l.x, l.y], l.at && { at: l.at });
     }
     const best = list.sort((a, b) => a.d - b.d)[0];
-    if (best?.at) return { fleet: best.to, to: best.to, at: best.at, x: best.on[0], y: best.on[1], r: 15 };
-    let to = best?.to;
-    // what it will be moves when you point at it, so it stays pointed at until you move away
-    if (latch && chosen.size && far(latch.x, latch.y) < 14 && !(to && far(now(to).x, now(to).y) < 12)) to = latch.to;
-    else latch = to && !trip?.changed && far(now(to).x, now(to).y) > 24 ? { to, x, y } : null;
-    if (to?.link) return { to, x: see(to.pos)[0], y: see(to.pos)[1], r: 13 };
-    if (to) return { ...(fleetTo(to) ? { fleet: to } : { body: to }), to, x: now(to).x, y: now(to).y, r: 17 };
+    if (best) return { ...best, ...(fleetTo(best.to) ? { fleet: best.to } : best.to.body ? { body: best.to } : {}), r: 17 };
     const p = chosen.size && ground(x, y);
     return p && len(p) < SYS.lane[1] && len(p) > SYS.lane[0] ? { to: { pos: p }, x, y } : null;
   };
@@ -303,7 +315,8 @@ const systemView = () => {
     if (at) {
       // they wait there if they can be there before it, and otherwise pass by just as it does
       const n = Math.round((at - SYS.t) / SYS.tick),
-        spot = ambush(to, at),
+        // the same place as others who wait for it there
+        spot = SYS.fleets.map((f) => (f.plan ?? f.with)?.to).find((o) => o?.wait?.e === to && Math.abs(o.wait.at - at) < SYS.tick) ?? ambush(to, at),
         early = waysTo(go, spot, picks, was);
       if (slowest(early) < n - 2) return { goal, to: spot, ways: early, low: slowest(early), at };
       const ways = waysTo(go, to, picks.map(({ dir }) => ({ dir })), was);
@@ -369,11 +382,11 @@ const systemView = () => {
       early = along.filter((m) => m.left < n - 1).map(({ f }) => ({ ...ideasOf({ ...trip, ways: waysTo([f], trip.to, [f.plan]) }, n)[0], next: f.next, mate: true }));
     Object.assign(trip, { t: SYS.t, n, ideas: [...ideas, ...early] });
   };
-  const plan = (list, goal, { sides = new Map(), joined = new Map(), ways, at } = {}) => {
+  const plan = (list, goal, { sides = new Map(), joined = new Map(), ways, at, team } = {}) => {
     // if there is no way there from a side, it stays as it was
     const p = planFor(list, goal, { sides, ways, at }) ?? (sides.size && trip?.goal === goal ? null : undefined);
     if (p === null) return Object.assign(trip, { t: SYS.t, stuck: true });
-    trip = p ? { ...p, sides, joined, changed: true } : null;
+    trip = p ? { ...p, sides, joined, team, changed: true } : null;
     if (trip) settle();
   };
   // changes something about the trip, and keeps the rest
@@ -420,6 +433,7 @@ const systemView = () => {
       f.stay = false;
       dispatch(f, to, dir, c, next);
     }
+    if (trip.team) combine([...crew, trip.team]);
     trip = null;
     return true;
   };
@@ -455,6 +469,52 @@ const systemView = () => {
     return [x * HANDLE, -y * HANDLE];
   };
 
+  // ---------- everywhere the leads selected could go, for the list in the window
+  const choices = (list) => {
+    const place = (name, to) => ({ name, to }),
+      others = fleets().filter((f) => f.side === 'us' && !list.includes(f));
+    return [
+      { name: 'Planets', rows: worlds().map((b) => place(b.name, b)) },
+      { name: 'Links', rows: lines().map((l) => place(l.name.replace(' link', ''), l)) },
+      { name: 'Meet up with', rows: others.map((f) => ({ name: f.name, team: f, ...besides(f) })) },
+      { name: 'Catch', rows: SYS.fleets.filter((e) => e.side !== 'us' && e.plan).map((e) => place(e.name, e)) },
+      { name: 'Fights', rows: SYS.bodies.filter((b) => b.adrift).map((b) => place('In the open', b)) },
+    ]
+      .filter((c) => c.rows.length)
+      .map((c) => ({ ...c, goals: c.rows.map((r) => r.to) }));
+  };
+  // what going there would do, in a few words
+  const gist = ({ to, team }, n) => {
+    if (team) return team.in !== SYS ? `At ${team.in.planet.name || 'a fight'}` : team.plan ? `On its way to ${prey(team.plan.to)?.name ?? (team.plan.to.name || 'open space')}` : 'In the open';
+    if (fleetTo(to)) return `Going to ${to.plan.to.name || 'open space'}`;
+    if (to.adrift) return 'Join in';
+    if (owner(to.link ? to.a : to) === 'us') {
+      if (to.link) return 'Guard it';
+      const foe = SYS.fleets.filter((e) => e.side !== 'us' && e.plan?.to === to).sort((d, e) => ticksLeft(d) - ticksLeft(e))[0];
+      return foe ? `${foe.name} is here in ${soon(ticksLeft(foe) * SYS.tick)}` : 'Yours';
+    }
+    return chances({ to, n }).at(to.link ? -1 : 0);
+  };
+  const choiceList = (list) =>
+    choices(list).map(({ name, rows }) => ({
+      name,
+      rows: rows.map((r) => {
+        const q = reach.get(r.to),
+          here = r.to.field && list.every((f) => f.in === r.to.field);
+        return {
+          name: r.name,
+          time: here ? 'Here' : q ? (q.low ? soon(q.low * SYS.tick) : 'No way') : '',
+          note: q || here ? gist(r, q?.low ?? 0) : '',
+          can: here ? !!r.team : !!q?.low,
+          point: (on) => (pointed = on && !here ? { to: r.to, at: r.at, ...(r.to.body ? { body: r.to } : fleetTo(r.to) ? { fleet: r.to } : {}) } : null),
+          set: () => {
+            pointed = null;
+            here ? combine([...list, r.team]) : plan(list, r.to, { at: r.at, team: r.team });
+          },
+        };
+      }),
+    }));
+
   // ---------- the whole system
   // a ring shared out by who is stronger
   const shares = (x, y, r, { us, them }, wide, a, dash = []) => {
@@ -487,13 +547,13 @@ const systemView = () => {
       if (!linked(to, t)) return ['No link there by then'];
       if (owner(to.a) === 'us') return ['Guards the link'];
       const open = [to.a, to.b].filter((b) => takeable(b, 'us', t, to));
-      return [`Cuts ${to.a.name} from ${to.b.name}`, open.length ? `${names(open)} can be taken` : 'Neither is near enough to yours to take'];
+      return [`Cuts ${to.a.name} from ${to.b.name}`, open.length ? `${names(open)} can be taken` : 'Neither is near yours yet'];
     }
     if (!to.field?.core || owner(to) === 'us') return [];
     if (takeable(to, 'us', t)) return ['Can be taken'];
     const { held, from } = standing(to, 'us', t),
       when = cutOff(to, 'us', t);
-    return [held.length ? `Held by its link to ${names(held.map((l) => beyond(l, to)))}` : !from.length && 'Too far from your planets', when ? `Opens by itself in ${soon(when - SYS.t)}` : ''];
+    return [held.length ? `Held by ${names(held.map((l) => beyond(l, to)))}` : !from.length && 'Too far from your planets', when ? `Opens by itself in ${soon(when - SYS.t)}` : ''];
   };
   // where some courses across the system end, and when
   const ending = (ideas) => {
@@ -505,7 +565,8 @@ const systemView = () => {
     if (!l.length) return;
     const n = Math.max(...l.map((i) => i.c.n)),
       { to, c } = l.find((i) => i.c.n === n),
-      text = [ending(l), timing(to, n)[0]].filter(Boolean).join('. ');
+      // the window says the rest once it is picked
+      text = [ending(l), !trip?.changed && timing(to, n)[0]].filter(Boolean).join('. ');
     if (prey(to)) return drawMeeting(prey(to), see(to.wait ? to.pos : track(to, n + 1)[n]), text, a);
     const [x, y] = see(to.body ? bodyAt(to, SYS.t + c.n * SYS.tick) : c.path.at(-1));
     ink(COL.order, 1.8, a);
@@ -518,87 +579,53 @@ const systemView = () => {
     taken.push([x - 12, y - 12, 24, 24]);
     label(to, text, x, y, 13, 13, 3);
   };
-  // where everything will be when you get there
-  const drawLater = (chosen, a) => {
-    const n = ahead.at,
-      t = SYS.t + n * SYS.tick,
-      there = new Map();
-    later = [];
-    const hollow = (f, x, y) => {
-      ink(COL[f.side], 1.2, 0.75 * a, [2, 2]);
-      trace([[x, y - 6], [x + 4.5, y], [x, y + 6], [x - 4.5, y]], true);
-      if (f.side !== 'us') later.push({ fleet: f, x, y });
-    };
-    for (const f of SYS.fleets) {
-      // the one you are after is shown where you meet it
-      if (chosen.has(f) || ideas.some((i) => prey(i.to) === f)) continue;
-      const left = f.plan ? f.plan.path.length - 1 - (SYS.t - f.plan.since) / SYS.tick : Infinity;
-      if (left <= n && f.plan.to.field) {
-        there.set(f.plan.to, [...(there.get(f.plan.to) ?? []), f]);
-        continue;
-      }
-      const [x, y] = see(track(f, Math.ceil(n) + 1)[Math.round(n)]);
-      hollow(f, x, y);
-    }
-    // how the place you are going to is linked by then
-    const goal = ideas.find((i) => i.c && i.z === SYS)?.to;
-    if (goal?.field?.core) drawLinks(SYS.pairs.filter((l) => beyond(l, goal)), t, 0.9 * a, [6, 4]);
-    for (const b of SYS.bodies) {
-      const p = bodyAt(b, t),
-        [x, y] = see(p),
-        // the stretch of its orbit until then
-        part = Array.from({ length: 17 }, (_, i) => see(bodyAt(b, SYS.t + (i / 16) * n * SYS.tick)));
-      // a planet they swing past is shown when they do
-      if (b.adrift || ideas.some((i) => i.c?.pass?.body === b)) continue;
-      ink(COL.planet, 1.2, 0.45 * a);
-      trace(part);
-      ink(b.field.core.own ? COL[b.field.core.own] : COL.planet, 1.5, 0.7 * a, [3, 3]);
-      circle(x, y, 8);
-      later.push({ body: b, x, y });
-      const l = [...b.field.fleets.filter((f) => !chosen.has(f)), ...(there.get(b) ?? [])];
-      l.forEach((f, i) => hollow(f, x + (i - (l.length - 1) / 2) * 13, y + 20));
-    }
-  };
   // a planet where it will be when a fleet swings past it
   const drawPass = ({ body, n, pos }, a) => {
     const [x, y] = see(pos);
-    ink(COL.planet, 2, a);
-    trace(Array.from({ length: 25 }, (_, i) => see(bodyAt(body, SYS.t + (i / 24) * n * SYS.tick))));
-    spot(x, y, 6);
     ink(COL.order, 1.5, a);
-    circle(x, y, 10);
-    ink('#fff', 1, a);
-    g.fillText(`${body.name}, ${soon(n * SYS.tick)}`, x + 15, y + 19);
+    circle(x, y, 8);
+    ink(COL.planet, 1, a);
+    spot(x, y, 4);
+    ink('#fff', 1, 0.7 * a);
+    label(body.field, `Past ${body.name}, ${soon(n * SYS.tick)}`, x, y, 11, 11, 3);
   };
-  const drawComing = (b, a) => {
+  const drawComing = (b, a, quiet) => {
     const [x, y] = see(b.pos);
     if (x !== x) return;
     shares(x, y, 11, b.sides, 2.4, a, [3, 2]);
     taken.push([x - 12, y - 12, 24, 24]);
-    if (b.to.field?.core) return;
+    if (b.to.field?.core || quiet) return;
     ink('#fff', 1, a);
     label(b, `${b.to.name ? `${b.to.name}, ` : ''}${soon(b.left)}`, x, y, 13, 13, 3);
   };
-  // every way to a planet ends at the planet, where it will be by then
-  const drawArrivals = (a) => {
+  // every route ends somewhere you can see: a planet where it will be by then, or a place in between. Yours are places to
+  // send others to as well
+  const drawArrivals = (chosen, a) => {
     ends = [];
     for (const f of SYS.fleets) {
       const b = f.plan?.to;
-      if (!b?.field?.core) continue;
+      if (!b) continue;
       const left = ticksLeft(f),
-        [x, y] = see(bodyAt(b, SYS.t + left * SYS.tick));
-      if (ends.some((e) => e.body === b && Math.hypot(e.x - x, e.y - y) < 9) || ideas.some((i) => i.c && i.to === b && Math.abs(i.c.n - left) < 2)) continue;
-      ends.push({ body: b, x, y });
+        [x, y] = see(b.field?.core ? bodyAt(b, SYS.t + left * SYS.tick) : f.plan.path.at(-1)),
+        drawn = ends.some((e) => e.to === b && Math.hypot(e.x - x, e.y - y) < 9);
+      if (f.side === 'us' ? !chosen.has(f) : b.field) ends.push({ ...besides(f), x, y });
+      if (drawn || !b.field?.core || ideas.some((i) => i.c && i.to === b && Math.abs(i.c.n - left) < 2)) {
+        if (drawn || b.field || f.side !== 'us' || chosen.has(f)) continue;
+        ink(COL.us, 1.5, 0.75 * a);
+        circle(x, y, 7);
+        continue;
+      }
       ink(COL.planet, 1, 0.75 * a);
       spot(x, y, 4);
       ink(b.field.core.own ? COL[b.field.core.own] : COL.planet, 1.5, 0.75 * a);
       if (!battles.some((c) => c.to === b && Math.abs(c.left / SYS.tick - left) < 2)) circle(x, y, 8);
       taken.push([x - 9, y - 9, 18, 18]);
+      if (chosen.size) continue;
       ink('#fff', 1, 0.75 * a);
       label(f, `${b.name}, ${soon(left * SYS.tick)}`, x, y, 12, 12, 3);
     }
   };
-  const mark = (f, x, y, chosen, a) => {
+  const mark = (f, x, y, chosen, a, there) => {
     ink(COL[f.side], 1.5, a);
     g.beginPath();
     for (const [dx, dy] of [[0, -7], [5, 0], [0, 7], [-5, 0]]) g.lineTo(x + dx, y + dy);
@@ -608,7 +635,7 @@ const systemView = () => {
       ink(COL.order, 1.5, a, [4, 4]);
       circle(x, y, 12);
     }
-    marks.push({ fleet: f, x, y });
+    if (!there) marks.push({ fleet: f, x, y });
     taken.push([x - 8, y - 8, 16, 16]);
   };
   // where two fleets meet: the enemy as it will be then, with a ring round it
@@ -622,33 +649,67 @@ const systemView = () => {
   };
   // the lines between planets at a time: solid where one holds the other, broken where a fleet has cut that, and dots
   // where one could be taken from the other. They fade as the two get too far apart
-  const drawLinks = (list, t, a, dash) => {
-    for (const l of list) {
+  const drawLinks = (t, a, pick) => {
+    const goal = ideas.find((i) => i.c)?.to;
+    for (const l of SYS.pairs) {
       const far = apart(bodyAt(l.a, t), bodyAt(l.b, t)) / (REACH * size.k);
       if (far > 1) continue;
       const side = linked(l, t),
         [p, q] = [l.a, l.b].map((b) => see(bodyAt(b, t))),
         part = (s) => [p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s],
-        cut = side && cutter(l, t);
-      ink(side ? COL[side] : COL.planet, side ? 2.4 : 1.6, a * 0.85 * Math.min(1, 0.25 + (1 - far) * 5), side ? dash : [2, 5]);
+        cut = side && (cutter(l, t) || (goal === l && side !== 'us'));
+      ink(goal === l ? COL.order : side ? COL[side] : COL.planet, side ? 2.4 : 1.6, a * 0.85 * Math.min(1, 0.25 + (1 - far) * 5), side ? [] : [2, 5]);
       if (!cut) line(p, q);
       else {
         g.setLineDash([3, 5]);
         line(p, part(0.36));
         line(part(0.64), q);
       }
+      // the middle is a place to go to
+      if (!pick || !side || goal === l) continue;
+      const [x, y] = part(0.5);
+      ink('#000', 1, a);
+      spot(x, y, 6);
+      ink(COL[side], 2, a);
+      circle(x, y, 5);
     }
+  };
+  // where each fleet will be after some ticks: at a planet, or somewhere in between
+  const whereabouts = (n) => {
+    const at = new Map();
+    for (const f of fleets()) {
+      const i = ideas.find((i) => i.f === f && i.c),
+        to = i?.to ?? f.plan?.to,
+        left = i ? i.c.n : f.plan && ticksLeft(f);
+      at.set(f, to?.field && left <= n + 1 ? to : i ? i.c.path[Math.min(i.c.n, n)] : f.in !== SYS ? f.in.planet : track(f, n + 1)[n]);
+    }
+    return at;
   };
   const drawSystem = (chosen, busy, a) => {
     marks = [];
+    before = [];
     const { k } = size,
+      n = Math.round(ahead),
+      t = SYS.t + ahead * SYS.tick,
+      at = whereabouts(n),
       well = (x, y) => -45 * k * Math.exp(-Math.hypot(x, y) / (24 * k));
     grid([12, 34, 120, 163, 262, 330].map((R) => R * k), SYS.bodies.filter((b) => !b.adrift).map((b) => b.R), 330 * k, well, 0.35 + 0.65 * a);
     const [sx, sy, sk] = see([0, 0, 0]);
     ink('#fff');
     spot(sx, sy, Math.max(3, Math.min(400, Math.max(7, 7 * scale()) * sk)));
 
-    if (a) drawLinks(SYS.pairs, SYS.t, a * (busy ? 0.6 : 1), []);
+    // while the map shows another time, a tail from everything leads back to where it is now
+    if (n > 1)
+      for (const b of worlds()) {
+        const [x, y] = see(b.pos),
+          col = b.field.core.own ? COL[b.field.core.own] : COL.planet;
+        ink(col, 3, 1);
+        fading(Array.from({ length: 21 }, (_, i) => see(bodyAt(b, t - (i / 20) * ahead * SYS.tick))), 0.75 * a);
+        ink(col, 1.2, 0.45 * a);
+        circle(x, y, 4);
+        before.push({ to: b, x, y });
+      }
+    if (a) drawLinks(t, a * (busy && n < 2 ? 0.7 : 1), chosen.size > 0);
 
     // fleets on their way, or waiting out in the open
     for (const f of SYS.fleets) {
@@ -658,7 +719,7 @@ const systemView = () => {
       if (f.plan) {
         const l = rest(f),
           { to } = f.plan;
-        trace(l.map(see));
+        if (!on || !busy) trace(l.map(see));
         const after = ideas.find((i) => i.c && prey(i.to) === f);
         // the way it goes until it is caught, or all of it if it can't be
         if (after && a) {
@@ -666,13 +727,13 @@ const systemView = () => {
           trace(l.slice(0, meets({ to: after.to, n: after.c.n }) + 1).map(see));
         }
         // from the soonest place to meet it on, you can be there first
-        if (a && meeting(f) && (!busy || after)) {
+        if (a && meeting(f) && !busy) {
           ink(COL.order, 2, 0.8 * a, [2, 5]);
           trace(l.slice(reach.get(f).n).map(see));
         }
         if (full) {
           beads(l);
-          if (!prey(to) && !to.body) {
+          if (!prey(to) && !to.body && !to.link) {
             const p = see(to.pos);
             spot(p[0], p[1], 5);
             ink(COL.order, 1, 0.6, [3, 4]);
@@ -680,12 +741,22 @@ const systemView = () => {
           }
         }
       } else if (f.ring) full ? trace(wheel([0, 0, 0], f.ring.n, f.ring.R, 72), true) : fading(arc(f.ring.n, f.ring.R, f.pos, 0.1), 0.4);
-      const [x, y] = see(f.pos);
-      if (x === x) mark(f, x, y, chosen, 1);
+    }
+    for (const [f, p] of at) {
+      // those that you send leave from where they are now
+      if (n > 1 && (chosen.has(f) || (f.in === SYS && f.plan))) {
+        const [x, y] = see(whole(f));
+        ink(COL[f.side], 1.2, 0.5 * a);
+        trace([[x, y - 6], [x + 4.5, y], [x, y + 6], [x - 4.5, y]], true);
+      }
+      if (p.field) continue;
+      const [x, y] = see(p);
+      if (x === x && !ideas.some((i) => i.c && prey(i.to) === f)) mark(f, x, y, chosen, 1, n > 1 && chosen.has(f));
     }
 
+    const goal = trip?.changed && ideas.find((i) => i.c)?.to;
     for (const b of SYS.bodies) {
-      const [x, y, q] = see(b.pos),
+      const [x, y, q] = see(shown(b)),
         z = b.field;
       if (x !== x) continue;
       const big = GLOBE * scale() * q;
@@ -696,28 +767,29 @@ const systemView = () => {
         taken.push([x - 12, y - 12, 24, 24]);
         if (z.core.own) {
           // broken when the other side can take it
-          ink(COL[z.core.own], 2, a, z.core.open[other(z.core.own)] ? [3, 4] : []);
+          ink(COL[z.core.own], 2, a, takeable(b, other(z.core.own), t, goal?.link ? goal : undefined) ? [3, 4] : []);
           circle(x, y, Math.max(9, big + 5));
         }
       }
       if (!a) continue;
       // a fight is a ring that is shared out by who is stronger there
       const r = 17,
-        [us, them] = ['us', 'them'].map((s) => weight(fleetsIn(z, s)) + (z.core?.own === s && z.core.hp > 0 ? 6 : 0));
-      if (fought(z)) shares(x, y, r * (1 + 0.12 * Math.sin(performance.now() / 160)), { us, them }, 3, a);
+        there = (s) => [...at].filter(([f, p]) => p === b && f.side === s).map(([f]) => f),
+        [us, them] = ['us', 'them'].map((s) => weight(there(s)) + (z.core?.own === s && z.core.hp > 0 ? 6 : 0));
+      if (n > 1 ? us && them : fought(z)) shares(x, y, r * (1 + 0.12 * Math.sin(performance.now() / 160)), { us, them }, 3, a, n > 1 ? [3, 2] : []);
       // who is there, yours first
       ['us', 'them'].forEach((s, row) => {
-        const l = fleetsIn(z, s),
-          up = row && fleetsIn(z, 'us').length ? 1 : 0;
-        l.forEach((f, i) => mark(f, x + (i - (l.length - 1) / 2) * 16, y + r + 13 + up * 19, chosen, a));
+        const l = there(s),
+          up = row && there('us').length ? 1 : 0;
+        l.forEach((f, i) => mark(f, x + (i - (l.length - 1) / 2) * 16, y + r + 13 + up * 19, chosen, a, n > 1 && chosen.has(f)));
       });
       ink('#fff', 1, a);
-      if (!b.name) continue;
+      if (!b.name || goal === b) continue;
       g.fillText(b.name, x + r + 5, y + 5);
       taken.push([x + r + 5, y - 8, g.measureText(b.name).width, 16]);
     }
     // where and when you could catch each enemy
-    if (a) for (const e of reach.keys()) if (meeting(e) && !ideas.some((i) => i.c && prey(i.to) === e)) drawMeeting(e, meeting(e), busy ? '' : soon(reach.get(e).n * SYS.tick), (busy ? 0.4 : 1) * a);
+    if (a && !busy) for (const e of SYS.fleets) if (e.plan && e.side !== 'us' && meeting(e)) drawMeeting(e, meeting(e), soon(reach.get(e).n * SYS.tick), a);
   };
 
   // ---------- one battlefield
@@ -938,9 +1010,8 @@ const systemView = () => {
     begin: () => {
       openSystem(size);
       Object.assign(eye, { deep: true, far: 1100 * size.k, near: 1, slide: [0, 0] });
-      [spotOn, zoom, aiming, ideas, thought, marks, battles, reach, later, ends] = [null, null, null, [], {}, [], [], new Map(), [], []];
-      ahead = { to: 0, at: 0 };
-      [trip, crew, looked, seen, pulling, turning, latch] = [null, [], false, -1, null, null, null];
+      [spotOn, zoom, aiming, ideas, thought, marks, battles, reach, before, ends] = [null, null, null, [], {}, [], [], new Map(), [], []];
+      [trip, crew, looked, seen, pulling, turning, pointed, ahead] = [null, [], false, -1, null, null, null, 0];
       apartBy = [0, 0, 0];
     },
     step: (dt, chosen) => {
@@ -969,11 +1040,14 @@ const systemView = () => {
       plan(list, t.to, { at: t.at });
     },
     picks: () => close() < 0.5,
+    band,
     confirm: leave,
     back: undo,
     // for the little window of a trip
     trip: () => {
-      if (!trip || (close() > 0.5 && !trip.changed)) return null;
+      if (close() > 0.5 && !trip?.changed) return null;
+      // nothing is picked yet, so it lists where they could go
+      if (!trip) return crew.length ? { title: `Send ${crew.map((f) => f.name).join(' and ')} to`, list: choiceList(crew) } : null;
       const { to, ideas, n, changed } = trip,
         own = ideas.filter((i) => i.c && !i.mate),
         pass = own.find((i) => i.c.pass)?.c.pass,
@@ -992,7 +1066,8 @@ const systemView = () => {
           slow.length && `${slow.join(' and ')} will wait`,
         ].filter(Boolean);
       return {
-        title: ending(ideas),
+        title: [trip.team && `Meet ${trip.team.name}`, to !== trip.team && `${changed ? '' : 'Going to '}${prey(to)?.name ?? (to.name || 'open space')}`, soon(meets(trip) * SYS.tick)].filter(Boolean).join(', '),
+        list: changed ? null : choiceList(crew),
         notes: notes.join('. '),
         with: along.map(({ f, on }) => ({ name: `With ${f.name}`, on, set: () => join(f) })),
         can: changed,
@@ -1054,6 +1129,7 @@ const systemView = () => {
         ...(here() ? Object.entries(SHAPES).map(([k, s]) => ({ name: s.name, on: chosen.size > 0 && [...chosen].every((f) => f.shape === k), set: () => chosen.forEach((f) => (f.shape = k)) })) : []),
         ...(away ? [{ name: `Go to ${first.name}`, set: () => fly({ fleet: first }) }] : []),
         ...(eye.near > 1.3 ? [{ name: 'Zoom out', set: out }] : []),
+        ...(chosen.size > 1 ? [band(first).length === chosen.size ? { name: 'Split up', set: () => chosen.forEach((f) => (f.team = null)) } : { name: 'Combine', set: () => combine([...chosen]) }] : []),
         ...(routing && first ? [{ name: 'Cancel', set: () => undo() || chosen.clear() }] : []),
       ];
     },
@@ -1083,22 +1159,21 @@ const systemView = () => {
       B = SYS;
       const list = [...chosen];
       battles = coming();
-      // one enemy at a time, since it takes a moment to work out
+      // how soon they could be anywhere, one place at a time, since each takes a moment to work out
       const who = list.map((f) => f.name).join(),
-        moving = SYS.fleets.filter((e) => e.side !== 'us' && e.plan);
-      for (const e of reach.keys()) if (!moving.includes(e) || reach.get(e).who !== who) reach.delete(e);
-      for (const r of reach.values()) if (r.n) r.n = Math.max(1, Math.round((r.at - SYS.t) / SYS.tick));
-      const next = close() < 0.5 && list.length ? moving.filter((e) => reach.get(e)?.when !== SYS.t).sort((d, e) => (reach.get(d)?.t ?? 0) - (reach.get(e)?.t ?? 0))[0] : null;
-      if (next && reach.get(next)?.when !== SYS.t && performance.now() - (reach.get(next)?.t ?? 0) > 250) {
+        goals = close() < 0.5 && list.length ? [...new Set(choices(list).flatMap((c) => c.goals))] : [];
+      for (const to of reach.keys()) if (!goals.includes(to) || reach.get(to).who !== who) reach.delete(to);
+      for (const r of reach.values()) for (const k of ['n', 'low']) if (r[k]) r[k] = Math.max(1, Math.round((r.at - SYS.t) / SYS.tick));
+      const next = goals.filter((to) => reach.get(to)?.when !== SYS.t).sort((d, e) => (reach.get(d)?.t ?? 0) - (reach.get(e)?.t ?? 0))[0];
+      if (next && performance.now() - (reach.get(next)?.t ?? 0) > 250) {
         // the same as if you picked it
-        const p = planFor(list, next),
-          n = p?.to === next ? p.low : null;
-        reach.set(next, { n, at: SYS.t + n * SYS.tick, when: SYS.t, t: performance.now(), who });
+        const p = planFor(list, next);
+        reach.set(next, { n: p?.to === next ? p.low : null, low: p?.low ?? null, at: SYS.t + (p?.low ?? 0) * SYS.tick, when: SYS.t, t: performance.now(), who });
       }
       keepUp(list);
       B = SYS;
-      const under = aiming ?? (hover && !pulling && !trip?.changed ? target(...hover, chosen) : null),
-        yours = under?.fleet?.side === 'us',
+      const under = aiming ?? (trip?.changed || pulling ? null : (pointed ?? (hover ? target(...hover, chosen) : null))),
+        yours = under?.fleet?.side === 'us' && !pointed,
         same = under && list.every((f) => f.plan?.to === under.to || (f.in === SYS && f.plan && f.next?.to === under.to) || (under.body && !under.z && f.in === under.body.field)),
         t = under && !under.lift && !yours && list.length && (aiming || !same) ? under : null;
       if (t) {
@@ -1118,18 +1193,9 @@ const systemView = () => {
       }
 
       B = SYS;
-      if (routing && list.length && a) {
-        // it looks ahead to when you would get there, once the pointer rests on something for a moment
-        const n = Math.max(0, ...ideas.map((i) => (i.c && i.z === SYS ? meets({ to: i.to, n: i.c.n }) : 0))),
-          now = performance.now();
-        if (n && n !== ahead.next) [ahead.next, ahead.since] = [n, now];
-        if (n && now - ahead.since > (trip ? 0 : 110)) ahead.to = n;
-        ahead.at += (ahead.to - ahead.at) * (Math.abs(ahead.to - ahead.at) < 0.3 ? 1 : 0.16);
-        if (ahead.at > 5) drawLater(chosen, a * Math.min(1, ahead.at / 25));
-      } else if (!list.length) {
-        ahead = { to: 0, at: 0 };
-        later = [];
-      }
+      // once you pick a trip, the map moves on to when it ends
+      const until = trip?.changed && close() < 0.15 ? Math.max(0, ...ideas.map((i) => (i.c ? meets({ to: i.to, n: i.c.n }) : 0))) : 0;
+      ahead = Math.abs(until - ahead) < 0.3 ? until : ahead + (until - ahead) * 0.14;
       drawSystem(chosen, !!t || !!trip, a);
       const names = near ? SYS.bodies.filter((b) => {
         const [x, y] = see(b.pos),
@@ -1161,8 +1227,9 @@ const systemView = () => {
       }
       const swung = new Map(ideas.filter((i) => i.c?.pass).map((i) => [i.c.pass.body, i.c.pass]));
       if (a) for (const pass of swung.values()) drawPass(pass, a);
-      if (a) for (const b of battles) if (!ideas.some((i) => i.c && (prey(i.to) ?? i.to) === b.to)) drawComing(b, a);
-      if (a) drawArrivals(a);
+      if (a && !trip?.changed) for (const b of battles) if (!ideas.some((i) => i.c && (prey(i.to) ?? i.to) === b.to)) drawComing(b, a, list.length > 0);
+      if (a && !trip?.changed) drawArrivals(chosen, a);
+      else ends = [];
       if (a) drawEnd(ideas, a);
       if (t?.z && (t.fleet || (t.core && t.core.own !== 'us')))
         within(t.z, () => {

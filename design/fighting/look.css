@@ -101,6 +101,9 @@ p {
   display: grid;
   gap: 6px;
   width: 256px;
+  max-height: calc(100vh - 230px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   padding: 8px 10px 10px;
   border: 1px solid var(--orders);
   background: #000;
@@ -129,6 +132,46 @@ p {
   background: var(--us);
   color: #000;
 }
+#sends {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px;
+}
+#back {
+  border-color: var(--orders);
+  color: var(--orders);
+}
+/* everywhere the leads selected could go */
+#goals h2 {
+  margin: 8px 0 2px;
+  font-size: 13px;
+  font-weight: 400;
+}
+#goals button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  width: 100%;
+  padding: 3px 6px;
+  border-color: transparent;
+  color: #fff;
+  text-align: left;
+}
+#goals span {
+  color: var(--orders);
+}
+#goals small {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+#goals button:hover:enabled,
+#goals button:focus-visible {
+  border-color: var(--orders);
+  background: none;
+  color: #fff;
+}
+#goals button:disabled {
+  opacity: 0.45;
+}
 #send {
   border-color: var(--orders);
   background: var(--orders);
@@ -137,7 +180,9 @@ p {
 }
 #trip[hidden],
 #mates[hidden],
-#send[hidden],
+#sends[hidden],
+#notes[hidden],
+#goals[hidden],
 #ball[hidden],
 #over[hidden],
 footer > div[hidden] {
@@ -232,6 +277,7 @@ button:disabled {
   /* there is no room for it on the map */
   #trip {
     position: static;
+    max-height: none;
     width: 100%;
     margin-bottom: 8px;
   }

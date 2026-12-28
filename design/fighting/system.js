@@ -8,7 +8,7 @@ const BATTLE = {
   id: 'system',
   name: 'Inside a system',
   idea: 'Planets of one side that are near each other are linked, and a linked planet can\'t be taken. Cut it off first.',
-  try: 'Put a fleet on the middle of a red line to cut it, or wait for the two planets to drift apart. A cut-off planet has a broken ring. Then you can take it, if it has a line to one of yours. New ships go along your own lines to the fleet that needs them. Select a fleet and time stops. Click a planet, a line or an enemy, pick a side in the window, and click again to send.',
+  try: 'Select a fleet and time stops. Pick where it goes, from the list or on the map: a planet, the ring on a link, an enemy, or where another route ends. The map then shows how everything will be when you get there, with a tail back to where it is now. Park a fleet on a red link to cut it. A planet with a broken ring is cut off, and can be taken from a planet near it.',
 };
 const ORBITS = [
     { name: 'I', R: 62, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },
@@ -104,7 +104,7 @@ const ambush = (e, at) => {
   return { pos: onCourse(e.plan, on).p, v: [0, 0, 0], wait: { e, plan: e.plan, on, at } };
 };
 // the enemy that a fleet is after, whether it goes to meet it or waits for it
-const prey = (to) => to?.wait?.e ?? (to?.ships ? to : null);
+const prey = (to) => to?.wait?.e ?? (to?.side === 'them' ? to : null);
 // whoever waits for an enemy, or is about to, keeps to its way, and fights once it comes
 const lurk = () => {
   for (const f of [...SYS.fleets]) {
@@ -121,11 +121,23 @@ const lurk = () => {
     }
   }
 };
+// where to go to be with a fleet: where it is, or where it is going
+const besides = (f) => {
+  if (f.in !== SYS) return { to: f.in.planet };
+  const to = (f.plan ?? f.with)?.to;
+  return !to ? { to: f } : to.wait ? { to: to.wait.e, at: to.wait.at } : { to };
+};
+// fleets that were told to stay together are picked and sent as one
+const band = (f) => (f.team = f.team?.filter((g) => g.lead.hp > 0)) ?? [f];
+const combine = (list) => {
+  const all = [...new Set(list.flatMap(band))];
+  for (const f of all) f.team = all;
+};
 // a course across the system has ended
 const landfall = (f, to, dir) => {
   if (to.field) enter(f, to);
   else if (to.wait || to.link) hold(f, to, dir);
-  else if (fleetTo(to) && to.in === SYS && apart(to.pos, f.pos) < 12) {
+  else if (fleetTo(to) && to.side !== f.side && to.in === SYS && apart(to.pos, f.pos) < 12) {
     // it caught another, so they fight where they are
     const body = { name: '', body: true, adrift: true, pos: to.pos, v: to.v, pull: 0 };
     body.field = battlefield({ planet: body, pull: 0, inner: 0, lane: [3, 9], pos: to.pos, v: to.v });
@@ -135,7 +147,12 @@ const landfall = (f, to, dir) => {
     enter(to, body);
     f.next = { to, dir };
     for (const g of [f, ...near]) enter(g, body);
-  } else circleRound(f);
+  } else {
+    circleRound(f);
+    // those that meet out in the open go round the star together from then on
+    const mate = SYS.fleets.find((g) => g !== f && g.side === f.side && g.ring && apart(g.pos, f.pos) < EDGE * 3);
+    if (mate) f.ring = { ...mate.ring };
+  }
 };
 // what it was going to has gone somewhere else
 const follow = (f) => {
@@ -207,7 +224,7 @@ const swing = (f, body, to, dir, { at = 0, least = 0, firm } = {}) => {
   for (let m = Math.max(5, least - n); n + m <= LONGEST; m += m < 20 ? 1 : 3) {
     const T = m * SYS.tick,
       side = to.field && !firm ? unit(add(unit(sub(pass.pos, there[m])), [0, 0, f.lift])) : dir,
-      end = meet(null, to, side, way, there, m, firm),
+      end = meet(f, to, side, way, there, m, firm),
       v = leaving(pass, end, T);
     if (effort(pass.pos, v, end, T) > SYS.thrust * FLING) continue;
     // it goes by on the far side from where it turns to
@@ -235,7 +252,7 @@ const guess = (f, body, to, dir, firm, most) => {
     if (effort(g.pos, g.v, { p, v: null }, T) > thrust) continue;
     const pass = passing(body, p, add(mul(sub(p, g.pos), 1.5 / T), g.v, -0.5));
     for (let m = 5; n + m < (best?.n ?? most); m += 3) {
-      const end = meet(null, to, dir, unit(sub(there[n + m], p)), there, n + m, firm);
+      const end = meet(f, to, dir, unit(sub(there[n + m], p)), there, n + m, firm);
       if (effort(p, leaving(pass, end, m * tick), end, m * tick) > thrust * FLING) continue;
       best = { body, at: n, n: n + m };
       break;
@@ -285,7 +302,7 @@ const coming = () => {
   for (const f of SYS.fleets) {
     const order = f.with ?? f.plan;
     // one that sits on a link waits for whoever comes
-    if (!order || order.alone || f.with?.to.link) continue;
+    if (!order || order.alone || f.with?.to.link || order.to.side === f.side) continue;
     const to = goal(f),
       { wait } = order.to,
       { field } = to,

@@ -207,6 +207,8 @@ const meet = (f, to, dir, way, there, n, firm) => {
   // a planet is swung past at any speed
   if (to.past) return { p: add(there[n], dir), v: null };
   const v = mul(sub(there[n + 1], there[n]), 1 / B.tick);
+  // it falls in with one of its own
+  if (to.side === f.side) return { p: add(there[n], dir, gap(to)), v };
   // across a system it comes in fast from its side, so it has to go round to get there from behind
   if (B.star) return { p: add(there[n], dir, to.field ? EDGE - 3 : gap(to)), v: to.field || firm ? add(v, dir, -B.swoop) : null };
   return { p: add(there[n], dir, gap(to)), v };

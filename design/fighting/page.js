@@ -20,7 +20,7 @@
     view.draw(chosen, hover);
     // where the next click would send the leads selected
     const t = hover && chosen.size && view.target(...hover, chosen);
-    canvas.style.cursor = t && (t.fleet || t.body || t.star) ? 'pointer' : '';
+    canvas.style.cursor = t && (t.fleet || t.body || t.star || t.to?.link) ? 'pointer' : '';
     if (t && !view.hold && t.fleet?.side !== 'us') {
       ink(COL.order, 1.5, 0.9);
       circle(t.x, t.y, t.r ?? (t.star || t.fleet ? 27 : 8));
@@ -36,13 +36,15 @@
     const el = $('trip'),
       t = view.trip?.() ?? null;
     el.hidden = !t;
-    if (!t) return;
+    if (!t) return choose([]);
     if ($('whither').textContent !== t.title) $('whither').textContent = t.title;
-    if ($('notes').textContent !== t.notes) $('notes').textContent = t.notes;
+    if ($('notes').textContent !== (t.notes ?? '')) $('notes').textContent = t.notes ?? '';
+    $('notes').hidden = !t.notes && !t.can;
+    choose(t.list ?? []);
     ball.hidden = !t.sided;
-    fill($('mates'), t.with);
-    $('mates').hidden = !t.with.length;
-    $('send').hidden = !t.can;
+    fill($('mates'), t.with ?? []);
+    $('mates').hidden = !t.with?.length;
+    $('sends').hidden = !t.can;
     if (!t.sided) return;
     const d = Math.min(2, devicePixelRatio || 1),
       [w, h] = [ball.offsetWidth, ball.offsetHeight];
@@ -53,6 +55,32 @@
     pen.font = g.font;
     drawOn(pen, view.drawSides);
   };
+  // everywhere they could go, in groups. The rows stay the same ones while only their words change
+  const listed = (names) => {
+      const was = $('goals').dataset.names;
+      $('goals').hidden = !names;
+      $('goals').dataset.names = names;
+      return was === names;
+    },
+    choose = (groups) => {
+      const el = $('goals'),
+        make = (tag, more, ...kids) => {
+          const e = Object.assign(document.createElement(tag), more);
+          e.append(...kids);
+          return e;
+        };
+      if (!listed(groups.map((c) => [c.name, ...c.rows.map((r) => r.name)].join()).join(';')))
+        el.replaceChildren(...groups.flatMap((c) => [make('h2', { textContent: c.name }), ...c.rows.map(() => make('button', { type: 'button' }, make('b'), make('span'), make('small')))]));
+      const rows = groups.flatMap((c) => c.rows);
+      el.querySelectorAll('button').forEach((b, i) => {
+        const r = rows[i];
+        [r.name, r.time, r.note].forEach((x, k) => b.children[k].textContent !== x && (b.children[k].textContent = x));
+        b.disabled = !r.can;
+        b.onpointerenter = b.onfocus = () => r.point(true);
+        b.onpointerleave = b.onblur = () => r.point(false);
+        b.onclick = () => (r.set(), bars());
+      });
+    };
   const onBall = (e) => [e.offsetX - ball.offsetWidth / 2, e.offsetY - ball.offsetHeight / 2];
   ball.onpointerdown = (e) => {
     ball.setPointerCapture(e.pointerId);
@@ -67,6 +95,14 @@
     return true;
   };
   $('send').onclick = leave;
+  $('back').onclick = () => (view.back(), bars());
+
+  // fleets that stay together are picked together
+  const together = (f) => view.band?.(f) ?? [f],
+    pick = (all) => {
+      const on = all.every((f) => chosen.has(f));
+      for (const f of all) on ? chosen.delete(f) : chosen.add(f);
+    };
 
   // ---------- the mouse. Left turns the view and gives orders, right moves it, and the wheel zooms
   const tap = (x, y, more) => {
@@ -74,8 +110,9 @@
       f = t?.fleet;
     if (!t) chosen.clear();
     else if (f?.side === 'us') {
-      if (more) chosen.has(f) ? chosen.delete(f) : chosen.add(f);
-      else chosen = new Set(chosen.has(f) && chosen.size === 1 ? [] : [f]);
+      const all = together(f);
+      if (more) pick(all);
+      else chosen = new Set(chosen.has(f) && chosen.size === all.length ? [] : all);
     } else if (chosen.size) {
       acted = performance.now();
       if (view.send([...chosen], t) === true) chosen.clear();
@@ -159,12 +196,13 @@
       };
     });
   };
+  const bands = () => view.leads().map(together).filter((all, i, l) => l.findIndex((a) => a[0] === all[0]) === i);
   let shown = '';
   const bars = () => {
     const l = view.leads();
     for (const f of chosen) if (!l.includes(f)) chosen.delete(f);
     fill($('fleets'), [
-      ...l.map((f) => ({ name: `${f.name} ${f.ships.length - 1}`, on: chosen.has(f), set: () => (chosen.has(f) ? chosen.delete(f) : chosen.add(f)) })),
+      ...bands().map((all) => ({ name: all.map((f) => `${f.name} ${f.ships.length - 1}`).join(' + '), on: chosen.has(all[0]), set: () => pick(all) })),
       ...(l.length > 1 ? [{ name: 'All', set: () => (chosen = new Set(l)) }] : []),
     ]);
     const acts = view.acts(chosen);
@@ -217,15 +255,14 @@
   addEventListener('hashchange', show);
   addEventListener('keydown', (e) => {
     if (e.target.matches?.('button, select, a')) return;
-    const l = view.leads();
     if (e.key === 'Escape') view.back?.() ? bars() : chosen.size && view.deep ? (chosen.clear(), bars()) : view.out?.();
     else if (e.key === 'Enter') leave();
     else if (e.key === 'f' && chosen.size) view.fly?.({ fleet: [...chosen][0] });
     else if (e.key === ' ') {
       e.preventDefault();
       $('pause').click();
-    } else if (/^[1-9]$/.test(e.key) && l[e.key - 1]) {
-      chosen = new Set([l[e.key - 1]]);
+    } else if (/^[1-9]$/.test(e.key) && bands()[e.key - 1]) {
+      chosen = new Set(bands()[e.key - 1]);
       bars();
     }
   });
