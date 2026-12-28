@@ -19,6 +19,7 @@ const BALL = 3, // how big the ball is that you pick a side on
   SIDES = 46, // and the one in the window of a trip, in pixels
   BEND = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 700, // how long the chevrons take to bend into the path, in ms
   SOON = 30, // how many seconds before it breaks a link starts to count down
+  AHEAD = 180, // how many seconds to come show who can help a planet
   HANDLE = SIDES * 1.35, // how far out the marks round that one are
   CLOSE = 20; // pixels to a unit, right in a battle
 // a circle round any axis
@@ -949,17 +950,17 @@ const systemView = () => {
     }
   };
   // the stretch of its own orbit that a planet goes along from one time to another, in the seconds to come, with ticks that
-  // say when. The next one is in words if it is `told`, unless it is right at the planet. It fades over the `lap`, and is
-  // broken while it is `cut`
+  // say when. The next one is in words if it is `told`, unless it is right at the planet. It fades with time, the same on
+  // every orbit, and is broken while it is `cut`
   const drawStretch = (b, [from, end], { a, cut, told }) => {
-    const far = lap(b),
+    const far = ahead(b),
       n = Math.max(6, Math.ceil((120 * (end - from)) / far)),
       hue = owner(b) ? COL[owner(b)] : COL.planet,
       place = (t) => see(bodyAt(b, SYS.t + t));
     for (let i = 0; i < n; i++) {
       const [t, next] = [i, i + 1].map((i) => from + ((end - from) * i) / n);
       if (i % 2 && cut?.(t)) continue;
-      ink(hue, 1.6, a * Math.max(0.3, 1 - (0.7 * t) / far));
+      ink(hue, 1.6, a * 1 - (0.7 * t) / (AHEAD * size.pace));
       line(place(t), place(next));
     }
     const [mx, my] = see([0, 0, 0]),
@@ -980,10 +981,10 @@ const systemView = () => {
       taken.push([left, low - 12, wide, 16]);
     }
   };
-  // how many seconds a planet takes to go round once
-  const lap = (b) => TAU / Math.abs(b.turn);
-  // which planets can send crews to one, whoever holds them: all round the orbit of each, the stretches where it is near
-  // enough. `at` is how many seconds until you get there, or 0, which has a ghost of each on it. A stretch is broken while
+  // how many seconds to come to show on an orbit, up to once round
+  const ahead = (b) => Math.min(AHEAD * size.pace, TAU / Math.abs(b.turn));
+  // which planets can send crews to one, whoever holds them: on the orbit of each, the stretches where it is near enough.
+  // `at` is how many seconds until you get there, or 0, which has a ghost of each on it. A stretch is broken while
   // its crews are stopped, by who is there now or by where you come in
   const drawAhead = (to, at, a) => {
     const dirs = at ? [...ideas.filter((i) => i.c), ...mates().filter((m) => m.on).map((m) => m.f.plan)].map((i) => i.dir) : [];
@@ -993,7 +994,7 @@ const systemView = () => {
         hue = side ? COL[side] : COL.planet,
         held = side && (shut(to, b, side) || SYS.pairs.some((l) => beyond(l, to) === b && cutter(l, side))),
         cut = (t) => held || (side === 'them' && t >= at && dirs.length && shut(to, b, side, SYS.t + t, { b: to, dirs }));
-      for (const [i, [from, end]] of spans({ a: to, b }, lap(b)).entries()) {
+      for (const [i, [from, end]] of spans({ a: to, b }, ahead(b)).entries()) {
         drawStretch(b, [from, end], { a, cut, told: !i });
         if (!at || at < from || at >= end) continue;
         const [x, y] = see(bodyAt(b, SYS.t + at));
@@ -1043,7 +1044,7 @@ const systemView = () => {
     // what is to come, for what you go to, or point at with no fleet selected. While you choose a target all is as it is now
     const about = picks ? goal : chosen.size ? null : over?.to?.in && over.to.in !== SYS ? over.to.in.planet : over?.to;
     if (a && about?.link && inReach(about))
-      for (const b of [about.a, about.b]) drawStretch(b, spans(about, lap(b))[0], { a, told: true });
+      for (const b of [about.a, about.b]) drawStretch(b, spans(about, ahead(b))[0], { a, told: true });
     if (a && about?.body && !about.adrift) drawAhead(about, picks ? meets(trip) * SYS.tick : 0, a);
     if (a) for (const f of SYS.fleets) if (!picks || !sending.some((i) => i.f === f)) drawFlight(f, COL[f.side], a * (busy ? 0.4 : chosen.size && !chosen.has(f) ? 0.6 : 1));
 
