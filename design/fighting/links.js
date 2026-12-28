@@ -16,7 +16,8 @@ const REACH = 175, // how far apart planets can be
 
 const worlds = () => SYS.bodies.filter((b) => !b.adrift),
   middle = (l, t) => mul(add(bodyAt(l.a, t), bodyAt(l.b, t)), 0.5),
-  // every two planets, with the place halfway between them, which is where a fleet stops their crews
+  // every two planets, with the place halfway between them, which is where a fleet stops their crews. It is halfway in time
+  // too: a ship starts at the speed of the planet it leaves, so it takes about as long one way as the other
   pairs = () => worlds().flatMap((a, i) => worlds().slice(i + 1).map((b) => ({ link: true, name: `${a.name}–${b.name} link`, a, b, pos: middle({ a, b }, 0), v: [0, 0, 0] }))),
   owner = (b) => b.field.core.own,
   inReach = (l, t = SYS.t) => apart(bodyAt(l.a, t), bodyAt(l.b, t)) < REACH * SYS.size.k,

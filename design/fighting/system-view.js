@@ -859,7 +859,7 @@ const systemView = () => {
     }
     ink(col, 1.3, 0.9 * a, [3, 3]);
     if (e) stamp('fleet', x, y, 6, { a: heading(way(0), sub(way(0), way(0.05))), full: false, clear: true });
-    else if (to.link) gateAt(way(0), sub(...[to.a, to.b].map((b) => bodyAt(b, SYS.t + n * SYS.tick))));
+    else if (to.link) gate(x, y, heading(way(0), sub(...[to.a, to.b].map((b) => bodyAt(b, SYS.t + n * SYS.tick)))));
     else to.body ? circle(x, y, 10) : frameRound(x, y, 7);
     if (to.link) for (const b of [to.a, to.b]) line([x, y], see(add(mul(way(0), 0.6), bodyAt(b, SYS.t + n * SYS.tick), 0.4)));
     if (to.body) {
@@ -946,7 +946,7 @@ const systemView = () => {
       // the middle is a place to go to
       if (!pick) continue;
       ink(goal === l ? COL.order : side ? COL[side] : COL.planet, 1.2, a * pale(l));
-      gateAt(l.pos, sub(l.a.pos, l.b.pos));
+      gate(mid[0], mid[1], Math.atan2(uy, ux));
     }
   };
   // the stretch of its own orbit that a planet goes along from one time to another, in the seconds to come, with ticks that

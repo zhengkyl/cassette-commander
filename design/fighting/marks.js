@@ -28,28 +28,15 @@ const stamp = (kind, x, y, r, { a = 0, full = true, clear } = {}) => {
   }
   g.stroke();
 };
-// where to stop the crews on a link: two characters that the line runs through. They lie flat along the link, or as a
-// `billboard` they always face you
-const GATES = ['( )', '[ ]', '{ }', '< >', '> <'],
-  GATE = { text: GATES[0], billboard: true };
-const drawGate = (x, y) => {
-  const { font, textAlign } = g;
-  g.font = "400 20px Lekton, 'Lucida Console', monospace";
-  g.textAlign = 'center';
-  const { actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = g.measureText(GATE.text);
-  g.fillText(GATE.text, x, y + (up - down) / 2);
-  Object.assign(g, { font, textAlign });
-};
-// the same at a place in space, on a link that goes `way`
-const gateAt = (p, way) => {
-  const [x, y] = see(p),
-    long = 20 / (eye.size * eye.near),
-    // how a pixel along the link and one across it look from here
-    [a, b] = [unit(way), unit(cross([0, 0, 1], way))].map((u) => see(add(p, u, long))).map(([q, r]) => [(q - x) / 20, (r - y) / 20]);
+// where to stop the crews on a link: two typed arrows that point at each other along the line, which goes the way `a`
+const gate = (x, y, a = 0) => {
   g.save();
   g.translate(x, y);
-  if (!GATE.billboard) g.transform(...a, ...b, 0, 0);
-  drawGate(0, 0);
+  g.rotate(a);
+  g.font = "400 20px Lekton, 'Lucida Console', monospace";
+  g.textAlign = 'center';
+  const { actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = g.measureText('> <');
+  g.fillText('> <', 0, (up - down) / 2);
   g.restore();
 };
 // the corners of a frame round what you selected

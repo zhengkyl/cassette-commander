@@ -217,8 +217,6 @@
     $('acts').hidden = !acts.length;
     $('word').textContent = view.word ?? '';
     fill($('acts'), acts);
-    $('gates').hidden = !view.deep;
-    fill($('gates'), [...GATES.map((text) => ({ name: text, on: text === GATE.text, set: () => (GATE.text = text) })), { name: 'Billboard', on: GATE.billboard, set: () => (GATE.billboard = !GATE.billboard) }]);
     const over = view.over();
     $('over').hidden = !over;
     if (over) $('result').textContent = over === 'won' ? 'You won' : 'You lost';
