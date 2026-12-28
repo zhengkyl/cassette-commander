@@ -208,6 +208,7 @@ p {
 #over[hidden],
 #field[hidden],
 #sheet[hidden],
+footer > div[hidden],
 #tries > div[hidden],
 .reading footer {
   display: none;
