@@ -60,7 +60,49 @@ const drawLanes = ({ most, list, a, soon }, beside) =>
       taken.push([left, low - 12, wide, 16]);
     }
   });
+// the stretch of its own orbit where each planet can help, with when it starts and ends. `on` is where to draw a moment of it.
+// A mark says when you get there: a ghost, or a tick if the planet won't be at that place. It is broken from then on if you
+// stop the crews by where you come in
+const drawStretches = ({ at, most, list, a, soon }, on) => {
+  for (const q of list)
+    for (const [from, end] of q.spans) {
+      const place = (t) => on(q.b, t),
+        n = 40;
+      for (let i = 0; i < n; i++) {
+        const [t, next] = [i, i + 1].map((i) => from + ((end - from) * i) / n);
+        if (q.barred && t >= at && i % 2) continue;
+        ink(COL[q.side], 1.6, a * Math.max(0.3, 1 - (0.7 * t) / most));
+        line(see(place(t)), see(place(next)));
+      }
+      for (const t of [from, end]) {
+        if (t <= 0 || t >= most) continue;
+        ink(COL[q.side], 1.4, a);
+        tickOn(see(place(t)), see(place(t + most / 200)), 5);
+        ink('#fff', 1, a);
+        outward(`${t === from ? 'from' : 'until'} ${soon(t)}`, see(place(t)));
+      }
+      if (!at || at < from || at >= end) continue;
+      const [x, y] = see(place(at));
+      if (on !== placeOf) {
+        ink(COL.order, 1.4, a);
+        tickOn([x, y], see(place(at + most / 200)), 6);
+        continue;
+      }
+      ink('#000');
+      spot(x, y, 8);
+      ink(COL[q.side], 1.3, a, [3, 3]);
+      circle(x, y, 8);
+      ink(COL.planet, 1, 0.45 * a);
+      spot(x, y, 4);
+    }
+};
 const SUPPLY = [
+  { name: 'Their orbits', draw: (now) => drawStretches(now, placeOf) },
+  {
+    // the way the planet itself goes, as if it were on their orbit. The same moment is at the same angle on all of them
+    name: 'Scaled orbit',
+    draw: (now) => drawStretches(now, (b, t) => mul(unit(now.place(t)), b.R)),
+  },
   {
     name: 'Lanes',
     draw: (now) => {
@@ -85,7 +127,7 @@ const SUPPLY = [
     // and a line from each planet that can help when you get there, from where it will be then
     name: 'Lanes and arrival',
     draw: (now) => {
-      SUPPLY[0].draw(now);
+      SUPPLY.find((way) => way.name === 'Lanes').draw(now);
       const { place, at, most, list, a } = now,
         [px, py] = see(place(at));
       if (!at) return;

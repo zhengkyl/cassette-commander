@@ -36,7 +36,14 @@ const sheet = (() => {
       ['Clash', 'a battle in the open', () => (ink('#fff', 1.3), stamp('clash', 0, 0, 6), ink(you(), 1.6), circle(0, 0, 13, 0.6), ink(foe(1), 1.6), g.scale(-1, 1), circle(0, 0, 13, 0.4))],
       ['Selected', '', () => (ink(you()), stamp('fleet', 0, 0, 7, { a: UP }), ink(col(COL.order), 1.4), frameRound(0, 0, 14))],
       ['Ghost', 'where it will be', () => (ink(col(COL.order), 1.3, 1, [3, 3]), stamp('fleet', 0, 0, 7.5, { a: UP, full: false }))],
-      ['Help to come', 'a lane beside the orbit, until that planet is too far away', () => (ink(col(COL.mesh), 1.2), trace(Array.from({ length: 20 }, (_, i) => [i * 4 - 38, 12 - Math.sin((i / 19) * Math.PI) * 10])), ink(you(), 1.2), trace(Array.from({ length: 14 }, (_, i) => [i * 4 - 38, 2 - Math.sin((i / 19) * Math.PI) * 10])))],
+      ['Help to come', 'the part of its orbit where it can send crews', () => {
+        const orbit = (n) => Array.from({ length: n }, (_, i) => [i * 4 - 38, 5 - Math.sin((i / 19) * Math.PI) * 10]);
+        ink(col(COL.mesh), 1.2);
+        trace(orbit(20));
+        ink(you(), 1.6);
+        trace(orbit(14));
+        tickOn(...orbit(14).slice(-2).reverse(), 5);
+      }],
     ],
     pair = (kind, r) => {
       ink(you(), 1.4);

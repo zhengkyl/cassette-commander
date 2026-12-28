@@ -80,7 +80,7 @@ const systemView = () => {
     aiming = null, // {to, dir, off} while you hold a target, or {lift} while you raise or lower a place
     ideas = [], // [{f, c, ...}] the courses the leads selected would take
     thought = {}, // what they were for
-    supply = SUPPLY[1], // the way to show who can send crews
+    supply = SUPPLY[0], // the way to show who can send crews
     marks = [], // where the marks of fleets and planets are on the screen
     ghosts = [], // {to, n, x, y} the targets of fleets as they will be n ticks from now. Those you can pick have a fleet to meet (`sync`) and a `box`
     over = null, // what the pointer is on
