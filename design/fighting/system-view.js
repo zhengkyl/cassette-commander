@@ -4,7 +4,8 @@ const BALL = 3, // how big the ball is that you pick a side on
   CAPS = [0.15, 0.43, 0.71, 1], // the rings on it that show where something is weak
   SIDES = 46, // and the one in the window of a trip, in pixels
   HANDLE = SIDES * 1.35, // how far out the marks round that one are
-  CLOSE = 20; // pixels to a unit, right in a battle
+  CLOSE = 20, // pixels to a unit, right in a battle
+  TRAIL = 12; // how many seconds a trail lasts, with the whole system in view
 // a circle round any axis
 const wheel = (c, axis, r, n = 40, from = [1, 0.3, 0.2]) => {
   const u = square(axis, from),
@@ -57,6 +58,7 @@ const systemView = () => {
     ideas = [], // [{f, c, ...}] the courses the leads selected would take
     thought = {}, // what they were for
     marks = [], // where the marks of fleets and planets are on the screen
+    trails = new Map(), // for each fleet, where it flew and when
     picked = new Set(), // the leads selected, as the page has them
     verb = null, // what you want them to do, before it is clear to what
     asking = null, // the word of the order that you are choosing: 'do', 'to', 'with' or 'from'
@@ -646,23 +648,51 @@ const systemView = () => {
       when = cutOff(to, 'us', t);
     return [held.length ? `Held by ${names(held.map((l) => beyond(l, to)))}` : !from.length && 'Not near any of yours', when ? `Opens by itself in ${soon(when - SYS.t)}` : ''];
   };
-  // an order is an arrow from a fleet to what it is after, as they are now. It gets shorter as the fleet gets there,
-  // however it goes round
-  const drawArrow = (f, o, n, { col = COL.order, a = 1, dash = [] } = {}) => {
+  // an order you are choosing is a string of dots from a fleet to what it is after, as they are now. It is not the way
+  // the fleet flies, so it looks nothing like that
+  const drawTether = (f, o, n, { col = COL.order, a = 1 } = {}) => {
     const p = onMap(f),
       q = o.link ? see(o.pos) : onMap(o),
       long = Math.hypot(q[0] - p[0], q[1] - p[1]),
-      u = [(q[0] - p[0]) / long, (q[1] - p[1]) / long],
-      from = 11,
-      to = long - (o.body ? 15 : 10);
-    if (!(to > from + 4)) return;
-    const at = (d, side = 0) => [p[0] + u[0] * d - u[1] * side, p[1] + u[1] * d + u[0] * side];
-    ink(col, 2, a, dash);
-    line(at(from), at(to));
-    ink(col, 2, a);
-    trace([at(to - 9, 5), at(to), at(to - 9, -5)]);
+      [from, to] = [16, long - (o.body ? 17 : 12)];
+    if (to < from) return;
+    const at = (d) => [p[0] + ((q[0] - p[0]) / long) * d, p[1] + ((q[1] - p[1]) / long) * d];
+    ink(col, 1, a);
+    const dots = Math.max(1, Math.round((to - from) / 9));
+    for (let i = 0; i <= dots; i++) spot(...at(from + ((to - from) * i) / dots), 1.4);
     const [x, y] = at((from + to) / 2);
     if (n) label(f, soon(n * SYS.tick), x, y, 8, 6, 3);
+  };
+  // the way a fleet really flies: a trail where it has been, and ahead of it a line that dies away
+  const keepTrails = () => {
+    for (const f of SYS.fleets) {
+      const l = trails.get(f) ?? trails.set(f, []).get(f);
+      if (!l.length || apart(l.at(-1).p, f.pos) > 1.6 * size.k) l.push({ p: f.pos, t: SYS.t });
+    }
+    for (const [f, l] of trails) {
+      while (l.length && SYS.t - l[0].t > TRAIL * size.pace) l.shift();
+      if (!l.length) trails.delete(f);
+    }
+  };
+  const drawFlight = (f, col, a) => {
+    const l = trails.get(f) ?? [],
+      points = l.map(({ p, t }) => ({ s: see(p), left: 1 - (SYS.t - t) / (TRAIL * size.pace) }));
+    if (f.in === SYS) points.push({ s: see(f.pos), left: 1 });
+    for (let i = 1; i < points.length; i++) {
+      const { left } = points[i];
+      // a wide glow, and a bright line in it
+      ink(col, 9 * left, 0.18 * left * a);
+      line(points[i - 1].s, points[i].s);
+      ink(col, 0.6 + 2 * left, 0.95 * left * a);
+      line(points[i - 1].s, points[i].s);
+    }
+    if (f.in !== SYS || !f.plan) return;
+    const way = rest(f).map(see);
+    ink(col, 1.6, 1);
+    for (let i = 1; i < way.length; i++) {
+      g.globalAlpha = a * (0.1 + 0.42 * (1 - i / way.length));
+      line(way[i - 1], way[i]);
+    }
   };
   const mark = (f, x, y, chosen, a) => {
     ink(COL[f.side], 1.5, a);
@@ -711,6 +741,7 @@ const systemView = () => {
     ink('#fff');
     spot(sx, sy, Math.max(3, Math.min(400, Math.max(7, 7 * scale()) * sk)));
     if (a) drawLinks(a, chosen.size > 0, goal, pale);
+    if (a) for (const f of new Set([...trails.keys(), ...SYS.fleets])) drawFlight(f, COL[f.side], a * (chosen.size && !chosen.has(f) ? 0.45 : 1));
 
     for (const f of SYS.fleets) {
       const [x, y] = see(f.pos);
@@ -769,11 +800,13 @@ const systemView = () => {
         ink(on ? COL.order : COL.us, 1.5, 0.8 * a);
         circle(...see(to.pos).slice(0, 2), 7);
       }
-      drawArrow(f, to, ticksLeft(f), { col: on ? COL.order : COL[f.side], a: a * (on ? 1 : chosen.size ? 0.35 : 0.7) });
+      if (on) drawTether(f, to, 0, { a });
+      ink(on ? COL.order : COL[f.side], 1, a * (on || !chosen.size ? 1 : 0.5));
+      label(f, `to ${to.name || 'open space'}, ${soon(ticksLeft(f) * SYS.tick)}`, ...onMap(f), 11, 10, 3);
     }
     for (const { f, c, mate } of sending) {
       // the time is by its name already while you are picking from the list
-      drawArrow(f, goal, !able && c.n, { col: mate ? COL.us : COL.order, a, dash: trip?.changed ? [] : [6, 5] });
+      drawTether(f, goal, !able && c.n, { col: mate ? COL.us : COL.order, a: a * (trip ? 1 : 0.75) });
       const [x, y] = onMap(goal);
       ink(COL.order, 1.8, a);
       circle(x, y, goal.body ? 12 : goal.link ? 9 : open(goal) ? 7 : 11);
@@ -1002,14 +1035,16 @@ const systemView = () => {
     begin: () => {
       openSystem(size);
       Object.assign(eye, { deep: true, far: 1100 * size.k, near: 1, slide: [0, 0] });
-      [spotOn, zoom, aiming, ideas, thought, marks, reach] = [null, null, null, [], {}, [], new Map()];
+      [spotOn, zoom, aiming, ideas, thought, marks, reach, trails] = [null, null, null, [], {}, [], new Map(), new Map()];
       [trip, crew, looked, seen, pulling, turning, pointed, verb, asking] = [null, [], false, -1, null, null, null, null, null];
       apartBy = [0, 0, 0];
     },
     step: (dt, chosen) => {
       routing = choosing(chosen);
       flowing = routing ? Math.max(0, flowing - dt * 6) : Math.min(1, flowing + dt * 3);
-      if (flowing) passTime(dt * pace() * flowing);
+      if (!flowing) return;
+      passTime(dt * pace() * flowing);
+      keepTrails();
     },
     glide,
     over: () => SYS.over,
