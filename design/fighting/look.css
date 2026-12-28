@@ -94,7 +94,7 @@ p {
   font-size: 20px;
 }
 /* beside the map, so that it covers none of it */
-#trip {
+#order {
   position: absolute;
   top: 8px;
   left: -268px;
@@ -114,23 +114,32 @@ p {
   touch-action: none;
   cursor: grab;
 }
-/* it keeps its height, so that nothing moves while you turn a side */
 #notes {
-  min-height: 2.5em;
   margin: 0;
   line-height: 1.25;
 }
-#mates {
-  display: grid;
-  gap: 4px;
+/* the order, whose underlined words can be changed */
+#words {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.5;
 }
-#mates button {
-  border-color: var(--us);
-  color: var(--us);
+#words button {
+  padding: 0 1px;
+  border: 0;
+  border-bottom: 2px solid var(--orders);
+  color: var(--orders);
+  font-size: inherit;
+  line-height: 1.2;
+  text-align: left;
 }
-#mates button[aria-pressed='true'] {
-  background: var(--us);
+#words button:hover,
+#words button[aria-expanded='true'] {
+  background: var(--orders);
   color: #000;
+}
+#words > * {
+  margin-right: 0.4em;
 }
 #sends {
   display: grid;
@@ -141,35 +150,33 @@ p {
   border-color: var(--orders);
   color: var(--orders);
 }
-/* everywhere the leads selected could go */
-#goals h2 {
-  margin: 8px 0 2px;
-  font-size: 13px;
-  font-weight: 400;
-}
-#goals button {
+/* what the word you are on could be */
+#rows button {
   display: grid;
   grid-template-columns: 1fr auto;
   width: 100%;
-  padding: 3px 6px;
+  padding: 4px 6px;
   border-color: transparent;
   color: #fff;
   text-align: left;
 }
-#goals span {
+#rows span {
   color: var(--orders);
 }
-#goals small {
+#rows small {
   grid-column: 1 / -1;
   font-size: 13px;
 }
-#goals button:hover:enabled,
-#goals button:focus-visible {
+#rows button:hover:enabled,
+#rows button:focus-visible {
   border-color: var(--orders);
   background: none;
   color: #fff;
 }
-#goals button:disabled {
+#rows button[aria-pressed='true'] b {
+  color: var(--us);
+}
+#rows button:disabled {
   opacity: 0.45;
 }
 #send {
@@ -178,11 +185,9 @@ p {
   color: #000;
   font-weight: 700;
 }
-#trip[hidden],
-#mates[hidden],
+#order[hidden],
 #sends[hidden],
-#notes[hidden],
-#goals[hidden],
+#notes:empty,
 #ball[hidden],
 #over[hidden],
 footer > div[hidden] {
@@ -275,7 +280,7 @@ button:disabled {
     height: 290px;
   }
   /* there is no room for it on the map */
-  #trip {
+  #order {
     position: static;
     max-height: none;
     width: 100%;

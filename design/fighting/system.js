@@ -8,7 +8,7 @@ const BATTLE = {
   id: 'system',
   name: 'Inside a system',
   idea: 'Planets of one side that are near each other are linked, and a linked planet can\'t be taken. Cut it off first.',
-  try: 'Select a fleet and time stops. Pick where it goes, from the list or on the map: a planet, the ring on a link, an enemy, or where another route ends. The map then shows how everything will be when you get there, with a tail back to where it is now. Park a fleet on a red link to cut it. A planet with a broken ring is cut off, and can be taken from a planet near it.',
+  try: 'Select a fleet and time stops. Say what it should do in the window, or click something on the map and the words fill in. The arrow points at it as it is now, and shortens as the fleet gets there. Park a fleet on a red link to cut it. A planet with a broken ring is cut off, and can be taken from a planet near it.',
 };
 const ORBITS = [
     { name: 'I', R: 62, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },
@@ -293,32 +293,6 @@ const arriveAt = (ways, n) => {
     last = (cs) => Math.max(...cs.map((c) => c?.n ?? 0)),
     cs = go(n);
   return last(cs) > n && ways.length > 1 ? go(last(cs)) : cs;
-};
-
-// the battles that are coming: where, in how many seconds, how strong each side will be, and what an order to join is about
-const coming = () => {
-  const found = [];
-  const goal = (f) => prey((f.with ?? f.plan)?.to) ?? (f.with ?? f.plan)?.to;
-  for (const f of SYS.fleets) {
-    const order = f.with ?? f.plan;
-    // one that sits on a link waits for whoever comes
-    if (!order || order.alone || f.with?.to.link || order.to.side === f.side) continue;
-    const to = goal(f),
-      { wait } = order.to,
-      { field } = to,
-      left = (wait ? wait.at : f.plan.since + (f.plan.path.length - 1) * SYS.tick) - SYS.t,
-      pos = wait ? order.to.pos : f.plan.path.at(-1),
-      also = (side) => SYS.fleets.filter((g) => g.side === side && goal(g) === to),
-      foes = field ? [...foesIn(field, f.side), ...also(other(f.side))] : fleetTo(to) ? [to] : to.link ? also(other(f.side)) : [],
-      guns = field?.core?.own === other(f.side) ? 6 : 0;
-    if (!foes.length && !guns) continue;
-    const old = found.find((b) => b.to === to),
-      sides = { [f.side]: weight(also(f.side)) + (field ? weight(fleetsIn(field, f.side)) : 0), [other(f.side)]: weight(foes) + guns };
-    // several on their way to one place make one battle, from when the first gets there
-    if (!old) found.push({ to, left, pos, at: wait?.at, sides });
-    else if (left < old.left) Object.assign(old, { left, pos, at: wait?.at });
-  }
-  return found.filter((b) => !b.to.field || !fought(b.to.field));
 };
 
 const settleFields = () => {

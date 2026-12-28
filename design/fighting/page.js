@@ -29,23 +29,52 @@
     place();
   };
 
-  // ---------- the little window of a trip: the side each fleet comes in from, who goes along, and sending it
+  // ---------- the window with the order: a sentence, and what the word you are on could be
   const ball = $('ball'),
     pen = ball.getContext('2d');
+  // the same buttons for as long as there are as many, so that a click is never lost
+  const buttons = (el, list, make, each) => {
+    if (el.children.length !== list.length || list.some((x, i) => el.children[i].localName !== make(x).localName)) el.replaceChildren(...list.map(make));
+    list.forEach((x, i) => each(el.children[i], x));
+  };
+  const say = (el, text) => el.textContent !== text && (el.textContent = text);
+  const element = (tag, ...kids) => {
+    const e = document.createElement(tag);
+    e.append(...kids);
+    return e;
+  };
   const place = () => {
-    const el = $('trip'),
-      t = view.trip?.() ?? null;
-    el.hidden = !t;
-    if (!t) return choose([]);
-    if ($('whither').textContent !== t.title) $('whither').textContent = t.title;
-    if ($('notes').textContent !== (t.notes ?? '')) $('notes').textContent = t.notes ?? '';
-    $('notes').hidden = !t.notes && !t.can;
-    choose(t.list ?? []);
-    ball.hidden = !t.sided;
-    fill($('mates'), t.with ?? []);
-    $('mates').hidden = !t.with?.length;
-    $('sends').hidden = !t.can;
-    if (!t.sided) return;
+    const o = view.order?.() ?? null;
+    $('order').hidden = !o;
+    if (!o) return;
+    buttons(
+      $('words'),
+      o.words,
+      (w) => element(w.set ? 'button' : 'span'),
+      (b, w) => {
+        say(b, w.text);
+        if (!w.set) return;
+        b.setAttribute('aria-expanded', String(w.on));
+        b.onclick = () => w.set();
+      },
+    );
+    say($('notes'), o.notes);
+    $('sends').hidden = !o.can;
+    ball.hidden = !o.ball;
+    buttons(
+      $('rows'),
+      o.rows,
+      () => element('button', element('b'), element('span'), element('small')),
+      (b, r) => {
+        [r.name, r.time ?? '', r.note ?? ''].forEach((x, i) => say(b.children[i], x));
+        b.disabled = !r.can;
+        r.on === undefined ? b.removeAttribute('aria-pressed') : b.setAttribute('aria-pressed', String(r.on));
+        b.onpointerenter = b.onfocus = () => r.point?.(true);
+        b.onpointerleave = b.onblur = () => r.point?.(false);
+        b.onclick = () => (r.set(), bars());
+      },
+    );
+    if (!o.ball) return;
     const d = Math.min(2, devicePixelRatio || 1),
       [w, h] = [ball.offsetWidth, ball.offsetHeight];
     if (ball.width !== w * d) [ball.width, ball.height] = [w * d, h * d];
@@ -55,32 +84,6 @@
     pen.font = g.font;
     drawOn(pen, view.drawSides);
   };
-  // everywhere they could go, in groups. The rows stay the same ones while only their words change
-  const listed = (names) => {
-      const was = $('goals').dataset.names;
-      $('goals').hidden = !names;
-      $('goals').dataset.names = names;
-      return was === names;
-    },
-    choose = (groups) => {
-      const el = $('goals'),
-        make = (tag, more, ...kids) => {
-          const e = Object.assign(document.createElement(tag), more);
-          e.append(...kids);
-          return e;
-        };
-      if (!listed(groups.map((c) => [c.name, ...c.rows.map((r) => r.name)].join()).join(';')))
-        el.replaceChildren(...groups.flatMap((c) => [make('h2', { textContent: c.name }), ...c.rows.map(() => make('button', { type: 'button' }, make('b'), make('span'), make('small')))]));
-      const rows = groups.flatMap((c) => c.rows);
-      el.querySelectorAll('button').forEach((b, i) => {
-        const r = rows[i];
-        [r.name, r.time, r.note].forEach((x, k) => b.children[k].textContent !== x && (b.children[k].textContent = x));
-        b.disabled = !r.can;
-        b.onpointerenter = b.onfocus = () => r.point(true);
-        b.onpointerleave = b.onblur = () => r.point(false);
-        b.onclick = () => (r.set(), bars());
-      });
-    };
   const onBall = (e) => [e.offsetX - ball.offsetWidth / 2, e.offsetY - ball.offsetHeight / 2];
   ball.onpointerdown = (e) => {
     ball.setPointerCapture(e.pointerId);
