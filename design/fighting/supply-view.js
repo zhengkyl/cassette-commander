@@ -1,6 +1,6 @@
 // ---------- ways to show who can send crews to a planet over the seconds to come, to choose from. Each gets the planet's
-// `place` some seconds from now, how many seconds to show (`most`), and a `list` of planets that can help it, each with a
-// `side` and the `spans` of time when it is near enough
+// `place` some seconds from now, when you get there (`at`, or 0), how many seconds to show (`most`), and a `list` of
+// planets that can help it, each with a `side` and the `spans` of time when it is near enough
 const placeOf = (b, t) => bodyAt(b, SYS.t + t),
   // a line in space that gets fainter with time, from one time to another
   fadingWay = (at, from, end, most, a, n = 24) => {
@@ -82,26 +82,36 @@ const SUPPLY = [
     },
   },
   {
-    // the part of the net that is next to the orbit, on the side the crews come from
-    name: 'Ribbons',
+    // and a line from each planet that can help when you get there, from where it will be then
+    name: 'Lanes and arrival',
     draw: (now) => {
-      const { place, most, list, a, pace } = now,
-        beside = (q, t, i) => {
-          const p = see(place(t)),
-            o = see(placeOf(q.b, t)),
-            far = Math.hypot(o[0] - p[0], o[1] - p[1]) || 1,
-            by = Math.min(far * 0.4, 20 + i * 7);
-          return p.map((x, k) => x + ((o[k] - x) / far) * by);
-        };
-      list.forEach((q, i) => {
-        ink(COL[q.side], 1);
-        for (const [from, end] of q.spans)
-          for (let t = Math.ceil(from / pace / 2) * 2; t * pace < end; t += 2) {
-            g.globalAlpha = 0.7 * a * fade(t * pace, most);
-            line(see(place(t * pace)), beside(q, t * pace, i));
-          }
-      });
-      drawLanes(now, beside);
+      SUPPLY[0].draw(now);
+      const { place, at, most, list, a } = now,
+        [px, py] = see(place(at));
+      if (!at) return;
+      for (const { b, side, spans, barred } of list) {
+        if (!spans.some((x) => x[0] <= at && at < x[1])) continue;
+        const [x, y] = see(placeOf(b, at)),
+          far = Math.hypot(x - px, y - py) || 1,
+          [ux, uy] = [(x - px) / far, (y - py) / far],
+          // it ends at a bar if you stop them
+          from = barred ? Math.min(24, far / 2) : 11;
+        // the way it goes until then
+        ink(COL[side], 1.2);
+        fadingWay((t) => placeOf(b, t), 0, at, most, 0.6 * a);
+        ink(COL[side], 1.2, a);
+        if (far > 24) line([px + ux * from, py + uy * from], [x - ux * 10, y - uy * 10]);
+        if (barred) {
+          ink(COL[other(side)], 1.6, a);
+          tickOn([px + ux * from, py + uy * from], [x, y], 5);
+        }
+        ink(COL[side], 1.3, a, [3, 3]);
+        circle(x, y, 9);
+        ink(COL.planet, 1, 0.45 * a);
+        spot(x, y, 5);
+        ink(COL[side], 1, a);
+        outward(b.name, [x, y]);
+      }
     },
   },
   {

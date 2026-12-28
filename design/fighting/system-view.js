@@ -951,8 +951,8 @@ const systemView = () => {
       stamp('stop', mid[0], mid[1], 4.2, { a: along(l), full: false });
     }
   };
-  // who can send crews to a planet over the seconds to come, in the way you picked
-  const drawAhead = (to, a) => {
+  // who can send crews to a planet over the seconds to come, in the way you picked. `at` is how many seconds until you get there
+  const drawAhead = (to, at, a) => {
     const most = AHEAD * size.pace,
       whose = owner(to),
       place = (t) => bodyAt(to, SYS.t + t),
@@ -962,7 +962,14 @@ const systemView = () => {
         .filter((b) => b !== to && owner(b) && (!whose || owner(b) === whose || crew.length) && !stopped(b))
         .map((b) => ({ b, side: owner(b), spans: inRange(b, place, most, size.pace).filter(([from]) => from < most * 0.93) }))
         .filter((q) => q.spans.length);
-    supply.draw({ place, most, list, a, pace: size.pace, soon });
+    // the ones you will stop by where you come in
+    const picked = !!trip && ideas === trip.ideas,
+      room = taken.length,
+      dirs = picked ? [...ideas.filter((i) => i.c), ...mates().filter((m) => m.on).map((m) => m.f.plan)].map((i) => i.dir) : [];
+    for (const q of list) q.barred = q.side === 'them' && !!dirs.length && shut(to, q.b, 'them', SYS.t + at, { b: to, dirs });
+    supply.draw({ place, at, most, list, a, pace: size.pace, soon });
+    // while you point around, the names of the ghosts must not make way, or they would slip from under the pointer
+    if (!picked) taken.length = room;
   };
   // where the two ends of a link will be when they get too far apart
   const drawBreak = (l, a) => {
@@ -1010,11 +1017,12 @@ const systemView = () => {
     ink('#fff');
     spot(sx, sy, Math.max(3, Math.min(400, Math.max(7, 7 * scale()) * sk)));
     if (a) drawCrews(a);
-    if (a) drawLinks(a, chosen.size > 0, goal, pale);
+    // once you picked where to go, what counts is how the links will be then
+    if (a) drawLinks(a, chosen.size > 0, goal, (l) => (busy && l !== goal ? 0.35 : pale(l)));
     // for what you go to or point at, when you get there
     const about = goal ?? (over?.to?.in && over.to.in !== SYS ? over.to.in.planet : over?.to);
     if (a && about?.link && inReach(about)) drawBreak(about, a);
-    if (a && about?.body && !about.adrift) drawAhead(about, a);
+    if (a && about?.body && !about.adrift) drawAhead(about, picks ? meets(trip) * SYS.tick : over?.when ? over.when - SYS.t : (reach.get(about)?.n ?? 0) * SYS.tick, a);
     if (a) for (const f of SYS.fleets) if (!picks || !sending.some((i) => i.f === f)) drawFlight(f, COL[f.side], a * (busy ? 0.4 : chosen.size && !chosen.has(f) ? 0.6 : 1));
 
     for (const f of SYS.fleets) {
