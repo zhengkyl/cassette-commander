@@ -5,7 +5,7 @@
 // it is hard to take because it is mended faster, and so is one far from any of yours because nobody comes to your help.
 // A fleet that sits on a link stops the crews that go along it, and one round a planet with no fleet of its own left
 // stops those that come and go on its side of it. Two on opposite sides stop them all
-const REACH = 210, // how far apart planets can be
+const REACH = 186, // how far apart planets can be
   CREW = 18, // seconds to make one
   MEND = 80, // how much a crew mends a planet
   HANDS = 2, // or how many ships it adds to a fleet

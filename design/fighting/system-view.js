@@ -261,7 +261,7 @@ const systemView = () => {
       const f = m.fleet,
         on = [m.x, m.y];
       if (m.body) put(m.body, far(...on) - 6, chosen.size ? 38 : 18, on);
-      else put(f, far(...on), f.side === 'us' && chosen.size ? 13 : 20, on);
+      else put(f, far(...on) - 6, f.side === 'us' && chosen.size ? 7 : 14, on);
     }
     if (chosen.size) {
       for (const l of SYS.pairs.filter((l) => inReach(l))) {
@@ -1053,7 +1053,7 @@ const systemView = () => {
       busy = making() && ideas === trip.ideas,
       goal = sending[0] && after(sending[0].to, sending[0].next?.to),
       well = (x, y) => -45 * k * Math.exp(-Math.hypot(x, y) / (24 * k));
-    grid([16, 46, 163, 306, RIM].map((R) => R * k), SYS.bodies.filter((b) => !b.adrift).map((b) => b.R), RIM * k, well, 0.35 + 0.65 * a);
+    grid([16, 46, 184, 385, RIM].map((R) => R * k), SYS.bodies.filter((b) => !b.adrift).map((b) => b.R), RIM * k, well, 0.35 + 0.65 * a);
     const [sx, sy, sk] = see([0, 0, 0]);
     ink('#fff');
     spot(sx, sy, Math.max(3, Math.min(400, Math.max(7, 7 * scale()) * sk)));

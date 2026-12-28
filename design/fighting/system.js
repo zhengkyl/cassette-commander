@@ -8,15 +8,15 @@ const BATTLE = {
   id: 'system',
   name: 'Inside a system',
 };
-// three close pairs, with a gap before the last one that is wider still
-const RIM = 450, // how far out the map goes
+// each is about 1.3 times as far out as the one before, with a wide gap in the middle. The last is too far out to link with any
+const RIM = 520, // how far out the map goes
   ORBITS = [
-    { name: 'I', R: 84, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },
-    { name: 'II', R: 120, a: 4.1, own: 'us', level: 1, moons: [[9, 1]], axis: tilted(2.6, 1.1) },
-    { name: 'III', R: 206, a: 2.2, own: '', level: 1, moons: [], axis: tilted(4.4, 1.2) },
-    { name: 'IV', R: 250, a: 5.5, own: '', level: 2, moons: [[7.5, 2], [11, 4]], axis: tilted(0.4, 0.8) },
-    { name: 'V', R: 362, a: 0.1, own: 'them', level: 1, moons: [[8, 5]], axis: tilted(3.2, 0.7) },
-    { name: 'VI', R: 404, a: 0.55, own: 'them', level: 1, moons: [], axis: tilted(5.5, 1) },
+    { name: 'I', R: 80, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },
+    { name: 'II', R: 104, a: 4.1, own: 'us', level: 1, moons: [[9, 1]], axis: tilted(2.6, 1.1) },
+    { name: 'III', R: 136, a: 2.2, own: '', level: 1, moons: [], axis: tilted(4.4, 1.2) },
+    { name: 'IV', R: 232, a: 5.5, own: '', level: 2, moons: [[7.5, 2], [11, 4]], axis: tilted(0.4, 0.8) },
+    { name: 'V', R: 290, a: 0.1, own: 'them', level: 1, moons: [[8, 5]], axis: tilted(3.2, 0.7) },
+    { name: 'VI', R: 480, a: 0.55, own: 'them', level: 1, moons: [], axis: tilted(5.5, 1) },
   ],
   // the planet each starts at, and how far up or down it comes in from
   FORCES = [
