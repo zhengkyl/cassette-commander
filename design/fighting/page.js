@@ -219,6 +219,8 @@
     fill($('acts'), acts);
     $('looks').hidden = !view.looks;
     fill($('looks'), view.looks?.() ?? []);
+    $('supply').hidden = !view.ways;
+    fill($('supply'), view.ways?.() ?? []);
     fill($('colors'), COLOURS.map((c) => ({ name: c.name, on: c === colours, set: () => wear(c) })));
     const say = view.say().join('\n');
     if (say !== shown) $('side').textContent = shown = say;

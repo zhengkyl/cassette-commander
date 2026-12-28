@@ -1,13 +1,17 @@
 // ---------- crews. Every planet keeps making small ships, and sends them to whichever planet or fleet of its side needs
-// them most. They hop between planets that are near enough to each other, which changes as those go round. That is all a
-// link is. A planet with others near it is hard to take because it is mended faster, and so is one far from any of yours
-// because nobody comes to your help. A fleet that sits on a link stops the crews that go along it, and one round a planet
-// with no fleet of its own left stops those that come and go on its side of it. Two on opposite sides stop them all
+// them most. While nobody needs any they still go round between the planets, so that there are some on every link when a
+// fight starts. They are no faster than a fleet, so they are no use to one out in the open. They hop between planets
+// that are near enough to each other, which changes as those go round. That is all a link is. A planet with others near
+// it is hard to take because it is mended faster, and so is one far from any of yours because nobody comes to your help.
+// A fleet that sits on a link stops the crews that go along it, and one round a planet with no fleet of its own left
+// stops those that come and go on its side of it. Two on opposite sides stop them all
 const REACH = 175, // how far apart planets can be
-  CREW = 9, // seconds to make one
-  MEND = 40, // how much a crew mends a planet
+  CREW = 18, // seconds to make one
+  MEND = 80, // how much a crew mends a planet
+  HANDS = 2, // or how many ships it adds to a fleet
   FULL = 12, // ships in a fleet with nothing to ask for
-  HOP = 10, // seconds for the longest hop
+  // seconds for the longest hop: what a fleet takes that pushes half the way and then slows down again
+  longestHop = () => 2 * Math.sqrt((REACH * SYS.size.k) / SYS.thrust),
   COVER = 1.75; // how far round a planet a fleet stops crews, as an angle. That is a bit over a quarter turn each way
 
 const worlds = () => SYS.bodies.filter((b) => !b.adrift),
@@ -29,6 +33,27 @@ const worlds = () => SYS.bodies.filter((b) => !b.adrift),
     const way = unit(sub(bodyAt(q, t), bodyAt(b, t)));
     return [...foesIn(b.field, side).map((f) => unit(f.pos)), ...(siege?.b === b ? siege.dirs : [])].some((d) => between(d, way) < COVER);
   };
+// when a planet of a side is near enough to a place that moves to send crews there, in the seconds to come: [from, to] each time
+const inRange = (b, place, most, step) => {
+  const near = (t) => apart(bodyAt(b, SYS.t + t), place(t)) < REACH * SYS.size.k,
+    // the moment between two times that it changes
+    change = (t, end) => {
+      for (let i = 0; i < 6; i++) near((t + end) / 2) === near(t) ? (t = (t + end) / 2) : (end = (t + end) / 2);
+      return end;
+    },
+    l = [];
+  let from = near(0) ? 0 : null;
+  for (let t = 0; t < most; t += step) {
+    const end = Math.min(most, t + step);
+    if (near(t) === near(end)) continue;
+    if (from === null) from = change(t, end);
+    else {
+      l.push([from, change(t, end)]);
+      from = null;
+    }
+  }
+  return from === null ? l : [...l, [from, most]];
+};
 // when two planets get near enough to each other or too far apart, in seconds from now. Seen from the slower one, the other
 // goes round it evenly, and they are near each other for the same part of every round
 const flips = (l, most) => {
@@ -60,19 +85,8 @@ const routes = (b, side, t = SYS.t, cut, siege) => {
 const helpers = (b, side, t, cut, siege) => worlds().filter((p) => owner(p) === side && routes(p, side, t, cut, siege).has(b)),
   // the planets next to one of a side, which its crews come and go by
   nextTo = (b, side, t) => SYS.pairs.filter((l) => beyond(l, b) && linked(l, t) === side).map((l) => beyond(l, b)),
-  // who can help a planet over the seconds to come, in stretches
-  ahead = (b, side, most) => {
-    const l = [];
-    let from = 0;
-    for (const to of [...new Set(SYS.pairs.flatMap((l) => flips(l, most)))].sort((x, y) => x - y).concat(most)) {
-      const who = helpers(b, side, SYS.t + (from + to) / 2).filter((p) => p !== b),
-        last = l.at(-1);
-      if (last && listed(last.who) === listed(who)) last.to = to;
-      else l.push({ from, to, who });
-      from = to;
-    }
-    return l;
-  };
+  // the ones among them that are next to it, which is where the crews come in from
+  senders = (b, side, t, cut, siege) => helpers(b, side, t, cut, siege).filter((p) => routes(p, side, t, cut, siege).get(b).length === 1);
 
 const settleLinks = () => {
   for (const l of SYS.pairs) {
@@ -80,38 +94,42 @@ const settleLinks = () => {
     l.v = mul(sub(middle(l, SYS.t + 0.1), l.pos), 10);
   }
 };
-// fleets that sit on a link stay on it for as long as there is one, and fight whoever else comes
+// fleets that sit between two planets stay there while those are near each other, whoever has them, and fight whoever comes
 const guard = () => {
   for (const f of [...SYS.fleets]) {
     if (f.in !== SYS || !f.with?.to.link) continue;
     const foe = SYS.fleets.find((g) => g.side !== f.side && apart(g.pos, f.pos) < EDGE);
-    if (!linked(f.with.to)) circleRound(f);
+    if (!inReach(f.with.to)) circleRound(f);
     else if (foe) landfall(f, foe, f.with.d);
   }
 };
-// what a side is short of at a planet: its defences, and ships in its fleets there. Whoever is under fire goes first
-const needs = (b, side) => {
+// what a side is short of at a planet: its defences, and ships in its fleets there. Whoever is under fire goes first, and
+// can't have too many. Otherwise those already on their way count
+const needs = (b, side, landing) => {
   const { core } = b.field,
     fire = foesIn(b.field, side).length ? 1 : 0,
-    coming = SYS.crews.filter((c) => c.goal === b && c.side === side).length,
+    coming = fire || landing ? 0 : SYS.crews.filter((c) => c.goal === b && c.side === side).length,
     planet = core.own === side ? { who: core, short: (GUNS[core.level].hp - core.hp - coming * MEND) / GUNS[core.level].hp } : null,
     few = fleetsIn(b.field, side).sort((f, g) => f.ships.length - g.ships.length)[0],
-    fleet = few ? { who: few, short: (FULL - (few.ships.length - 1) - coming) / FULL } : null,
+    fleet = few ? { who: few, short: (FULL - (few.ships.length - 1) - coming * HANDS) / FULL } : null,
     most = [planet, fleet].filter((x) => x?.short > 0).sort((x, y) => y.short - x.short)[0];
   return most ? { ...most, much: most.short + fire } : null;
 };
 const land = ({ side, goal }) => {
-  const x = needs(goal, side);
+  const x = needs(goal, side, true);
   if (!x) return;
   if (x.who.core) x.who.hp = Math.min(GUNS[x.who.level].hp, x.who.hp + MEND);
-  else x.who.ships.push({ ...recruit(mul(x.who.pos, -1)), pos: [0, 0, 0] });
+  else for (let i = 0; i < HANDS; i++) x.who.ships.push({ ...recruit(mul(x.who.pos, -1)), pos: [0, 0, 0] });
 };
 const sendCrews = (dt) => {
   for (const b of worlds()) {
     const side = owner(b);
     if (!side || (b.field.due = Math.min(CREW, b.field.due + dt)) < CREW) continue;
-    const best = [...routes(b, side)].map(([goal, way]) => ({ goal, way, much: (needs(goal, side)?.much ?? 0) - way.length * 0.05 })).sort((x, y) => y.much - x.much)[0];
-    if (best.much <= 0) continue;
+    const all = [...routes(b, side)].map(([goal, way]) => ({ goal, way, much: (needs(goal, side)?.much ?? 0) - way.length * 0.05 })).sort((x, y) => y.much - x.much),
+      near = all.filter(({ goal, way }) => way.length === 1 && owner(goal) === side);
+    // with nothing to do it goes to the planets next to it in turn
+    const best = all[0].much > 0 ? all[0] : near.length && near[(b.field.turn = (b.field.turn + 1) % near.length)];
+    if (!best) continue;
     b.field.due = 0;
     SYS.crews.push({ side, ...best, at: 0 });
   }
@@ -127,7 +145,7 @@ const sendCrews = (dt) => {
         c.done = true;
         SYS.lost.push({ side: c.side, pos: c.pos, t: SYS.t });
       };
-    c.at += (dt * REACH * SYS.size.k) / HOP / apart(hop.from.pos, hop.to.pos);
+    c.at += (dt * REACH * SYS.size.k) / longestHop() / apart(hop.from.pos, hop.to.pos);
     c.pos = mix(hop.from.pos, hop.to.pos, Math.min(1, c.at));
     if (was < 0.5 && c.at >= 0.5 && cutter(hop.link, c.side)) stop();
     else if ((!was && shut(hop.from, hop.to, c.side)) || (was < 0.9 && c.at >= 0.9 && shut(hop.to, hop.from, c.side))) stop();

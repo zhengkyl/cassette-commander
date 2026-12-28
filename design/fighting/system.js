@@ -8,7 +8,7 @@ const BATTLE = {
   id: 'system',
   name: 'Inside a system',
   idea: 'Every planet keeps making crews, and sends them to whichever planet or fleet of its side needs them most, if that is near enough.',
-  try: 'Select a fleet, pick a target, then an approach. Crews run along the links and mend planets. Point at a planet to see who can send it crews in the next minute: a net of lines runs to them, and ends where they get too far away. Every bright line is ten seconds. To stop crews, park a fleet on a link, or besiege the planet from the side they come from. Two fleets on opposite sides stop them all.',
+  try: 'Select a fleet, pick a target, then an approach. Crews run along the links and mend planets. Point at a planet to see who can send it crews in the next minute, in any of the ways next to Supply. To stop crews, park a fleet between two planets, before or after they are taken, or besiege the planet from the side they come from. Two fleets on opposite sides stop them all.',
 };
 const ORBITS = [
     { name: 'I', R: 62, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },
@@ -46,6 +46,7 @@ const openSystem = (size) => {
       core: { core: true, body: true, name: p.name, pos: [0, 0, 0], v: [0, 0, 0], own: p.own, level: p.level, axis: p.axis, hp: p.own ? GUNS[p.level].hp : 0, hold: 0, cd: 0 },
       bodies: p.moons.map(([R, a]) => ({ body: true, moon: true, R, a, turn: spin(14, R), pull: 1.5, pos: mul(flat(a), R) })),
       due: 0,
+      turn: 0,
     });
     SYS.bodies.push(planet);
   }
