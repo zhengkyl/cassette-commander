@@ -565,8 +565,8 @@ const plot = (side) => {
   for (const f of fleetsOf(side)) {
     if (f.plan || f.stay) continue;
     if (f.with) {
-      // slides round to a weak side, now and then
-      if (clever && Math.random() < 0.2) order(f, f.with.to, sideFor(f, f.with.to));
+      // slides round to a weak side of a fleet, now and then
+      if (clever && fleetTo(f.with.to) && Math.random() < 0.2) order(f, f.with.to, sideFor(f, f.with.to));
       continue;
     }
     const good = (o) => (fleetTo(o) ? 12 - (clever ? o.ships.length * 0.5 : 0) + (clever ? B.fleets.filter((g) => g.side === side && (g.with?.to === o || g.plan?.to === o)).length * 9 : 0) : o.own ? 5 - o.hp * 0.015 : 8) - apart(o.pos, f.pos) * 0.5 + Math.random() * 3,

@@ -8,7 +8,7 @@ const BATTLE = {
   id: 'system',
   name: 'Inside a system',
   idea: 'Every planet keeps making crews, and sends them to whichever planet or fleet of its side needs them most, if that is near enough.',
-  try: 'Select a fleet and time stops while you make its order. Pick a target, in the window or on the map. A planet is a place, to go to right away. A ghost is where another fleet is going, and picking it means to meet that fleet there. Then you see the real path, and can pick the approach, the side to come in from. The dots on the links are crews. They mend planets and fill up fleets, so a planet with many links is hard to break. Park a fleet on a red link to stop them.',
+  try: 'Select a fleet, pick a target, then an approach. Crews run along the links and mend planets. Point at a planet to see its orbit ahead: thick where others can send it crews, broken where nobody can, with a dot for every ten seconds. To stop crews, park a fleet on a link, or besiege the planet from the side they come from. Two fleets on opposite sides stop them all.',
 };
 const ORBITS = [
     { name: 'I', R: 62, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },

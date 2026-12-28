@@ -1,6 +1,5 @@
 // ---------- the camera and the pens, shared by both kinds of map
 const canvas = document.getElementById('map'),
-  TAU = Math.PI * 2,
   COL = { us: '#00F5A0', them: '#FF1230', '': '#FFFFFF', order: '#FFD92E', planet: '#FF5A00', mesh: '#2443FF' };
 let g = canvas.getContext('2d');
 // draws something on another canvas with the same pens

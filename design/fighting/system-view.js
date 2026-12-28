@@ -10,6 +10,7 @@
 //   approach  the side it comes in from
 //   crew      a small ship from a planet, on its way to a planet or a fleet of its side
 //   link      two planets of one side that are near enough to send each other crews
+//   siege     a planet with fleets round it and none of its own left. Each fleet stops the crews on its side of it
 //   chevrons  the straight row from a fleet to the target as it is now, for as long as you are choosing
 //   path      the way it really flies, once the target is settled
 //   button    a name on the map with a box round it, which you can click. A name with no box only tells you something
@@ -17,6 +18,8 @@ const BALL = 3, // how big the ball is that you pick a side on
   CAPS = [0.15, 0.43, 0.71, 1], // the rings on it that show where something is weak
   SIDES = 46, // and the one in the window of a trip, in pixels
   BEND = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 700, // how long the chevrons take to bend into the path, in ms
+  SOON = 30, // how many seconds before it breaks a link starts to count down
+  AHEAD = 60, // how many seconds of an orbit show who can help a planet
   HANDLE = SIDES * 1.35, // how far out the marks round that one are
   CLOSE = 20; // pixels to a unit, right in a battle
 // a circle round any axis
@@ -589,7 +592,6 @@ const systemView = () => {
     const f = to.wait?.e ?? to;
     return f.ships && chasers(f).some((g) => !making() || !crew.includes(g)) ? clash(f) : (f.name ?? 'open space');
   };
-  const listed = (l) => l.map((x) => x.name).join(' and ');
   const where = (f) => (f.in !== SYS ? (f.in.planet.adrift ? `In ${f.in.planet.name}` : `At ${f.in.planet.name}`) : f.plan ? `Going to ${nameOf(f.plan.to)}` : f.with?.to.link ? `On the ${f.with.to.name}` : 'In open space');
   // what a verb can be about. The ones that can't be picked say why
   const objects = (verb, list) => {
@@ -646,6 +648,8 @@ const systemView = () => {
       o = to.field?.core ?? prey(to) ?? to,
       weak = weakThen(o, meets(trip)),
       own = (f) => (to.field ? entry(outside(f), to) : unit(sub(whole(f), whole(goal)))),
+      then = SYS.t + trip.n * SYS.tick,
+      crews = to.field?.core?.own === 'them' ? nextTo(to, 'them', then).map((q) => ({ q, dir: unit(sub(bodyAt(q, then), bodyAt(to, then))) })) : [],
       turns = (dirs) => (list) => list.map((_, i) => dirs(list)[i % dirs(list).length]),
       up = [0, 0, 1],
       // somewhere on its way that they can be well before it
@@ -656,12 +660,13 @@ const systemView = () => {
       ...(left > n + 6 ? [{ name: 'by lying in wait', note: 'Stops on its way, and is there before it', at: SYS.t + ((n + left) / 2) * SYS.tick }] : []),
       ...(crew.length > 1
         ? [
-            { name: 'from both sides', note: 'Opposite each other, for a crossfire', dirs: turns(([f]) => [own(f), mul(own(f), -1)]) },
+            { name: 'from both sides', note: `Opposite each other, for a crossfire${crews.length ? ', and stops all crews' : ''}`, dirs: turns(([f]) => [own(f), mul(own(f), -1)]) },
             { name: 'from above and below', dirs: turns(() => [up, mul(up, -1)]) },
             ...(weak.length ? [{ name: weak.length > 1 ? 'from its weak sides' : 'from its weak side', dirs: turns(() => weak) }] : []),
           ]
         : [
             ...(weak.length ? [{ name: 'from its weak side', dirs: ([f]) => [[...weak].sort((d, e) => between(d, own(f)) - between(e, own(f)))[0]] }] : []),
+            ...crews.map(({ q, dir }) => ({ name: `from the side of ${q.name}`, note: 'Stops the crews that come from there', dirs: () => [dir] })),
             { name: 'from above', dirs: () => [up] },
             { name: 'from below', dirs: () => [mul(up, -1)] },
             { name: 'from behind', dirs: ([f]) => [mul(own(f), -1)] },
@@ -679,7 +684,7 @@ const systemView = () => {
     return [
       trip.missed && `Too late to catch ${trip.missed.name} on its way`,
       `There in ${soon(n * SYS.tick)}`,
-      ...(trip.goal.ships && to.field ? [where(trip.goal)] : chances(trip)),
+      ...(trip.goal.ships && to.field ? [where(trip.goal)] : chances({ ...trip, dirs })),
       ...timing(to, n),
       trip.stuck && 'No way to that side in time',
       weak.length && own.every((i) => weak.some((w) => between(w, i.dir) < softness(o))) && (o.core ? 'Out of its guns' : 'On its weak side'),
@@ -776,16 +781,28 @@ const systemView = () => {
       .map(({ e, by }) => (Math.abs(by) / pace() < 0.5 ? `Same time as ${e.name}` : `${soon(Math.abs(by))} ${by < 0 ? 'before' : 'after'} ${e.name}`));
   };
   // which crews can get to where a trip ends, by the time it gets there
-  const chances = ({ to, n }) => {
+  const chances = ({ to, n, dirs = [] }) => {
     const t = SYS.t + n * SYS.tick,
-      from = (side) => helpers(to, side, t).filter((b) => b !== to),
+      siege = { b: to, dirs },
+      from = (side, siege) => helpers(to, side, t, null, siege).filter((b) => b !== to),
       own = to.field?.core?.own;
-    if (to.link) return [!linked(to, t) ? 'No link there by then' : owner(to.a) === 'us' ? 'Keeps your crews going' : `No more crews between ${to.a.name} and ${to.b.name}`];
+    if (to.link) {
+      const end = flips(to, 999 * size.pace)[0];
+      return [!linked(to, t) ? 'No link there by then' : owner(to.a) === 'us' ? 'Keeps your crews going' : `No more crews between ${to.a.name} and ${to.b.name}`, linked(to) && end && `It breaks by itself in ${soon(end)}`];
+    }
     if (!to.field?.core) return [];
     const yours = from('us').length ? `Your crews come from ${listed(from('us'))}` : 'Too far away for your crews',
       list = [...new Set([...crew, ...(making() ? mates().filter((m) => m.on).map((m) => m.f) : []), ...fleetsIn(to.field, 'us')])];
     if (own !== 'them') return [yours];
-    return [from('them').length ? `Crews come from ${listed(from('them'))}` : 'No crews but its own', mending(to, 'them', t) >= breaking(list) && 'They mend it faster than you can break it', yours];
+    const all = from('them'),
+      left = from('them', siege),
+      home = fleetsIn(to.field, 'them');
+    return [
+      left.length ? `Crews come from ${listed(left)}` : all.length ? `You stop the crews from ${listed(all)}` : 'No crews but its own',
+      home.length && all.length && dirs.length && `They get through while ${listed(home)} ${home.length > 1 ? 'are' : 'is'} there`,
+      mending(to, 'them', t, null, siege) >= breaking(list) && 'They mend it faster than you can break it',
+      yours,
+    ];
   };
   // while you choose, chevrons run from a fleet to what you point at. They only say where, and look nothing like a path
   const drawChevrons = (points, a) => {
@@ -892,9 +909,29 @@ const systemView = () => {
       const side = linked(l),
         [p, q, mid] = [l.a, l.b, l].map((o) => see(o.pos)),
         cut = side && cutter(l),
-        near = (from) => [mid[0] + (from[0] - mid[0]) * 0.28, mid[1] + (from[1] - mid[1]) * 0.28];
+        near = (from) => [mid[0] + (from[0] - mid[0]) * 0.28, mid[1] + (from[1] - mid[1]) * 0.28],
+        long = Math.hypot(q[0] - p[0], q[1] - p[1]),
+        [ux, uy] = [(q[0] - p[0]) / long, (q[1] - p[1]) / long],
+        left = side && flips(l, SOON * size.pace)[0];
       ink(goal === l ? COL.order : side ? COL[side] : COL.planet, side ? 2.4 : 1.6, a * pale(l) * 0.85 * Math.min(1, 0.25 + (1 - far) * 5), cut ? [3, 5] : side ? [] : [2, 5]);
       for (const end of [p, q]) line(end, cut ? near(end) : mid);
+      // a siege stops them right before the planet
+      for (const [b, o, [x, y], way] of [
+        [l.a, l.b, p, 1],
+        [l.b, l.a, q, -1],
+      ]) {
+        if (!side || long < 60 || !shut(b, o, side)) continue;
+        const [cx, cy] = [x + ux * way * 24, y + uy * way * 24];
+        ink('#000', 5, a);
+        line([x, y], [cx, cy]);
+        ink(COL[other(side)], 3, a);
+        line([cx - uy * 8, cy + ux * 8], [cx + uy * 8, cy - ux * 8]);
+      }
+      if (left) {
+        ink(COL[side], 1, a * pale(l));
+        g.fillText(soon(left), mid[0] + 10, mid[1] - 6);
+        taken.push([mid[0] + 10, mid[1] - 18, 34, 16]);
+      }
       // the middle is a place to go to
       if (!pick || !side) continue;
       ink('#000', 1, a * pale(l));
@@ -902,6 +939,46 @@ const systemView = () => {
       ink(goal === l ? COL.order : COL[side], 2, a * pale(l));
       circle(mid[0], mid[1], 5);
     }
+  };
+  // the part of its orbit that a body goes along in some seconds, and a dot for every ten
+  const drawOrbit = (b, from, to) => {
+    const at = (t) => see(bodyAt(b, SYS.t + t)),
+      n = Math.max(2, Math.ceil((to - from) / size.pace));
+    trace(Array.from({ length: n + 1 }, (_, i) => at(from + ((to - from) * i) / n)));
+    g.setLineDash([]);
+    for (let t = Math.ceil(from / size.pace / 10) * 10; t * size.pace < to; t += 10) if (t) spot(...at(t * size.pace).slice(0, 2), 3.5);
+  };
+  // how the links of a target change as it goes round. A planet has a thick line where others can send it crews, and a broken
+  // one where nobody can. A link has the way that both its planets go until it breaks
+  const drawAhead = (to, a) => {
+    // on the outside of the orbit
+    const say = (text, b, t) => {
+      const [x, y] = see(bodyAt(b, SYS.t + t)),
+        [mx, my] = see([0, 0, 0]),
+        wide = g.measureText(text).width,
+        left = x < mx ? x - wide - 10 : x + 10,
+        low = y + (y < my ? -6 : 16);
+      g.fillText(text, left, low);
+      taken.push([left, low - 12, wide, 16]);
+    };
+    if (to.link) {
+      const end = linked(to) && flips(to, AHEAD * size.pace)[0];
+      if (!end) return;
+      ink(COL[linked(to)], 3, a);
+      for (const b of [to.a, to.b]) drawOrbit(b, 0, end);
+      ink(COL[linked(to)], 1.6, a, [3, 5]);
+      line(...[to.a, to.b].map((b) => see(bodyAt(b, SYS.t + end))));
+      ink('#fff', 1, a);
+      return say(`breaks, ${soon(end)}`, to.a, end);
+    }
+    const side = owner(to) || 'us';
+    ahead(to, side, AHEAD * size.pace).forEach(({ from, to: end, who }, i) => {
+      who.length ? ink(COL[side], 1.5 + who.length * 1.5, a) : ink('#fff', 1.6, a, [3, 5]);
+      drawOrbit(to, from, end);
+      if (!i || from > (AHEAD - 4) * size.pace) return;
+      ink(who.length ? COL[side] : '#fff', 1, a);
+      say(`${who.length ? `crews from ${listed(who)}` : 'no crews'}, ${soon(from)}`, to, from);
+    });
   };
   // the crews on their way, and a puff where one was stopped
   const drawCrews = (a) => {
@@ -913,9 +990,9 @@ const systemView = () => {
       ink(COL[side], 1, a);
       spot(x, y, 4);
     }
-    for (const { side, link, t } of SYS.lost) {
+    for (const { side, pos, t } of SYS.lost) {
       const part = (SYS.t - t) / (0.5 * size.pace),
-        [x, y] = see(link.pos);
+        [x, y] = see(pos);
       ink(COL[side], 2, a * (1 - part));
       circle(x, y, 6 + part * 12);
     }
@@ -936,6 +1013,8 @@ const systemView = () => {
     ink('#fff');
     spot(sx, sy, Math.max(3, Math.min(400, Math.max(7, 7 * scale()) * sk)));
     if (a) drawLinks(a, chosen.size > 0, goal, pale);
+    const about = goal ?? over?.to;
+    if (a && about && (about.link || (about.body && !about.adrift))) drawAhead(about, a);
     if (a) drawCrews(a);
     if (a) for (const f of SYS.fleets) if (!picks || !sending.some((i) => i.f === f)) drawFlight(f, COL[f.side], a * (busy ? 0.4 : chosen.size && !chosen.has(f) ? 0.6 : 1));
 
@@ -1156,6 +1235,20 @@ const systemView = () => {
       boxes.push([f, m, low]);
       taken.push([m[0] - low * 0.8, m[1] - low * 0.8, low * 1.6, low * 1.6 + 6]);
     };
+    // where crews come in, up to a bar where they are stopped
+    if (z.core?.own)
+      for (const q of nextTo(z.planet, z.core.own)) {
+        const dir = unit(sub(q.pos, z.pos)),
+          at = (r) => see(mul(dir, r)),
+          stop = shut(z.planet, q, z.core.own),
+          across = mul(cross(dir, [0, 0, 1]), 1.2),
+          [x, y] = at(EDGE + 1);
+        ink(COL[z.core.own], 2, a);
+        line(at(EDGE), at(stop ? 7 : GLOBE + 1.5));
+        g.fillText(q.name, x - 4, y + 5);
+        ink(COL[other(z.core.own)], 3, a);
+        if (stop) line(see(add(mul(dir, 7), across)), see(add(mul(dir, 7), across, -1)));
+      }
     // what is behind the planet is hidden by it
     for (const f of z.fleets) if (z.core && deep(f.pos) > mid) drawFleet(f);
     if (z.core) drawPlanet();
@@ -1212,6 +1305,24 @@ const systemView = () => {
       for (const part of CAPS) {
         const wide = part * softness(o);
         trace(Array.from({ length: 28 }, (_, i) => on(add(add(mul(w, Math.cos(wide)), u, Math.cos((i / 28) * TAU) * Math.sin(wide)), v, Math.sin((i / 28) * TAU) * Math.sin(wide)))), true);
+      }
+    }
+    // where its crews come from, with a bar where a fleet of yours stops them
+    if (o.own === 'them') {
+      const then = SYS.t + trip.n * SYS.tick;
+      for (const q of nextTo(to, 'them', then)) {
+        const dir = unit(sub(bodyAt(q, then), bodyAt(to, then))),
+          [x, y] = on(dir),
+          l = Math.max(1, Math.hypot(x, y)),
+          [ux, uy] = [x / l, y / l],
+          far = behind(dir);
+        ink(COL.them, 2.4, far ? 0.6 : 1, far ? [3, 3] : []);
+        line([x * 0.3, y * 0.3], [x * 1.12, y * 1.12]);
+        if (shut(to, q, 'them', then, { b: to, dirs: all.map((i) => i.dir) })) {
+          ink(COL.us, 3);
+          line([x * 1.12 - uy * 7, y * 1.12 + ux * 7], [x * 1.12 + uy * 7, y * 1.12 - ux * 7]);
+        }
+        names.push({ name: q.name, x: ux * (SIDES - 4), y: uy * (SIDES + 6), left: ux < 0, col: COL.them, a: far ? 0.6 : 1 });
       }
     }
     ink(prey(to) ? COL.them : COL.planet, 1.5);
