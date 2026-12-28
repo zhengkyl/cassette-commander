@@ -11,13 +11,12 @@
 //   crew      a small ship from a planet, on its way to a planet or a fleet of its side
 //   link      two planets of one side that are near enough to send each other crews
 //   siege     a planet with fleets round it and none of its own left. Each fleet stops the crews on its side of it
-//   chevrons  the straight row from a fleet to the target as it is now, for as long as you are choosing
-//   path      the way it really flies, once the target is settled
+//   path      the way it really flies, or would if you picked what you point at
 //   button    a name on the map with a box round it, which you can click. A name with no box only tells you something
 const BALL = 3, // how big the ball is that you pick a side on
   CAPS = [0.15, 0.43, 0.71, 1], // the rings on it that show where something is weak
   SIDES = 46, // and the one in the window of a trip, in pixels
-  BEND = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 700, // how long the chevrons take to bend into the path, in ms
+  BEND = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 700, // how long a path takes to bend into another, in ms
   SOON = 30, // how many seconds before it breaks a link starts to count down
   AHEAD = 180, // how many seconds to come show who can help a planet
   HANDLE = SIDES * 1.35, // how far out the marks round that one are
@@ -451,14 +450,14 @@ const systemView = () => {
       .map((o) => ({ ...o, ...meetup(o, reach.get(o.goal)?.n) }))
       // two that go to meet each other are one clash, where the first of them gets to
       .filter((o, _, l) => !l.some((p) => p.name === o.name && (p.n < o.n || (p.n === o.n && l.indexOf(p) < l.indexOf(o)))));
-  // goes to another step. The first time there is a path, the chevrons bend into it, and the ghost comes out of the target
+  // goes to another step. A path starts as the one you saw while you pointed
   const turnTo = (to) => {
-    [step, shown, pointed, verb, looked, failed, mustering] = [to, new Map(), null, null, false, '', false];
-    if (to === 'target') trip = null;
+    [step, pointed, verb, looked, failed, mustering] = [to, null, null, false, '', false];
+    if (to === 'target') [trip, shown] = [null, new Map()];
     else rebend();
   };
-  const rebend = () => (bend = { t: performance.now(), from: shown, n: shown.size ? shownN : trip.when ? (trip.when - SYS.t) / SYS.tick : 0, first: !shown.size });
-  // where the chevrons go: to a target as it is now, but to a ghost where that is
+  const rebend = () => (bend = { t: performance.now(), from: shown, n: shown.size ? shownN : trip.when ? (trip.when - SYS.t) / SYS.tick : 0 });
+  // where a target is now, but a ghost where that is
   const aimed = (o, when) => (when ? later(o, (when - SYS.t) / SYS.tick) : fleetTo(o) ? whole(o) : o.pos);
   // the target is picked
   const aimAt = (list, to, more) => {
@@ -810,24 +809,6 @@ const systemView = () => {
       yours,
     ];
   };
-  // while you choose, chevrons run from a fleet to what you point at. They only say where, and look nothing like a path
-  const drawChevrons = (points, a) => {
-    const ends = [0];
-    for (let i = 1; i < points.length; i++) ends.push(ends[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
-    const to = ends.at(-1) - 14;
-    let i = 1;
-    for (let d = 15 + ((performance.now() / 55) % 11); d < to; d += 11) {
-      while (ends[i] < d) i++;
-      const [p, q] = [points[i - 1], points[i]],
-        long = ends[i] - ends[i - 1],
-        [ux, uy] = [(q[0] - p[0]) / long, (q[1] - p[1]) / long],
-        [x, y] = [p[0] + ux * (d - ends[i - 1]), p[1] + uy * (d - ends[i - 1])],
-        at = (back, side) => [x - ux * back - uy * side, y - uy * back + ux * side];
-      // they fade in and out at the ends
-      ink(COL.order, 1.4, a * Math.min(1, (d - 15) / 14, (to - d) / 8));
-      trace([at(4, 5), at(0, 0), at(4, -5)]);
-    }
-  };
   // where a target is n ticks from now
   const later = (to, n) => {
     const t = SYS.t + n * SYS.tick,
@@ -1003,7 +984,7 @@ const systemView = () => {
   // crews would be stopped: on the link, at the planet they leave, or at one of their own that is cut off, also by where
   // you come in. A fleet of theirs at any other planet lets them in, so there nothing stops them
   const drawAhead = (to, at, a) => {
-    const dirs = at ? [...ideas.filter((i) => i.c), ...mates().filter((m) => m.on).map((m) => m.f.plan)].map((i) => i.dir) : [];
+    const dirs = at ? [...ideas.filter((i) => i.c), ...(making() ? mates().filter((m) => m.on) : []).map((m) => m.f.plan)].map((i) => i.dir) : [];
     for (const b of worlds()) {
       if (b === to) continue;
       const side = owner(b),
@@ -1062,11 +1043,15 @@ const systemView = () => {
     if (a) drawCrews(a);
     // once you picked where to go, what counts is how the links will be then
     if (a) drawLinks(a, chosen.size > 0, goal, (l) => (busy && l !== goal ? 0.35 : pale(l)));
-    // what is to come, for what you go to, or point at with no fleet selected. While you choose a target all is as it is now
-    const about = picks ? goal : chosen.size ? null : over?.to?.in && over.to.in !== SYS ? over.to.in.planet : over?.to;
+    // what is to come, for what you go to or point at, the same before and after you pick it
+    const n = picks ? meets(trip) : Math.max(0, ...sending.map((i) => i.c.n)),
+      room = taken.length,
+      about = goal ?? (over?.to?.in && over.to.in !== SYS ? over.to.in.planet : over?.to);
     if (a && about?.link && inReach(about))
       for (const b of [about.a, about.b]) drawStretch(b, spans(about, ahead(b))[0], { a, told: true });
-    if (a && about?.body && !about.adrift) drawAhead(about, picks ? meets(trip) * SYS.tick : 0, a);
+    if (a && about?.body && !about.adrift) drawAhead(about, n * SYS.tick, a);
+    // while you point around, the names of the ghosts must not make way, or they would slip from under the pointer
+    if (!picks) taken.length = room;
     if (a) for (const f of SYS.fleets) if (!picks || !sending.some((i) => i.f === f)) drawFlight(f, COL[f.side], a * (busy ? 0.4 : chosen.size && !chosen.has(f) ? 0.6 : 1));
 
     for (const f of SYS.fleets) {
@@ -1135,24 +1120,15 @@ const systemView = () => {
       }
     }
     const e = making() ? bent() : 1,
-      end = picks ? bend.n + (meets(trip) - bend.n) * e : 0;
-    if (picks && making()) {
-      shown = new Map();
-      shownN = end;
-    }
+      end = making() ? bend.n + (n - bend.n) * e : n;
+    shown = new Map();
+    shownN = end;
     for (const i of sending) {
-      const { f, c, mate } = i;
-      if (!picks) {
-        drawChevrons([onMap(f), there], a);
-        continue;
-      }
-      const path = making() ? bending(i, e, end) : c.path,
-        l = path.map(see),
-        first = making() && bend.first && !mate && e < 1;
-      if (making()) shown.set(f, sample(path));
-      if (first) drawChevrons(l, a * (1 - e));
-      ink(mate ? COL.us : COL.order, 1.4, 0.9 * a * (first ? e : 1));
-      trace(l);
+      const { f, c, mate } = i,
+        path = making() ? bending(i, e, end) : c.path;
+      shown.set(f, sample(path));
+      ink(mate ? COL.us : COL.order, 1.4, 0.9 * a);
+      trace(path.map(see));
     }
     if (picks && sending.length) drawGhost(trip.to, end, COL.order, a, nameOf(trip.to), { key: trip.goal });
     // before that, everyone else has a ghost that says where they are going. With a fleet selected it is a button
@@ -1167,6 +1143,8 @@ const systemView = () => {
           if (turn > 0) drawGhost(pass.body, turn, COL[f.side], 0.6 * a, `past ${pass.body.name}`, { key: f });
         }
     }
+    // a ghost you point at is there already
+    if (!picks && sending.length && !over?.sync) drawGhost(sending[0].to, n, COL.order, a, nameOf(sending[0].to), { key: goal });
     drawButtons();
     // the fleet you point at says its name, and how many ships go with its lead
     const f = over?.to?.ships && over.to;
