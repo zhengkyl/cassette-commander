@@ -453,8 +453,8 @@ const systemView = () => {
     plan(list, to, more);
     if (trip) return turnTo(timed() ? 'timing' : 'approach');
     turnTo('target');
-    const at = (o) => o && list.every((f) => f === o || (f.in !== SYS && f.in === (o.field ?? o.in)));
-    failed = at(to) ? 'Already there' : at(to.plan?.to) ? `${to.name} is coming to you` : `No way to ${nameOf(to)} in time`;
+    const at = (o) => o && list.every((f) => f === o || f.with?.to === o || (f.in !== SYS && f.in === (o.field ?? o.in)));
+    failed = at(to) ? 'Already there' : at(to.plan?.to) || list.includes(to.plan?.to) ? `${to.name} is coming to you` : `No way to ${nameOf(to)} in time`;
   };
   const time = ({ sync }) => {
     alter(crew, { sync });
@@ -466,7 +466,7 @@ const systemView = () => {
     // if there is no way there from a side, it stays as it was
     const p = planFor(list, goal, { sides, ways, at }) ?? (sides.size && trip?.goal === goal ? null : undefined);
     if (p === null) return Object.assign(trip, { t: SYS.t, stuck: true });
-    trip = p ? { ...p, sides, sync, team, clash: clash && p.goal === goal, manner, changed: true } : null;
+    trip = p ? { ...p, sides, sync, team, clash: clash && p.goal === goal && chasers(goal).some((g) => !list.includes(g)), manner, changed: true } : null;
     if (trip) settle();
   };
   // changes something about the trip, and keeps the rest
