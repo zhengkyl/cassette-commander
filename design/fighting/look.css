@@ -179,7 +179,6 @@ p {
   grid-column: 1 / -1;
   font-size: 13px;
 }
-#rows .lit,
 #rows button:hover:enabled,
 #rows button:focus-visible {
   border-color: var(--orders);

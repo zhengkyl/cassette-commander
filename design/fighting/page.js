@@ -20,7 +20,7 @@
     view.draw(chosen, hover);
     // where the next click would send the leads selected
     const t = hover && chosen.size && view.target(...hover, chosen);
-    canvas.style.cursor = t && (t.fleet || t.body || t.star || t.to?.link) ? 'pointer' : '';
+    canvas.style.cursor = t && (t.fleet || t.body || t.star || t.sync || t.to?.link) ? 'pointer' : '';
     if (t && !view.hold && t.fleet?.side !== 'us') {
       ink(COL.order, 1.5, 0.9);
       circle(t.x, t.y, t.r ?? (t.star || t.fleet ? 27 : 8));
@@ -75,7 +75,6 @@
       (b, r) => {
         [r.name, r.time ?? '', r.note ?? ''].forEach((x, i) => say(b.children[i], x));
         b.disabled = !r.can;
-        b.classList.toggle('lit', !!r.lit);
         r.on === undefined ? b.removeAttribute('aria-pressed') : b.setAttribute('aria-pressed', String(r.on));
         b.onpointerenter = b.onfocus = () => r.point?.(true);
         b.onpointerleave = b.onblur = () => r.point?.(false);

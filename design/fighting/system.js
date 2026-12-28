@@ -7,8 +7,8 @@ const SIZES = [
 const BATTLE = {
   id: 'system',
   name: 'Inside a system',
-  idea: 'Planets of one side that are near each other are linked, and a linked planet can\'t be taken. Cut it off first.',
-  try: 'Select a fleet and time stops while you make its order. First pick a target, in the window or on the map. If others are on their way there, pick the timing: go right away, or arrive together with one of them. Then you see the real path, and can pick the approach, the side to come in from. Back undoes one step. Park a fleet on a red link to cut it. A planet with a broken ring is cut off, and can be taken from a planet near it.',
+  idea: 'Every planet keeps making crews, and sends them to whichever planet or fleet of its side needs them most, if that is near enough.',
+  try: 'Select a fleet and time stops while you make its order. Pick a target, in the window or on the map. A planet is a place, to go to right away. A ghost is where another fleet is going, and picking it means to meet that fleet there. Then you see the real path, and can pick the approach, the side to come in from. The dots on the links are crews. They mend planets and fill up fleets, so a planet with many links is hard to break. Park a fleet on a red link to stop them.',
 };
 const ORBITS = [
     { name: 'I', R: 62, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },
@@ -36,14 +36,14 @@ let SYS; // the space of the whole system. Its bodies are the planets, and any f
 const openSystem = (size) => {
   const { k } = size;
   // the innermost planet goes round in about 75 seconds with everything in view, whatever the size
-  B = SYS = space({ star: true, size, pull: (0.084 / size.pace) ** 2 * (62 * k) ** 3, inner: 20 * k, outer: 420 * k, lane: [32 * k, 330 * k], thrust: 0.47, swoop: 4 * Math.sqrt(k), tick: 0.6 * Math.sqrt(k), room: 18, due: 0 });
+  B = SYS = space({ star: true, size, pull: (0.084 / size.pace) ** 2 * (62 * k) ** 3, inner: 20 * k, outer: 420 * k, lane: [32 * k, 330 * k], thrust: 0.47, crews: [], lost: [], swoop: 4 * Math.sqrt(k), tick: 0.6 * Math.sqrt(k), room: 18, due: 0 });
   for (const p of ORBITS) {
     const R = p.R * k,
       planet = { name: p.name, body: true, a: p.a, R, turn: spin(SYS.pull, R), pull: 0 };
     planet.pos = bodyAt(planet, 0);
     planet.field = battlefield({
       planet,
-      core: { core: true, body: true, name: p.name, pos: [0, 0, 0], v: [0, 0, 0], own: p.own, level: p.level, axis: p.axis, hp: p.own ? GUNS[p.level].hp : 0, hold: 0, cd: 0, open: {} },
+      core: { core: true, body: true, name: p.name, pos: [0, 0, 0], v: [0, 0, 0], own: p.own, level: p.level, axis: p.axis, hp: p.own ? GUNS[p.level].hp : 0, hold: 0, cd: 0 },
       bodies: p.moons.map(([R, a]) => ({ body: true, moon: true, R, a, turn: spin(14, R), pull: 1.5, pos: mul(flat(a), R) })),
       due: 0,
     });
@@ -70,7 +70,7 @@ const fields = () => SYS.bodies.map((b) => b.field),
   fleets = () => [...SYS.fleets, ...fields().flatMap((z) => z.fleets)],
   whole = (f) => (f.in === SYS ? f.pos : add(f.in.pos, f.pos)), // where a fleet is in the system
   foesIn = (z, side) => z.fleets.filter((f) => f.side !== side),
-  fought = (z) => new Set(z.fleets.map((f) => f.side)).size === 2 || (!!z.core?.own && z.core.hp > 0 && foesIn(z, z.core.own).some((f) => z.core.open[f.side])),
+  fought = (z) => new Set(z.fleets.map((f) => f.side)).size === 2 || (!!z.core?.own && z.core.hp > 0 && foesIn(z, z.core.own).length > 0),
   weight = (list) => list.reduce((n, f) => n + f.ships.length + 4, 0);
 
 // ---------- from one space to another. Where a fleet is and how fast it goes stay the same
@@ -88,7 +88,7 @@ const shift = (f, to) => {
 };
 const enter = (f, body) => {
   const next = f.next;
-  f.next = null;
+  f.next = f.clash = null;
   f.stay = false;
   shift(f, body.field);
   // whatever speed it came with, it pulls up for the fight
@@ -157,7 +157,6 @@ const landfall = (f, to, dir) => {
     const body = { name: clash(to), body: true, adrift: true, pos: to.pos, v: to.v, pull: 0 };
     body.field = battlefield({ planet: body, pull: 0, inner: 0, lane: [3, 9], pos: to.pos, v: to.v });
     SYS.bodies.push(body);
-    to.clash = null;
     // whoever flies close by is caught in it too
     const near = SYS.fleets.filter((g) => g !== f && g !== to && apart(g.pos, to.pos) < EDGE * 2);
     enter(to, body);
@@ -338,7 +337,7 @@ const pass = (dt) => {
     B = z;
     fight(dt);
   }
-  for (const b of worlds()) reinforce(b, dt);
+  sendCrews(dt);
   // a fight in the open is over once one side is gone
   for (const b of SYS.bodies.filter((b) => b.adrift && !fought(b.field))) {
     const left = [];
