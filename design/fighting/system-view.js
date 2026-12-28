@@ -20,6 +20,7 @@ const BALL = 3, // how big the ball is that you pick a side on
   BEND = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 700, // how long the chevrons take to bend into the path, in ms
   SOON = 30, // how many seconds before it breaks a link starts to count down
   AHEAD = 180, // how many seconds to come show who can help a planet
+  EVERY = 30, // and how far apart the marks along that are, in seconds
   HANDLE = SIDES * 1.35, // how far out the marks round that one are
   CLOSE = 20; // pixels to a unit, right in a battle
 // a circle round any axis
@@ -949,19 +950,35 @@ const systemView = () => {
       gate(mid[0], mid[1], Math.atan2(uy, ux));
     }
   };
+  // ways to show time along a stretch, to compare
+  let clock = 'Gaps';
+  const CLOCKS = ['Gaps', 'Ticks', 'Blocks', 'Sweep'];
   // the stretch of its own orbit that a planet goes along from one time to another, in the seconds to come, with ticks that
   // say when. The next one is in words if it is `told`, unless it is right at the planet. It fades with time, the same on
   // every orbit, and is broken while it is `cut`
   const drawStretch = (b, [from, end], { a, cut, told }) => {
     const far = ahead(b),
+      every = EVERY * size.pace,
       n = Math.max(6, Math.ceil((120 * (end - from)) / far)),
       hue = owner(b) ? COL[owner(b)] : COL.planet,
-      place = (t) => see(bodyAt(b, SYS.t + t));
+      place = (t) => see(bodyAt(b, SYS.t + t)),
+      bright = (t) => a * (clock === 'Blocks' ? (Math.floor(t / every) % 2 ? 0.35 : 1) : 1 - (0.7 * t) / (AHEAD * size.pace));
     for (let i = 0; i < n; i++) {
       const [t, next] = [i, i + 1].map((i) => from + ((end - from) * i) / n);
       if (i % 2 && cut?.(t)) continue;
-      ink(hue, 1.6, a * 1 - (0.7 * t) / (AHEAD * size.pace));
+      ink(hue, 1.6, bright((t + next) / 2));
       line(place(t), place(next));
+    }
+    for (let t = every; t < end; t += every) {
+      if (t < from) continue;
+      const [p, q] = [place(t), place(t + far / 200)];
+      ink(hue, 1.2, bright(t));
+      if (clock === 'Ticks') tickOn(p, q, 3.5);
+      if (clock !== 'Gaps') continue;
+      const d = Math.hypot(q[0] - p[0], q[1] - p[1]) / 4,
+        [x, y] = [(q[0] - p[0]) / d, (q[1] - p[1]) / d];
+      ink('#000', 4, a);
+      line([p[0] - x, p[1] - y], [p[0] + x, p[1] + y]);
     }
     const [mx, my] = see([0, 0, 0]),
       [px, py] = place(0),
@@ -984,18 +1001,24 @@ const systemView = () => {
   // how many seconds to come to show on an orbit, up to once round
   const ahead = (b) => Math.min(AHEAD * size.pace, TAU / Math.abs(b.turn));
   // which planets can send crews to one, whoever holds them: on the orbit of each, the stretches where it is near enough.
-  // `at` is how many seconds until you get there, or 0, which has a ghost of each on it. A stretch is broken while
-  // its crews are stopped, by who is there now or by where you come in
+  // `at` is how many seconds until you get there, or 0, which has a ghost of each on it. A stretch is broken while its
+  // crews would be stopped: on the link, at the planet they leave, or at one of their own that is cut off, also by where
+  // you come in. A fleet of theirs at any other planet lets them in, so there nothing stops them
   const drawAhead = (to, at, a) => {
     const dirs = at ? [...ideas.filter((i) => i.c), ...mates().filter((m) => m.on).map((m) => m.f.plan)].map((i) => i.dir) : [];
     for (const b of worlds()) {
       if (b === to) continue;
       const side = owner(b),
         hue = side ? COL[side] : COL.planet,
-        held = side && (shut(to, b, side) || SYS.pairs.some((l) => beyond(l, to) === b && cutter(l, side))),
-        cut = (t) => held || (side === 'them' && t >= at && dirs.length && shut(to, b, side, SYS.t + t, { b: to, dirs }));
+        link = SYS.pairs.find((l) => beyond(l, to) === b),
+        // a fleet on a link leaves when the planets part
+        cut = (t, from) => {
+          const then = SYS.t + t,
+            siege = side === 'them' && t >= at && { b: to, dirs };
+          return side && ((!from && cutter(link, side, then)) || shut(b, to, side, then) || (owner(to) === side && shut(to, b, side, then, siege)));
+        };
       for (const [i, [from, end]] of spans({ a: to, b }, ahead(b)).entries()) {
-        drawStretch(b, [from, end], { a, cut, told: !i });
+        drawStretch(b, [from, end], { a, cut: (t) => cut(t, from), told: !i });
         if (!at || at < from || at >= end) continue;
         const [x, y] = see(bodyAt(b, SYS.t + at));
         ink('#000');
@@ -1005,6 +1028,19 @@ const systemView = () => {
         ink(COL.planet, 1, 0.45 * a);
         spot(x, y, 4);
       }
+    }
+    if (clock !== 'Sweep' || at) return;
+    // where they all are at one moment, which runs ahead over and over
+    const secs = ((performance.now() / 1000) * EVERY) % AHEAD,
+      t = secs * size.pace;
+    for (const b of worlds()) {
+      const [x, y] = see(bodyAt(b, SYS.t + t)),
+        near = b === to || inReach({ a: to, b }, SYS.t + t);
+      ink(b === to ? '#fff' : owner(b) ? COL[owner(b)] : COL.planet, 1.3, a * (near ? 1 : 0.35), [3, 3]);
+      circle(x, y, 7);
+      if (b !== to) continue;
+      ink('#fff', 1, a);
+      g.fillText(`in ${soon(t)}`, x + 12, y + 4);
     }
   };
   // the crews on their way, and a puff where one was stopped
@@ -1510,6 +1546,7 @@ const systemView = () => {
     acts: (chosen) => {
       const first = [...chosen][0];
       return [
+        ...(close() < 0.5 ? CLOCKS.map((name) => ({ name, on: clock === name, set: () => (clock = name) })) : []),
         ...(here() && first ? Object.entries(SHAPES).map(([k, s]) => ({ name: s.name, on: [...chosen].every((f) => f.shape === k), set: () => chosen.forEach((f) => (f.shape = k)) })) : []),
         ...(eye.near > 1.3 ? [{ name: 'Zoom out', set: out }] : []),
         ...(chosen.size > 1 ? [band(first).length === chosen.size ? { name: 'Split up', set: () => chosen.forEach((f) => (f.team = null)) } : { name: 'Combine', set: () => combine([...chosen]) }] : []),
