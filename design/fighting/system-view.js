@@ -423,7 +423,7 @@ const systemView = () => {
   // where something is on the map. The fleets at a planet are in a row under it
   const onMap = (o) => {
     const m = marks.find((m) => m.fleet && m.fleet === o);
-    return m && close() < 0.5 ? [m.x, m.y] : see(fleetTo(o) ? whole(o) : o.pos);
+    return m && close() < 0.5 ? [m.x, m.y] : see(fleetTo(o) ? whole(o) : o.pos).slice(0, 2);
   };
   const choosing = (chosen) => !!aiming || (chosen.size > 0 && (close() < 0.5 || !!trip?.changed));
   const undo = () => {
