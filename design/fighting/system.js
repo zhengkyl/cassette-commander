@@ -5,7 +5,7 @@ const SIZES = [
   { name: 'Vast', k: 25, pace: 11 },
 ]; // still to be picked from. `pace` is how fast time goes with the whole system in view, against a battle up close
 // each is about 1.3 times as far out as the one before, with a wide gap in the middle. The last is too far out to link with any
-const RIM = 520, // how far out the map goes
+const RIM = 620, // how far out the map goes
   ORBITS = [
     { name: 'I', R: 80, a: 2.6, level: 0, moons: [], axis: tilted(1, 0.5) },
     { name: 'II', R: 104, a: 4.1, level: 1, moons: [[9, 1]], axis: tilted(2.6, 1.1) },
@@ -31,7 +31,9 @@ const RIM = 520, // how far out the map goes
     { id: 'defend', name: 'Defending a system', own: ORBITS.map(() => 'us'), at: [3, 4, 2, 1, null, null, null, null] },
     { id: 'midway', name: 'Midway through an attack', own: ['us', 'us', '', '', 'them', 'them'], at: [0, 0, 1, 1, 4, 4, 5, 5] },
   ],
-  ARRIVE = 1; // the angle they come in at
+  // the angle they come in at, and where each is in the group, ahead and to the side
+  ARRIVE = 1,
+  GROUP = [[10, 0], [0, 10], [0, -10], [-10, 0]];
 
 const TEMPO = 6;
 let SYS; // the space of the whole system. Its bodies are the planets, and any fight in the open
@@ -53,13 +55,18 @@ const openSystem = (size, { own, at }) => {
     });
     SYS.bodies.push(planet);
   });
+  const stops = [];
   FORCES.forEach(([side, name, n, lift, shape], i) => {
     const f = raise(side, name, n, shape),
       z = at[i] === null ? SYS : SYS.bodies[at[i]].field;
     f.lift = lift;
     if (z === SYS) {
-      f.pos = mul(flat(ARRIVE + (i % 4) * 0.09), RIM * k);
-      f.v = bodySpeed({ pos: f.pos, turn: spin(SYS.pull, RIM * k) });
+      // they fly in from outside the map, slowing down all the way
+      const at = (R) => add(add(mul(flat(ARRIVE), R * k), flat(ARRIVE), -GROUP[i % 4][0]), flat(ARRIVE + TAU / 4), GROUP[i % 4][1]);
+      f.pos = at(RIM + 15);
+      f.v = mul(flat(ARRIVE), -10);
+      f.axis = unit(f.v);
+      stops.push([f, { pos: at(RIM - 40), v: [0, 0, 0], stop: true }]);
     } else {
       const a = i * 2.1;
       f.pos = mul(unit([...flat(a).slice(0, 2), lift]), 7);
@@ -74,6 +81,8 @@ const openSystem = (size, { own, at }) => {
   SYS.pairs = pairs();
   settleFields();
   settleLinks();
+  B = SYS;
+  for (const [f, to] of stops) setOff(f, course(f, to, [0, 0, 0], { least: Math.round((2 * apart(f.pos, to.pos)) / len(f.v) / SYS.tick) }));
 };
 const fields = () => SYS.bodies.map((b) => b.field),
   fleets = () => [...SYS.fleets, ...fields().flatMap((z) => z.fleets)],
@@ -134,7 +143,7 @@ const lurk = () => {
 const besides = (f) => {
   if (f.in !== SYS) return { to: f.in.planet };
   const to = (f.plan ?? f.with)?.to;
-  return !to ? { to: f } : to.wait ? { to: to.wait.e, at: to.wait.at } : { to };
+  return !to || to.stop ? { to: f } : to.wait ? { to: to.wait.e, at: to.wait.at } : { to };
 };
 // fleets that were told to stay together are picked and sent as one
 const band = (f) => (f.team = f.team?.filter((g) => g.lead.hp > 0)) ?? [f];
@@ -157,9 +166,15 @@ const chasers = (f) => SYS.fleets.filter((g) => g.side !== f.side && [g.plan?.to
     ...SYS.bodies.filter((b) => b.adrift).map((b) => ({ to: b, name: b.name, who: b.field.fleets })),
     ...SYS.fleets.filter((f) => chasers(f).length && !(f.side === 'us' && chasers(f).includes(f.plan?.to))).map((f) => ({ to: f, name: clash(f), who: [f, ...chasers(f)] })),
   ];
+// stays right at a place, facing the way it came
+const stand = (f, to) => {
+  hold(f, to, [0, 0, 0]);
+  f.with.d = [0, 0, 0];
+};
 // a course across the system has ended
 const landfall = (f, to, dir) => {
   if (to.field) enter(f, to);
+  else if (to.stop) stand(f, to);
   else if (to.wait || to.link) hold(f, to, dir);
   else if (fleetTo(to) && to.side !== f.side && to.in === SYS && apart(to.pos, f.pos) < 12) {
     // it caught another, so they fight where they are
@@ -176,6 +191,8 @@ const landfall = (f, to, dir) => {
     for (const g of [f, ...near]) enter(g, body);
   } else {
     circleRound(f);
+    // one that stands still there is joined by standing still
+    if ((to.with ?? to.plan)?.to.stop) return stand(f, { pos: f.pos, v: [0, 0, 0], stop: true });
     // those that meet out in the open go round the star together from then on
     const mate = SYS.fleets.find((g) => g !== f && g.side === f.side && g.ring && apart(g.pos, f.pos) < EDGE * 3);
     if (mate) f.ring = { ...mate.ring };

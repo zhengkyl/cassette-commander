@@ -21,6 +21,7 @@ const BALL = 3, // how big the ball is that you pick a side on
   SOON = 30, // how many seconds before it breaks a link starts to count down
   AHEAD = 180, // how many seconds to come show who can help a planet
   HANDLE = SIDES * 1.35, // how far out the marks round that one are
+  WIDE = 16, // how far apart the marks of fleets are, in pixels
   CLOSE = 20; // pixels to a unit, right in a battle
 // a circle round any axis
 const wheel = (c, axis, r, n = 40, from = [1, 0.3, 0.2]) => {
@@ -421,7 +422,7 @@ const systemView = () => {
   const flights = () => {
     const l = [];
     for (const f of SYS.fleets) {
-      if (!f.plan || crew.includes(f)) continue;
+      if (!f.plan || f.plan.to.stop || crew.includes(f)) continue;
       const { to } = f.plan,
         n = to.wait ? Math.max(0, (to.wait.at - SYS.t) / SYS.tick) : ticksLeft(f),
         same = l.find((o) => o.to === to && o.side === f.side && Math.abs(o.n - n) < 3),
@@ -893,10 +894,28 @@ const systemView = () => {
     ink(col, 1.2, 0.6 * a);
     trace(rest(f).map(see));
   };
+  // where the marks of the fleets on their way go. Those of a side that would cover each other are pushed apart, so that
+  // a group looks the way it flies, only wider
+  const loosened = () => {
+    const l = SYS.fleets.map((f) => ({ f, at: see(f.pos) })).filter(({ at }) => at[0] === at[0]);
+    for (let n = 0; n < 12; n++)
+      l.forEach((p, i) => {
+        for (const q of l.slice(i + 1)) {
+          const [x, y] = [q.at[0] - p.at[0], q.at[1] - p.at[1]],
+            d = Math.hypot(x, y),
+            by = (WIDE - d) / 2;
+          if (p.f.side !== q.f.side || by <= 0) continue;
+          const [ux, uy] = d ? [x / d, y / d] : [1, 0];
+          p.at = [p.at[0] - ux * by, p.at[1] - uy * by];
+          q.at = [q.at[0] + ux * by, q.at[1] + uy * by];
+        }
+      });
+    return l;
+  };
   const mark = (f, x, y, chosen, a) => {
     ink(COL[f.side], 1.5, a);
     // at a planet they stand in a row
-    stamp('fleet', x, y, 5.2, { a: f.in === SYS ? heading(f.pos, f.v) : -TAU / 4, full: f.side === 'us', clear: true });
+    stamp('fleet', x, y, 5.2, { a: f.in === SYS ? heading(f.pos, f.axis) : -TAU / 4, full: f.side === 'us', clear: true });
     if (chosen.has(f)) {
       ink(COL.order, 1.4, a);
       frameRound(x, y, 12);
@@ -1054,7 +1073,7 @@ const systemView = () => {
       busy = making() && ideas === trip.ideas,
       goal = sending[0] && after(sending[0].to, sending[0].next?.to),
       well = (x, y) => -45 * k * Math.exp(-Math.hypot(x, y) / (24 * k));
-    grid([16, 46, 184, 385, RIM].map((R) => R * k), SYS.bodies.filter((b) => !b.adrift).map((b) => b.R), RIM * k, well, 0.35 + 0.65 * a);
+    grid([16, 46, 184, 385, 550, RIM].map((R) => R * k), SYS.bodies.filter((b) => !b.adrift).map((b) => b.R), RIM * k, well, 0.35 + 0.65 * a);
     const [sx, sy, sk] = see([0, 0, 0]);
     ink('#fff');
     spot(sx, sy, Math.max(3, Math.min(400, Math.max(7, 7 * scale()) * sk)));
@@ -1072,13 +1091,15 @@ const systemView = () => {
     if (!picks) taken.length = room;
     if (a) for (const f of SYS.fleets) if (!picks || !sending.some((i) => i.f === f)) drawFlight(f, COL[f.side], a * (busy ? 0.4 : chosen.size && !chosen.has(f) ? 0.6 : 1));
 
-    for (const f of SYS.fleets) {
-      const [x, y] = see(f.pos);
+    for (const {
+      f,
+      at: [x, y],
+    } of loosened()) {
       if (f.ring && !f.plan) {
         ink(chosen.has(f) ? COL.order : COL[f.side], 1.5, 0.4 * pale(f));
         fading(arc(f.ring.n, f.ring.R, f.pos, 0.1), 0.4 * pale(f));
       }
-      if (x === x) mark(f, x, y, chosen, pale(f));
+      mark(f, x, y, chosen, pale(f));
       if (!able?.has(f)) continue;
       ink(COL.order, 1, a);
       label(f, `${f.name}, ${soon(able.get(f).n * SYS.tick)}`, x, y, 10, 10, 3);
@@ -1112,7 +1133,7 @@ const systemView = () => {
       ['us', 'them'].forEach((s, row) => {
         const l = fleetsIn(z, s),
           up = row && fleetsIn(z, 'us').length ? 1 : 0;
-        l.forEach((f, i) => mark(f, x + (i - (l.length - 1) / 2) * 16, y + r + 13 + up * 19, chosen, a * (chosen.has(f) ? 1 : pale(b))));
+        l.forEach((f, i) => mark(f, x + (i - (l.length - 1) / 2) * WIDE, y + r + 13 + up * 19, chosen, a * (chosen.has(f) ? 1 : pale(b))));
       });
       if (!b.name) continue;
       const it = able?.get(b),
