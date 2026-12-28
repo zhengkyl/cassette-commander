@@ -31,17 +31,13 @@ const sheet = (() => {
       ['Fleet', 'its lead ship', () => pair('fleet', 7)],
       ['Ship', 'up close', () => pair('ship', 5.5)],
       ['Crew', 'on its way to mend or join', () => pair('crew', 5)],
-      ['Link', 'two rails, with bars where you cut it', () => (rails(you(), -34, 34), ink(you(), 1.2), stamp('stop', 0, 0, 5))],
-      ['Blocked', 'crews are stopped', () => (rails(foe(1), -34, 0), ink(you(), 1.4), [5, 8].forEach((x) => line([x, -9], [x, 9])))],
+      ['Link', 'crews go along it, and you stop them in the middle', () => (ink(you(), 1.1), line([-34, 0], [34, 0]), ink('#000'), spot(0, 0, 6), ink(you(), 1.2), stamp('stop', 0, 0, 5, { full: false }))],
+      ['Blocked', 'crews are stopped', () => (ink(foe(1), 1.1, 1, [3, 5]), [-1, 1].forEach((s) => line([s * 34, 0], [s * 11, 0])), ink(you()), stamp('fleet', 0, 0, 6, { a: UP }))],
       ['Clash', 'a battle in the open', () => (ink('#fff', 1.3), stamp('clash', 0, 0, 6), ink(you(), 1.6), circle(0, 0, 13, 0.6), ink(foe(1), 1.6), g.scale(-1, 1), circle(0, 0, 13, 0.4))],
       ['Selected', '', () => (ink(you()), stamp('fleet', 0, 0, 7, { a: UP }), ink(col(COL.order), 1.4), frameRound(0, 0, 14))],
       ['Ghost', 'where it will be', () => (ink(col(COL.order), 1.3, 1, [3, 3]), stamp('fleet', 0, 0, 7.5, { a: UP, full: false }))],
-      ['Help to come', 'a net, for as long as a link holds', () => Array.from({ length: 11 }, (_, i) => (ink(you(), 1, i % 5 ? 0.4 : 0.9), line([i * 6 - 36, 15 - i * 0.6], [i * 5 - 24, -14 + i * 0.4])))],
+      ['Help to come', 'a lane beside the orbit, until that planet is too far away', () => (ink(col(COL.mesh), 1.2), trace(Array.from({ length: 20 }, (_, i) => [i * 4 - 38, 12 - Math.sin((i / 19) * Math.PI) * 10])), ink(you(), 1.2), trace(Array.from({ length: 14 }, (_, i) => [i * 4 - 38, 2 - Math.sin((i / 19) * Math.PI) * 10])))],
     ],
-    rails = (c, from, to) => {
-      ink(c, 1.1);
-      for (const y of [-3.5, 3.5]) line([from, y], [to, y]);
-    },
     pair = (kind, r) => {
       ink(you(), 1.4);
       stamp(kind, -16, 0, r, { a: UP });
@@ -83,12 +79,10 @@ const sheet = (() => {
     for (const [i, j] of [[0, 1], [0, 2], [3, 4], [5, 6], [7, 8]]) {
       const [a, b] = [P[i], P[j]];
       if (!a.col) continue;
-      const way = Math.atan2(b.p[1] - a.p[1], b.p[0] - a.p[0]),
-        on = (s) => mix([...a.p, 0], [...b.p, 0], s);
       ink(a.col, 1.1);
-      for (const y of [-3.5, 3.5]) line(...[a.p, b.p].map(([p, q]) => [p - Math.sin(way) * y, q + Math.cos(way) * y]));
+      line(a.p, b.p);
       ink(a.col, 1.4);
-      stamp('crew', ...on(0.32).slice(0, 2), 4.5);
+      stamp('crew', ...mix([...a.p, 0], [...b.p, 0], 0.32).slice(0, 2), 4.5);
     }
     for (const { p, col: c, who } of P) {
       ink('#000');

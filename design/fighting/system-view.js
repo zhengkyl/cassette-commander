@@ -20,7 +20,6 @@ const BALL = 3, // how big the ball is that you pick a side on
   BEND = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 700, // how long the chevrons take to bend into the path, in ms
   SOON = 30, // how many seconds before it breaks a link starts to count down
   AHEAD = 60, // how many seconds to come show who can help a planet
-  RAIL = 3.5, // how far the two lines of a link are from its middle, in pixels
   HANDLE = SIDES * 1.35, // how far out the marks round that one are
   CLOSE = 20; // pixels to a unit, right in a battle
 // a circle round any axis
@@ -919,17 +918,14 @@ const systemView = () => {
         [ux, uy] = [(q[0] - p[0]) / long, (q[1] - p[1]) / long],
         left = side && flips(l, SOON * size.pace)[0];
       ink(goal === l ? COL.order : side ? COL[side] : COL.planet, 1.1, a * pale(l) * 0.85 * Math.min(1, 0.25 + (1 - far) * 5), cut ? [3, 5] : side ? [] : [2, 5]);
-      // two thin rails that crews go between
-      for (const by of side ? [-RAIL, RAIL] : [0])
-        for (const [end, way] of [
-          [p, 1],
-          [q, -1],
-        ]) {
-          // from the ring round a planet
-          const to = cut ? near(end) : mid,
-            off = Math.min(side ? 9 : 4, long / 2) * way;
-          line([end[0] + ux * off - uy * by, end[1] + uy * off + ux * by], [to[0] - uy * by, to[1] + ux * by]);
-        }
+      for (const [end, way] of [
+        [p, 1],
+        [q, -1],
+      ]) {
+        // from the ring round a planet
+        const off = Math.min(side ? 10 : 4, long / 2) * way;
+        line([end[0] + ux * off, end[1] + uy * off], cut ? near(end) : mid);
+      }
       // a siege stops them right before the planet
       for (const [b, o, [x, y], way] of [
         [l.a, l.b, p, 1],
@@ -937,7 +933,7 @@ const systemView = () => {
       ]) {
         if (!side || long < 60 || !shut(b, o, side)) continue;
         const [cx, cy] = [x + ux * way * 24, y + uy * way * 24];
-        ink('#000', RAIL * 2 + 3, a);
+        ink('#000', 4, a);
         line([x, y], [cx, cy]);
         ink(COL[other(side)], 1.4, a);
         for (const by of [-1.5, 1.5]) line([cx + ux * by - uy * 9, cy + uy * by + ux * 9], [cx + ux * by + uy * 9, cy + uy * by - ux * 9]);
@@ -949,12 +945,14 @@ const systemView = () => {
       }
       // the middle is a place to go to
       if (!pick) continue;
+      ink('#000');
+      spot(mid[0], mid[1], 5);
       ink(goal === l ? COL.order : side ? COL[side] : COL.planet, 1.2, a * pale(l));
       stamp('stop', mid[0], mid[1], 4.2, { a: along(l), full: false });
     }
   };
-  // who can send crews to a planet over the seconds to come, in the way you picked. `at` is how many seconds until you get there
-  const drawAhead = (to, at, a) => {
+  // who can send crews to a planet over the seconds to come, in the way you picked
+  const drawAhead = (to, a) => {
     const most = AHEAD * size.pace,
       whose = owner(to),
       place = (t) => bodyAt(to, SYS.t + t),
@@ -964,7 +962,7 @@ const systemView = () => {
         .filter((b) => b !== to && owner(b) && (!whose || owner(b) === whose || crew.length) && !stopped(b))
         .map((b) => ({ b, side: owner(b), spans: inRange(b, place, most, size.pace).filter(([from]) => from < most * 0.93) }))
         .filter((q) => q.spans.length);
-    supply.draw({ place, at, most, list, a, pace: size.pace, planets: worlds().filter((b) => b !== to), soon, name: to.name });
+    supply.draw({ place, most, list, a, pace: size.pace, soon });
   };
   // where the two ends of a link will be when they get too far apart
   const drawBreak = (l, a) => {
@@ -1011,12 +1009,12 @@ const systemView = () => {
     const [sx, sy, sk] = see([0, 0, 0]);
     ink('#fff');
     spot(sx, sy, Math.max(3, Math.min(400, Math.max(7, 7 * scale()) * sk)));
+    if (a) drawCrews(a);
     if (a) drawLinks(a, chosen.size > 0, goal, pale);
     // for what you go to or point at, when you get there
     const about = goal ?? (over?.to?.in && over.to.in !== SYS ? over.to.in.planet : over?.to);
     if (a && about?.link && inReach(about)) drawBreak(about, a);
-    if (a && about?.body && !about.adrift) drawAhead(about, picks ? meets(trip) * SYS.tick : over?.when ? over.when - SYS.t : (reach.get(about)?.n ?? 0) * SYS.tick, a);
-    if (a) drawCrews(a);
+    if (a && about?.body && !about.adrift) drawAhead(about, a);
     if (a) for (const f of SYS.fleets) if (!picks || !sending.some((i) => i.f === f)) drawFlight(f, COL[f.side], a * (busy ? 0.4 : chosen.size && !chosen.has(f) ? 0.6 : 1));
 
     for (const f of SYS.fleets) {

@@ -6,9 +6,14 @@ const MARKS = {
     fleet: { closed: true, lines: [[[1.6, 0], [-1.1, 1.1], [-0.5, 0], [-1.1, -1.1]]] },
     ship: { closed: true, lines: [[[1.3, 0], [-0.9, 0.85], [-0.9, -0.85]]] },
     crew: { lines: [[[-1, 0], [1, 0]], [[0, -1], [0, 1]]] },
-    stop: { lines: [[[-0.75, -1.7], [-0.75, 1.7]], [[0.75, -1.7], [0.75, 1.7]]] },
     clash: { lines: [[[-1, -1], [1, 1]], [[-1, 1], [1, -1]]] },
   },
+  // the place on a link to stop crews, to choose from
+  MIDDLES = [
+    { name: 'Diamond', closed: true, lines: [[[1.5, 0], [0, 1.2], [-1.5, 0], [0, -1.2]]] },
+    { name: 'Pinch', lines: [[[-1.9, -1.1], [-0.7, 0], [-1.9, 1.1]], [[1.9, -1.1], [0.7, 0], [1.9, 1.1]]] },
+    { name: 'Brackets', lines: [[[-0.7, -1.3], [-1.3, -1.3], [-1.3, 1.3], [-0.7, 1.3]], [[0.7, -1.3], [1.3, -1.3], [1.3, 1.3], [0.7, 1.3]]] },
+  ],
   // the sides in order: you, and up to five enemies. They are picked to stay apart from each other, and from the colors that
   // mean something else, for the common kinds of color blindness too. With more than three enemies that gets tight
   COLOURS = [
@@ -24,6 +29,7 @@ const wear = (these) => {
   document.documentElement.style.setProperty('--us', COL.us);
 };
 wear(COLOURS[0]);
+MARKS.stop = MIDDLES[0];
 
 // draws one in the ink there is. `a` is the way it points, and a hollow one hides what is behind it unless it is `clear`
 const stamp = (kind, x, y, r, { a = 0, full = true, clear } = {}) => {
