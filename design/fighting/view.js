@@ -136,24 +136,11 @@ const drawDefence = (x, y, k, r, n, full, col, dash = []) => {
     if (part > 0) circle(x, y, q, part);
   }
 };
-const drawShip = (s, side) => {
+const drawShip = (s, side, way) => {
   const [x, y, k] = see(s.pos),
     r = (s.lead ? 5 : 2.5) * k * (eye.deep ? 1.15 : Math.max(0.8, Math.min(1.25, eye.size / 13)));
   ink(COL[side], 1.3);
-  g.beginPath();
-  if (s.lead) {
-    g.moveTo(x, y - r * 1.5);
-    g.lineTo(x + r * 1.2, y);
-    g.lineTo(x, y + r * 1.5);
-    g.lineTo(x - r * 1.2, y);
-    g.closePath();
-  } else g.arc(x, y, r, 0, TAU);
-  if (side === 'us') g.fill();
-  else {
-    g.fillStyle = '#000';
-    g.fill();
-    g.stroke();
-  }
+  if (x === x) stamp(s.lead ? 'fleet' : 'ship', x, y, r * 1.15, { a: way ? heading(s.pos, way) : 0, full: side === 'us' });
   if (s.lead && s.hp < s.max) {
     ink('#fff', 1.6);
     circle(x, y, r * 1.5 + 4, s.hp / s.max);

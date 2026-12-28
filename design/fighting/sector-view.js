@@ -65,7 +65,7 @@ const sectorView = {
       let [low, wide] = [0, 0];
       for (const s of f.ships) {
         if (!s.pos) continue;
-        const [x, y, r] = drawShip(s, f.side);
+        const [x, y, r] = drawShip(s, f.side, f.way.length ? sub(W.stars[f.way[0]].p, f.pos) : [0, 0, 1]);
         low = Math.max(low, y + r - m[1]);
         wide = Math.max(wide, Math.abs(x - m[0]) + r);
       }

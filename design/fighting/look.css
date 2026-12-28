@@ -206,10 +206,15 @@ p {
 #notes:empty,
 #ball[hidden],
 #over[hidden],
-footer > div[hidden] {
+#field[hidden],
+#sheet[hidden],
+footer div[hidden],
+.reading footer {
   display: none;
 }
-footer > div {
+footer > div,
+#tries > div,
+.choices {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -254,6 +259,61 @@ button:disabled {
 :focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
+}
+#tries {
+  gap: 6px 22px;
+}
+#tries > div {
+  margin: 0;
+}
+/* every mark and color side by side */
+#sheet {
+  flex: 1;
+  overflow-y: auto;
+  padding-top: 8px;
+}
+#sheet h2 {
+  margin: 18px 0 6px;
+  font-size: 21px;
+}
+#sheet .scene {
+  display: block;
+  width: 100%;
+  max-width: 900px;
+  height: 380px;
+}
+#sheet table {
+  border-collapse: collapse;
+}
+#sheet th {
+  padding: 3px 12px 3px 0;
+  font-weight: 400;
+  text-align: left;
+}
+#sheet thead th {
+  padding: 0 4px 6px 0;
+}
+#sheet thead button {
+  width: 100%;
+}
+#sheet small {
+  display: block;
+  font-size: 13px;
+}
+#sheet td {
+  padding: 0;
+}
+#sheet .mark {
+  display: block;
+  width: 116px;
+  height: 40px;
+}
+#sheet .swatches {
+  width: 300px;
+  height: 58px;
+}
+.choices button:has(+ .swatches) {
+  width: 90px;
 }
 #jump {
   display: none;
@@ -305,6 +365,26 @@ button:disabled {
   button,
   #acts {
     min-height: 44px;
+  }
+  #sheet {
+    overflow: visible;
+  }
+  #sheet .scene {
+    height: 240px;
+  }
+  #sheet .mark {
+    width: 60px;
+  }
+  #sheet td,
+  #sheet thead th {
+    padding: 0 1px;
+  }
+  #sheet thead button {
+    padding: 4px 2px;
+    font-size: 14px;
+  }
+  #sheet .swatches {
+    width: 240px;
   }
 }
 #word:empty {

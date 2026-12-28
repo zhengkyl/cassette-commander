@@ -4,6 +4,7 @@
     PAGES = [
       { ...BATTLE, view: systemView() },
       { ...SECTOR, view: sectorView },
+      { ...LOOK },
     ];
   let view,
     chosen = new Set(), // the leads selected
@@ -218,6 +219,8 @@
     fill($('acts'), acts);
     $('looks').hidden = !view.looks;
     fill($('looks'), view.looks?.() ?? []);
+    fill($('shapes'), MARKS.map((marks) => ({ name: marks.name, on: marks === style.marks, set: () => wear({ marks }) })));
+    fill($('colors'), COLOURS.map((colours) => ({ name: colours.name, on: colours === style.colours, set: () => wear({ colours }) })));
     const say = view.say().join('\n');
     if (say !== shown) $('side').textContent = shown = say;
     const over = view.over();
@@ -235,13 +238,19 @@
   };
   const show = () => {
     const page = PAGES.find((i) => i.id === location.hash.slice(1)) ?? PAGES[0];
-    view = page.view;
-    Object.assign(eye, { yaw: 0, tilt: view.tilt, near: 1, slide: [0, 0], deep: false, far: 70 });
+    // the sheet has no fight on it, and the one you were in waits
+    document.body.classList.toggle('reading', !page.view);
+    $('sheet').hidden = !!page.view;
+    $('field').hidden = !page.view;
     $('name').textContent = page.name;
     $('idea').textContent = page.idea;
     $('try').textContent = page.try;
     $('jump').value = page.id;
     for (const a of $('list').querySelectorAll('a')) a.toggleAttribute('aria-current', a.hash === '#' + page.id);
+    if (!page.view) return sheet.show();
+    if (view === page.view) return bars();
+    view = page.view;
+    Object.assign(eye, { yaw: 0, tilt: view.tilt, near: 1, slide: [0, 0], deep: false, far: 70 });
     restart();
   };
   for (const i of PAGES) {
@@ -260,6 +269,7 @@
   };
   addEventListener('hashchange', show);
   addEventListener('keydown', (e) => {
+    if ($('field').hidden) return;
     if (e.key !== 'Escape' && e.target.matches?.('button, select, a')) return;
     if (e.key === 'Escape') view.back?.() ? bars() : chosen.size && view.deep ? (chosen.clear(), bars()) : view.out?.();
     else if (e.key === 'Enter') leave();
@@ -273,12 +283,15 @@
     }
   });
   show();
-  new ResizeObserver(frame).observe(canvas);
+  document.fonts?.ready.then(() => $('sheet').hidden || sheet.show());
+  new ResizeObserver(() => $('field').hidden || frame()).observe(canvas);
+  new ResizeObserver(() => $('sheet').hidden || sheet.show()).observe(document.querySelector('main'));
 
   let last = performance.now(),
     drawn = 0;
   const tick = (now) => {
     requestAnimationFrame(tick); // first, so that an error in one frame does not stop the game
+    if ($('field').hidden) return void (last = now);
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); // the first frame can be older than the page
     last = now;
     if (!paused) for (let i = 0; i < (fast ? 2 : 1); i++) view.step(dt, chosen);

@@ -8,7 +8,7 @@ const BATTLE = {
   id: 'system',
   name: 'Inside a system',
   idea: 'Every planet keeps making crews, and sends them to whichever planet or fleet of its side needs them most, if that is near enough.',
-  try: 'Select a fleet, pick a target, then an approach. Crews run along the links and mend planets. Point at a planet to see its orbit ahead: thick where others can send it crews, broken where nobody can, with a dot for every ten seconds. To stop crews, park a fleet on a link, or besiege the planet from the side they come from. Two fleets on opposite sides stop them all.',
+  try: 'Select a fleet, pick a target, then an approach. Crews run along the links and mend planets. Point at a planet to see its orbit ahead: thick where others can send it crews, broken where nobody can, with a mark for every ten seconds. To stop crews, park a fleet on a link, or besiege the planet from the side they come from. Two fleets on opposite sides stop them all.',
 };
 const ORBITS = [
     { name: 'I', R: 62, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },

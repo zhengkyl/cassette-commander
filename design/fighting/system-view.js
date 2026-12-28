@@ -44,7 +44,7 @@ const fading = (points, a) => {
 // the part of a course that is still to come, and a dot for every so many seconds of it
 const rest = (f) => [f.pos, ...f.plan.path.slice(Math.ceil((B.t - f.plan.since) / B.tick) + 1)];
 const beads = (path) => {
-  for (let i = path.length - 1; i > 0; i -= 10) spot(...see(path[i]).slice(0, 2), 2);
+  for (let i = path.length - 1; i > 0; i -= 10) tickOn(see(path[i]), see(path[i - 1]), 3.5);
 };
 // so many points spread over a line
 const sample = (path, n = 60) =>
@@ -853,8 +853,9 @@ const systemView = () => {
       trace(Array.from({ length: 21 }, (_, i) => see(way(i / 20))));
     }
     ink(col, 1.6, 0.9 * a, [3, 3]);
-    if (e) trace([[x, y - 8], [x + 6, y], [x, y + 8], [x - 6, y]], true);
-    else circle(x, y, to.link ? 6 : to.body ? 10 : 7);
+    if (e) stamp('fleet', x, y, 6, { a: heading(way(0), sub(way(0), way(0.05))), full: false, clear: false });
+    else if (to.link) stamp('stop', x, y, 5, { a: along(to), full: false, clear: false });
+    else circle(x, y, to.body ? 10 : 7);
     if (to.link) for (const b of [to.a, to.b]) line([x, y], see(add(mul(way(0), 0.6), bodyAt(b, SYS.t + n * SYS.tick), 0.4)));
     if (to.body) {
       ink(COL.planet, 1, 0.45 * a);
@@ -889,13 +890,11 @@ const systemView = () => {
   };
   const mark = (f, x, y, chosen, a) => {
     ink(COL[f.side], 1.5, a);
-    g.beginPath();
-    for (const [dx, dy] of [[0, -7], [5, 0], [0, 7], [-5, 0]]) g.lineTo(x + dx, y + dy);
-    g.closePath();
-    f.side === 'us' ? g.fill() : g.stroke();
+    // at a planet they stand in a row
+    stamp('fleet', x, y, 5.2, { a: f.in === SYS ? heading(f.pos, f.v) : -TAU / 4, full: f.side === 'us', clear: false });
     if (chosen.has(f)) {
-      ink(COL.order, 1.5, a, [4, 4]);
-      circle(x, y, 12);
+      ink(COL.order, 1.8, a);
+      frameRound(x, y, 12);
     }
     marks.push({ fleet: f, x, y });
     taken.push([x - 8, y - 8, 16, 16]);
@@ -934,10 +933,8 @@ const systemView = () => {
       }
       // the middle is a place to go to
       if (!pick || !side) continue;
-      ink('#000', 1, a * pale(l));
-      spot(mid[0], mid[1], 6);
-      ink(goal === l ? COL.order : COL[side], 2, a * pale(l));
-      circle(mid[0], mid[1], 5);
+      ink(goal === l ? COL.order : COL[side], 1.8, a * pale(l));
+      stamp('stop', mid[0], mid[1], 4.2, { a: along(l), full: false });
     }
   };
   // the part of its orbit that a body goes along in some seconds, and a dot for every ten
@@ -946,7 +943,7 @@ const systemView = () => {
       n = Math.max(2, Math.ceil((to - from) / size.pace));
     trace(Array.from({ length: n + 1 }, (_, i) => at(from + ((to - from) * i) / n)));
     g.setLineDash([]);
-    for (let t = Math.ceil(from / size.pace / 10) * 10; t * size.pace < to; t += 10) if (t) spot(...at(t * size.pace).slice(0, 2), 3.5);
+    for (let t = Math.ceil(from / size.pace / 10) * 10; t * size.pace < to; t += 10) if (t) tickOn(at(t * size.pace), at(t * size.pace + 1), 6);
   };
   // how the links of a target change as it goes round. A planet has a thick line where others can send it crews, and a broken
   // one where nobody can. A link has the way that both its planets go until it breaks
@@ -980,15 +977,15 @@ const systemView = () => {
       say(`${who.length ? `crews from ${listed(who)}` : 'no crews'}, ${soon(from)}`, to, from);
     });
   };
+  // the way a link runs on the screen
+  const along = (l) => heading(l.a.pos, sub(l.b.pos, l.a.pos));
   // the crews on their way, and a puff where one was stopped
   const drawCrews = (a) => {
     for (const { side, pos } of SYS.crews) {
       if (!pos) continue;
       const [x, y] = see(pos);
-      ink('#000', 1, a);
-      spot(x, y, 7);
       ink(COL[side], 1, a);
-      spot(x, y, 4);
+      stamp('crew', x, y, 4, { halo: 3 });
     }
     for (const { side, pos, t } of SYS.lost) {
       const part = (SYS.t - t) / (0.5 * size.pace),
@@ -1049,6 +1046,10 @@ const systemView = () => {
       // a fight is a ring that is shared out by who is stronger there
       const r = 17,
         [us, them] = ['us', 'them'].map((s) => weight(fleetsIn(z, s)) + (z.core?.own === s && z.core.hp > 0 ? 6 : 0));
+      if (b.adrift && style.marks.clash) {
+        ink('#fff', 1, a);
+        stamp('clash', x, y, 6);
+      }
       if (fought(z)) shares(x, y, r * (1 + 0.12 * Math.sin(performance.now() / 160)), { us, them }, 3, a);
       // who is there, yours first
       ['us', 'them'].forEach((s, row) => {
@@ -1226,10 +1227,10 @@ const systemView = () => {
         trace(b, true);
         for (let i = 0; i < 28; i += 7) line(e[i], b[i]);
       } else circle(m[0], m[1], (0.8 + 0.24 * Math.sqrt(f.ships.length)) * s * m[2]);
-      if (a > 0.4) for (const x of f.ships) drawShip(x, f.side);
+      if (a > 0.4) for (const x of f.ships) drawShip(x, f.side, f.axis);
       if (on) {
-        ink(COL.order, 1.6, a, [4, 4]);
-        circle(m[0], m[1], 17);
+        ink(COL.order, 1.8, a);
+        frameRound(m[0], m[1], 17);
       }
       const low = Math.max(20, 1.3 * s);
       boxes.push([f, m, low]);
@@ -1326,7 +1327,7 @@ const systemView = () => {
       }
     }
     ink(prey(to) ? COL.them : COL.planet, 1.5);
-    prey(to) ? trace([[0, -7], [5, 0], [0, 7], [-5, 0]], true) : spot(0, 0, 6);
+    prey(to) ? stamp('fleet', 0, 0, 5, { a: -TAU / 4, full: false }) : spot(0, 0, 6);
     for (const { f, dir, mate } of all) {
       const [x, y] = handle(dir),
         l = Math.max(1, Math.hypot(x, y)),
@@ -1340,8 +1341,7 @@ const systemView = () => {
       line([tx, ty], [tx + ux * 6 - uy * 4, ty + uy * 6 + ux * 4]);
       line([tx, ty], [tx + ux * 6 + uy * 4, ty + uy * 6 - ux * 4]);
       g.setLineDash([]);
-      trace([[x, y - r], [x + r * 0.75, y], [x, y + r], [x - r * 0.75, y]], true);
-      if (!mate) g.fill();
+      stamp('fleet', x, y, r * 0.75, { a: Math.atan2(-y, -x), full: !mate });
       if (all.length > 1) names.push({ name: f.name, x, y, left: ux < 0, col: g.fillStyle, a: g.globalAlpha });
     }
     // the names on each side go under each other
@@ -1551,7 +1551,7 @@ const systemView = () => {
           const s = see(f.pos);
           if (!(s[0] > -100 && s[0] < eye.wide + 100)) continue;
           g.globalAlpha = near;
-          for (const x of f.ships) drawShip(x, f.side);
+          for (const x of f.ships) drawShip(x, f.side, f.axis);
         }
 
       // up close the way is drawn as well
