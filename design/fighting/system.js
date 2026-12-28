@@ -3,12 +3,10 @@ const SIZES = [
   { name: 'Small', k: 1, pace: 2 },
   { name: 'Big', k: 5, pace: 5 },
   { name: 'Vast', k: 25, pace: 11 },
-]; // `pace` is how fast time goes with the whole system in view, against a battle up close
+]; // still to be picked from. `pace` is how fast time goes with the whole system in view, against a battle up close
 const BATTLE = {
   id: 'system',
   name: 'Inside a system',
-  idea: 'Every planet keeps making crews, and sends them to whichever planet or fleet of its side needs them most, if that is near enough.',
-  try: 'Select a fleet, pick a target, then an approach. Crews run along the links and mend planets. Point at a planet to see who can send it crews in the next minute, in any of the ways next to Supply. To stop crews, park a fleet between two planets, before or after they are taken, or besiege the planet from the side they come from. Two fleets on opposite sides stop them all.',
 };
 const ORBITS = [
     { name: 'I', R: 62, a: 2.6, own: 'us', level: 0, moons: [], axis: tilted(1, 0.5) },

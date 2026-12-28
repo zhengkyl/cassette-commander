@@ -20,9 +20,9 @@
     taken = [];
     view.draw(chosen, hover);
     // where the next click would send the leads selected
-    const t = hover && chosen.size && view.target(...hover, chosen);
-    canvas.style.cursor = t && (t.fleet || t.body || t.star || t.sync || t.to?.link) ? 'pointer' : '';
-    if (t && !view.hold && t.fleet?.side !== 'us') {
+    const t = hover && view.target(...hover, chosen);
+    canvas.style.cursor = t && (t.fleet?.side === 'us' || (chosen.size && (t.fleet || t.body || t.star || t.sync || t.to?.link))) ? 'pointer' : '';
+    if (t && chosen.size && !view.hold && t.fleet?.side !== 'us') {
       ink(COL.order, 1.5, 0.9);
       circle(t.x, t.y, t.r ?? (t.star || t.fleet ? 27 : 8));
     }
@@ -66,7 +66,6 @@
     );
     say($('step'), o.step);
     say($('notes'), o.notes);
-    $('sends').hidden = !o.back;
     $('send').hidden = !o.can;
     ball.hidden = !o.ball;
     buttons(
@@ -106,7 +105,14 @@
     return true;
   };
   $('send').onclick = leave;
-  $('back').onclick = (e) => clicked($('back'), e, view.back);
+  // one step back in the order, or else out of it
+  const back = () => {
+    if (view.back?.()) return true;
+    if (!chosen.size || !view.deep) return false;
+    chosen.clear();
+    return true;
+  };
+  $('back').onclick = (e) => clicked($('back'), e, back);
 
   // fleets that stay together are picked together
   const together = (f) => view.band?.(f) ?? [f],
@@ -200,32 +206,17 @@
       if (b.textContent !== name) b.textContent = name;
       if (on === undefined) b.removeAttribute('aria-pressed');
       else b.setAttribute('aria-pressed', String(on));
-      b.onclick = (e) => clicked(b, e, () => set() === 'restart' && restart());
+      b.onclick = (e) => clicked(b, e, set);
     });
   };
   const bands = () => view.leads().map(together).filter((all, i, l) => l.findIndex((a) => a[0] === all[0]) === i);
-  let shown = '';
   const bars = () => {
     const l = view.leads();
     for (const f of chosen) if (!l.includes(f)) chosen.delete(f);
-    fill($('fleets'), [
-      ...bands().map((all) => ({ name: all.map((f) => `${f.name} ${f.ships.length - 1}`).join(' + '), on: chosen.has(all[0]), set: () => pick(all) })),
-      ...(l.length > 1 ? [{ name: 'All', set: () => (chosen = new Set(l)) }] : []),
-    ]);
     const acts = view.acts(chosen);
-    // the row keeps its place when it is empty, so that the map does not change size under the pointer
-    $('acts').hidden = !acts.length && !view.deep;
+    $('acts').hidden = !acts.length;
     $('word').textContent = view.word ?? '';
     fill($('acts'), acts);
-    $('looks').hidden = !view.looks;
-    fill($('looks'), view.looks?.() ?? []);
-    $('supply').hidden = !view.ways;
-    fill($('supply'), view.ways?.() ?? []);
-    $('middles').hidden = !view.ways;
-    fill($('middles'), MIDDLES.map((m) => ({ name: m.name, on: m === MARKS.stop, set: () => void (MARKS.stop = m) })));
-    fill($('colors'), COLOURS.map((c) => ({ name: c.name, on: c === colours, set: () => wear(c) })));
-    const say = view.say().join('\n');
-    if (say !== shown) $('side').textContent = shown = say;
     const over = view.over();
     $('over').hidden = !over;
     if (over) $('result').textContent = over === 'won' ? 'You won' : 'You lost';
@@ -245,9 +236,6 @@
     document.body.classList.toggle('reading', !page.view);
     $('sheet').hidden = !!page.view;
     $('field').hidden = !page.view;
-    $('name').textContent = page.name;
-    $('idea').textContent = page.idea;
-    $('try').textContent = page.try;
     $('jump').value = page.id;
     for (const a of $('list').querySelectorAll('a')) a.toggleAttribute('aria-current', a.hash === '#' + page.id);
     if (!page.view) return sheet.show();
@@ -274,7 +262,7 @@
   addEventListener('keydown', (e) => {
     if ($('field').hidden) return;
     if (e.key !== 'Escape' && e.target.matches?.('button, select, a')) return;
-    if (e.key === 'Escape') view.back?.() ? bars() : chosen.size && view.deep ? (chosen.clear(), bars()) : view.out?.();
+    if (e.key === 'Escape') back() ? bars() : view.out?.();
     else if (e.key === 'Enter') leave();
     else if (e.key === 'f' && chosen.size) view.fly?.({ fleet: [...chosen][0] });
     else if (e.key === ' ') {

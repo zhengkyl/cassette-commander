@@ -33,27 +33,6 @@ const worlds = () => SYS.bodies.filter((b) => !b.adrift),
     const way = unit(sub(bodyAt(q, t), bodyAt(b, t)));
     return [...foesIn(b.field, side).map((f) => unit(f.pos)), ...(siege?.b === b ? siege.dirs : [])].some((d) => between(d, way) < COVER);
   };
-// when a planet of a side is near enough to a place that moves to send crews there, in the seconds to come: [from, to] each time
-const inRange = (b, place, most, step) => {
-  const near = (t) => apart(bodyAt(b, SYS.t + t), place(t)) < REACH * SYS.size.k,
-    // the moment between two times that it changes
-    change = (t, end) => {
-      for (let i = 0; i < 6; i++) near((t + end) / 2) === near(t) ? (t = (t + end) / 2) : (end = (t + end) / 2);
-      return end;
-    },
-    l = [];
-  let from = near(0) ? 0 : null;
-  for (let t = 0; t < most; t += step) {
-    const end = Math.min(most, t + step);
-    if (near(t) === near(end)) continue;
-    if (from === null) from = change(t, end);
-    else {
-      l.push([from, change(t, end)]);
-      from = null;
-    }
-  }
-  return from === null ? l : [...l, [from, most]];
-};
 // when two planets get near enough to each other or too far apart, in seconds from now. Seen from the slower one, the other
 // goes round it evenly, and they are near each other for the same part of every round
 const flips = (l, most) => {
@@ -67,6 +46,11 @@ const flips = (l, most) => {
     at = [];
   for (const side of [part, -part]) for (let x = round(side - now) / Math.abs(turn); x < most; x += TAU / Math.abs(turn)) at.push(x);
   return at.sort((x, y) => x - y);
+};
+// the stretches of time that two planets are near each other, in the seconds to come: [from, to] each
+const spans = (l, most) => {
+  const at = [0, ...flips(l, most), most];
+  return at.slice(1).map((end, i) => [at[i], end]).filter(([from, end]) => inReach(l, SYS.t + (from + end) / 2));
 };
 // the hops a side's crews can take from a planet, to each place they can get to. They go on from the planets it holds.
 // `cut` is a link to count as cut

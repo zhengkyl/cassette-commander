@@ -29,7 +29,6 @@ const sectorView = {
   },
   word: 'Small ships go to',
   acts: () => Object.entries(FLOWS).map(([k, name]) => ({ name, on: W.flow === k, set: () => (W.flow = sectorView.flow = k) })),
-  say: () => [`Small ships ${count('us')} of ${room('us')}`, ...W.due.filter((d) => d.side === 'us').map((d) => `${d.name} is back in ${Math.ceil(d.t)} s`)],
 
   draw: (chosen) => {
     for (const [a, b] of W.links) {

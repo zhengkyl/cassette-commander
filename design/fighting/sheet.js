@@ -1,9 +1,7 @@
-// ---------- the sheet with every mark, the colors side by side, and a made-up system with several enemies in it
+// ---------- the sheet with every mark, and a made-up system with several enemies in it
 const LOOK = {
   id: 'look',
   name: 'Shapes and colors',
-  idea: 'Round things are only ever worlds. Everything else has a shape of its own, and its color says whose it is. Yours are filled, theirs are hollow.',
-  try: 'Click a set of colors to use it in the fights too.',
 };
 // a color as people see it who lack one kind of cone, by Machado and others, 2009
 const EYES = [
@@ -22,8 +20,8 @@ const sheet = (() => {
     foes = 3,
     root;
   const UP = -TAU / 4,
-    you = () => col(colours.sides[0]),
-    foe = (i) => col(colours.sides[i] ?? '#808080'),
+    you = () => col(HUES[0]),
+    foe = (i) => col(HUES[i]),
     col = (hex) => seenAs(hex, eyes[1]),
     // what there is a mark for, and how it is drawn in the middle of a box
     IDEAS = [
@@ -148,26 +146,9 @@ const sheet = (() => {
         return c;
       };
     root.replaceChildren(
-      canvas('scene', scene, 'A system with several enemies, in the colors you picked'),
+      canvas('scene', scene, 'A system with several enemies'),
       row('Enemies', ...[1, 2, 3, 4, 5].map((n) => choice(String(n), n === foes, () => (foes = n)))),
       row('Seen by', ...EYES.map((e) => choice(e[0], e === eyes, () => (eyes = e)))),
-      ...COLOURS.map((c) =>
-        element(
-          'div',
-          { className: 'choices' },
-          choice(c.name, c === colours, () => wear(c)),
-          canvas('swatches', (w, h) =>
-            c.sides.forEach((s, i) => {
-              const x = 20 + (i * (w - 48)) / 5 + (i ? 10 : 0);
-              ink(col(COL.planet));
-              spot(x, h / 2 - 11, 4.5);
-              ink(col(s), 1.4);
-              circle(x, h / 2 - 11, 9.5);
-              stamp('fleet', x, h / 2 + 13, 6, { a: UP, full: !i });
-            }),
-          ),
-        ),
-      ),
       element('ul', {}, ...IDEAS.map(([name, note, act]) => element('li', {}, canvas('mark', middle(act)), element('b', { textContent: name }), element('small', { textContent: note })))),
     );
     for (const [c, act] of paints) paint(c, act);

@@ -19,7 +19,7 @@ const BALL = 3, // how big the ball is that you pick a side on
   SIDES = 46, // and the one in the window of a trip, in pixels
   BEND = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 700, // how long the chevrons take to bend into the path, in ms
   SOON = 30, // how many seconds before it breaks a link starts to count down
-  AHEAD = 60, // how many seconds to come show who can help a planet
+  AHEAD = 180, // how many seconds to come show who can help a planet
   HANDLE = SIDES * 1.35, // how far out the marks round that one are
   CLOSE = 20; // pixels to a unit, right in a battle
 // a circle round any axis
@@ -64,13 +64,14 @@ const grid = (rings, orbits, edge, dip, a) => {
     trace(Array.from({ length: 21 }, (_, j) => (i % 2 ? 0.3 : 0.05) + (j / 20) * (i % 2 ? 0.7 : 0.95)).map((s) => at(s * edge, x, y)));
   }
   ink(COL.mesh, 1.4, 0.5 * a);
-  orbits.forEach(ring);
+  // these don't sink with the grid, because what goes round on them doesn't
+  orbits.forEach((R) => hoop([0, 0, 0], R));
 };
 const DUST = Array.from({ length: 260 }, () => [unit([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5]), 0.15 + Math.random() * 0.4]);
 
 const systemView = () => {
-  let size = SIZES[1],
-    spotOn = null, // what the view follows: {body} or {fleet}, or the star
+  const size = SIZES[1];
+  let spotOn = null, // what the view follows: {body} or {fleet}, or the star
     apartBy = [0, 0, 0], // how far the middle of the view is from it
     zoom = null, // {near, on} the zoom it is going to, and what stays still on the screen meanwhile. With no `on`, the middle goes to what it follows
     reach = new Map(), // how many ticks each place is from the leads selected
@@ -80,7 +81,6 @@ const systemView = () => {
     aiming = null, // {to, dir, off} while you hold a target, or {lift} while you raise or lower a place
     ideas = [], // [{f, c, ...}] the courses the leads selected would take
     thought = {}, // what they were for
-    supply = SUPPLY[0], // the way to show who can send crews
     marks = [], // where the marks of fleets and planets are on the screen
     ghosts = [], // {to, n, x, y} the targets of fleets as they will be n ticks from now. Those you can pick have a fleet to meet (`sync`) and a `box`
     over = null, // what the pointer is on
@@ -951,37 +951,63 @@ const systemView = () => {
       stamp('stop', mid[0], mid[1], 4.2, { a: along(l), full: false });
     }
   };
-  // who can send crews to a planet over the seconds to come, in the way you picked. `at` is how many seconds until you get there
-  const drawAhead = (to, at, a) => {
-    const most = AHEAD * size.pace,
-      whose = owner(to),
-      place = (t) => bodyAt(to, SYS.t + t),
-      stopped = (b) => shut(to, b, owner(b)) || SYS.pairs.some((l) => beyond(l, to) === b && cutter(l, owner(b))),
-      // it gets crews from its own side, and so do your fleets once they are there
-      list = worlds()
-        .filter((b) => b !== to && owner(b) && (!whose || owner(b) === whose || crew.length) && !stopped(b))
-        .map((b) => ({ b, side: owner(b), spans: inRange(b, place, most, size.pace).filter(([from]) => from < most * 0.93) }))
-        .filter((q) => q.spans.length);
-    // the ones you will stop by where you come in
-    const picked = !!trip && ideas === trip.ideas,
-      room = taken.length,
-      dirs = picked ? [...ideas.filter((i) => i.c), ...mates().filter((m) => m.on).map((m) => m.f.plan)].map((i) => i.dir) : [];
-    for (const q of list) q.barred = q.side === 'them' && !!dirs.length && shut(to, q.b, 'them', SYS.t + at, { b: to, dirs });
-    supply.draw({ place, at, most, list, a, pace: size.pace, soon });
-    // while you point around, the names of the ghosts must not make way, or they would slip from under the pointer
-    if (!picked) taken.length = room;
+  // the stretch of its own orbit that a planet goes along from one time to another, in the seconds to come, with ticks that
+  // say when. It is shown for `far` seconds at most, and is broken while it is `cut`
+  const drawStretch = (b, side, [from, end], { far, a, cut }) => {
+    const n = 48,
+      place = (t) => see(bodyAt(b, SYS.t + t));
+    for (let i = 0; i < n; i++) {
+      const [t, next] = [i, i + 1].map((i) => from + ((end - from) * i) / n);
+      if (i % 2 && cut?.(t)) continue;
+      ink(COL[side] || COL.planet, 1.6, a * Math.max(0.3, 1 - (0.7 * t) / far));
+      line(place(t), place(next));
+    }
+    const [mx, my] = see([0, 0, 0]);
+    for (const t of [from, end]) {
+      if (t <= 0 || t >= far) continue;
+      const [x, y] = place(t),
+        text = `${t === from ? 'from' : 'until'} ${soon(t)}`,
+        wide = g.measureText(text).width,
+        // on the outside of the orbit
+        [left, low] = [x < mx ? x - wide - 9 : x + 9, y + (y < my ? -5 : 15)];
+      ink(COL[side] || COL.planet, 1.4, a);
+      tickOn([x, y], place(t + far / 200), 5);
+      ink('#fff', 1, a);
+      g.fillText(text, left, low);
+      taken.push([left, low - 12, wide, 16]);
+    }
   };
-  // where the two ends of a link will be when they get too far apart
-  const drawBreak = (l, a) => {
-    const [end] = flips(l, AHEAD * size.pace);
-    if (!end) return;
-    const ends = [l.a, l.b].map((b) => see(placeOf(b, end)));
-    ink(COL[linked(l)] || COL.planet, 1.2);
-    for (const b of [l.a, l.b]) fadingWay((t) => placeOf(b, t), 0, end, end * 2, 0.9 * a);
-    ink(COL[linked(l)] || COL.planet, 1.2, 0.8 * a, [2, 5]);
-    line(...ends);
-    ink('#fff', 1, a);
-    outward(`apart, ${soon(end)}`, ends[0]);
+  // how many seconds to come to show on an orbit, up to once round
+  const ahead = (b) => Math.min(AHEAD * size.pace, TAU / Math.abs(b.turn));
+  // who can send crews to a planet: on the orbit of each, the stretches where it is near enough. `at` is how many seconds
+  // until you get there, which has a ghost of each on it. A stretch is broken from then on, for as long as you stop those
+  // crews by where you come in
+  const drawAhead = (to, at, a) => {
+    const whose = owner(to),
+      planning = !!trip && ideas === trip.ideas,
+      room = taken.length,
+      dirs = planning ? [...ideas.filter((i) => i.c), ...mates().filter((m) => m.on).map((m) => m.f.plan)].map((i) => i.dir) : [];
+    for (const b of worlds()) {
+      const side = owner(b);
+      // it gets crews from its own side, and so do your fleets once they are there
+      if (b === to || !side || (whose && side !== whose && !crew.length)) continue;
+      if (shut(to, b, side) || SYS.pairs.some((l) => beyond(l, to) === b && cutter(l, side))) continue;
+      const far = ahead(b),
+        cut = (t) => side === 'them' && t >= at && dirs.length && shut(to, b, side, SYS.t + t, { b: to, dirs });
+      for (const [from, end] of spans({ a: to, b }, far)) {
+        drawStretch(b, side, [from, end], { far, a, cut });
+        if (!at || at < from || at >= end) continue;
+        const [x, y] = see(bodyAt(b, SYS.t + at));
+        ink('#000');
+        spot(x, y, 8);
+        ink(COL[side], 1.3, a, [3, 3]);
+        circle(x, y, 8);
+        ink(COL.planet, 1, 0.45 * a);
+        spot(x, y, 4);
+      }
+    }
+    // while you point around, the names of the ghosts must not make way, or they would slip from under the pointer
+    if (!planning) taken.length = room;
   };
   // the way a link runs on the screen
   const along = (l) => heading(l.a.pos, sub(l.b.pos, l.a.pos));
@@ -1021,7 +1047,8 @@ const systemView = () => {
     if (a) drawLinks(a, chosen.size > 0, goal, (l) => (busy && l !== goal ? 0.35 : pale(l)));
     // for what you go to or point at, when you get there
     const about = goal ?? (over?.to?.in && over.to.in !== SYS ? over.to.in.planet : over?.to);
-    if (a && about?.link && inReach(about)) drawBreak(about, a);
+    if (a && about?.link && inReach(about))
+      for (const b of [about.a, about.b]) drawStretch(b, linked(about), spans(about, ahead(b))[0], { far: ahead(b), a });
     if (a && about?.body && !about.adrift) drawAhead(about, picks ? meets(trip) * SYS.tick : over?.when ? over.when - SYS.t : (reach.get(about)?.n ?? 0) * SYS.tick, a);
     if (a) for (const f of SYS.fleets) if (!picks || !sending.some((i) => i.f === f)) drawFlight(f, COL[f.side], a * (busy ? 0.4 : chosen.size && !chosen.has(f) ? 0.6 : 1));
 
@@ -1124,6 +1151,12 @@ const systemView = () => {
         }
     }
     drawButtons();
+    // the fleet you point at says its name, and how many ships go with its lead
+    const f = over?.to?.ships && over.to;
+    if (!f || busy) return;
+    const { x, y } = marks.find((m) => m.fleet === f);
+    ink(COL[f.side], 1, a);
+    label(f, `${f.name} ${f.ships.length - 1}`, x, y, 12, 12, 3);
   };
 
   // ---------- one battlefield
@@ -1427,7 +1460,6 @@ const systemView = () => {
         words,
         notes: last ? [failed, remarks()].filter(Boolean).join('. ') : !on && failed ? failed : over && !on && !pointed && hint(over) ? hint(over) : !on && trip && !verb ? `Now: ${said().join(' ')}, ${soon(meets(trip) * SYS.tick)}` : '',
         rows: answers(crew),
-        back: on || !!verb,
         can: last,
         ball: last && faced() && !mustering,
       };
@@ -1480,25 +1512,11 @@ const systemView = () => {
       if (!t.lift) go(list, t, t.dir);
     },
     acts: (chosen) => {
-      const first = [...chosen][0],
-        away = first && !(here() && first.in === here());
+      const first = [...chosen][0];
       return [
-        ...(here() ? Object.entries(SHAPES).map(([k, s]) => ({ name: s.name, on: chosen.size > 0 && [...chosen].every((f) => f.shape === k), set: () => chosen.forEach((f) => (f.shape = k)) })) : []),
-        ...(away ? [{ name: `Go to ${first.name}`, set: () => fly({ fleet: first }) }] : []),
+        ...(here() && first ? Object.entries(SHAPES).map(([k, s]) => ({ name: s.name, on: [...chosen].every((f) => f.shape === k), set: () => chosen.forEach((f) => (f.shape = k)) })) : []),
         ...(eye.near > 1.3 ? [{ name: 'Zoom out', set: out }] : []),
         ...(chosen.size > 1 ? [band(first).length === chosen.size ? { name: 'Split up', set: () => chosen.forEach((f) => (f.team = null)) } : { name: 'Combine', set: () => combine([...chosen]) }] : []),
-        ...(routing && first ? [{ name: 'Cancel', set: () => (turnTo('target'), chosen.clear()) }] : []),
-      ];
-    },
-    ways: () => SUPPLY.map((way) => ({ name: way.name, on: way === supply, set: () => void (supply = way) })),
-    looks: () => SIZES.map((s) => ({ name: s.name, on: s === size, set: () => ((size = s), 'restart') })),
-    say: () => {
-      const c = ideas.filter((i) => i.c),
-        secs = c.length && Math.max(...c.map((i) => i.c.T));
-      return [
-        `Planets ${fields().filter((z) => z.core?.own === 'us').length} to ${fields().filter((z) => z.core?.own === 'them').length}`,
-        flowing ? `Time ×${Math.round(pace() * 2) / 2}` : 'Time stopped while you choose',
-        ...(secs ? (routing ? [] : [`${soon(secs)} away`]) : ideas.length && !ideas.every((i) => i.on) ? ['No way there from here yet'] : []),
       ];
     },
 

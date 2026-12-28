@@ -1,8 +1,6 @@
 :root {
   color-scheme: dark;
   --ui: #ff5a00;
-  --us: #00f5a0;
-  --them: #ff1230;
   --orders: #ffd92e;
 }
 * {
@@ -48,18 +46,6 @@ main {
   height: 100dvh;
   padding: 16px 20px 14px;
 }
-h1 {
-  margin: 0;
-  font-size: 26px;
-  line-height: 1.1;
-}
-p {
-  margin: 4px 0 0;
-  max-width: 86ch;
-}
-#try {
-  color: var(--orders);
-}
 #field {
   position: relative;
   flex: 1;
@@ -72,13 +58,6 @@ p {
   height: 100%;
   touch-action: none;
   cursor: grab;
-}
-#side {
-  position: absolute;
-  top: 8px;
-  left: 0;
-  white-space: pre-line;
-  pointer-events: none;
 }
 #over {
   position: absolute;
@@ -93,15 +72,15 @@ p {
   background: #000;
   font-size: 20px;
 }
-/* beside the map, so that it covers none of it */
+/* beside the map, so that it covers none of it, and below the list */
 #order {
   position: absolute;
-  top: 8px;
+  top: 100px;
   left: -268px;
   display: grid;
   gap: 6px;
   width: 256px;
-  max-height: calc(100vh - 230px);
+  max-height: calc(100vh - 132px);
   overflow-y: auto;
   scrollbar-width: thin;
   padding: 8px 10px 10px;
@@ -201,32 +180,31 @@ p {
   font-weight: 700;
 }
 #order[hidden],
-#sends[hidden],
 #send[hidden],
 #notes:empty,
 #ball[hidden],
 #over[hidden],
 #field[hidden],
 #sheet[hidden],
-footer > div[hidden],
-#tries > div[hidden],
+#acts[hidden],
 .reading footer {
   display: none;
 }
 footer > div,
-#tries > div,
 .choices {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
+}
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  padding-top: 8px;
+}
+.choices {
   margin-bottom: 6px;
-}
-#acts {
-  min-height: 34px;
-}
-footer > div:empty {
-  display: none;
 }
 button,
 select {
@@ -244,14 +222,6 @@ button[aria-pressed='true'] {
   color: #000;
   font-weight: 700;
 }
-#fleets button {
-  border-color: var(--us);
-  color: var(--us);
-}
-#fleets button[aria-pressed='true'] {
-  background: var(--us);
-  color: #000;
-}
 button:disabled {
   border-color: #6b6b6b;
   color: #8f8f8f;
@@ -261,13 +231,7 @@ button:disabled {
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
-#tries {
-  gap: 6px 22px;
-}
-#tries > div {
-  margin: 0;
-}
-/* every mark, and the colors side by side */
+/* every mark */
 #sheet {
   flex: 1;
   overflow-y: auto;
@@ -302,13 +266,6 @@ button:disabled {
   align-self: start;
   font-size: 13px;
 }
-#sheet .swatches {
-  width: 300px;
-  height: 58px;
-}
-.choices button:has(+ .swatches) {
-  width: 90px;
-}
 #jump {
   display: none;
 }
@@ -317,8 +274,7 @@ button:disabled {
     grid-template-columns: minmax(0, 1fr);
     font-size: 16px;
   }
-  nav,
-  h1 {
+  nav {
     display: none;
   }
   #jump {
@@ -340,11 +296,6 @@ button:disabled {
     flex: none;
     flex-direction: column;
   }
-  #side {
-    order: -1;
-    position: static;
-    min-height: 4.6em;
-  }
   #map {
     position: static;
     height: 290px;
@@ -356,8 +307,7 @@ button:disabled {
     width: 100%;
     margin-bottom: 8px;
   }
-  button,
-  #acts {
+  button {
     min-height: 44px;
   }
   #sheet {
@@ -365,9 +315,6 @@ button:disabled {
   }
   #sheet .scene {
     height: 240px;
-  }
-  #sheet .swatches {
-    width: 240px;
   }
 }
 #word:empty {
