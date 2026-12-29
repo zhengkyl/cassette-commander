@@ -1600,7 +1600,9 @@ const systemView = () => {
       const under = aiming ?? (pulling || making() ? null : (pointed ?? (hover ? target(...hover, chosen) : null))),
         yours = under?.fleet?.side === 'us' && !pointed,
         same = under && list.every((f) => f.plan?.to === under.to || (f.in === SYS && f.plan && f.next?.to === under.to) || (under.body && !under.z && f.in === under.body.field)) && !under.sync,
-        t = under && !under.lift && !yours && list.length && (aiming || !same) ? under : null;
+        // empty space is all round, so what it would take to get there waits until you pick it
+        empty = under && open(under.to) && !under.to.core,
+        t = under && !under.lift && !yours && !empty && list.length && (aiming || !same) ? under : null;
       if (t) {
         // the same courses as a moment ago for as long as they work, so that they do not swap about
         const key = about(list, t),
