@@ -119,6 +119,29 @@ test('going out in a system ends with all of it in view, and its star in the mid
   assert.ok(!(await page.evaluate(() => game.cam.at.fix)));
 });
 
+test('coming closer in a system never leaves it, whatever is behind the pointer', async () => {
+  const { page, frames } = await open();
+  for (const id of ['s1', 's7', 's12']) {
+    const start = () => page.evaluate((id) => game.goTo({ b: id, p: [0, 0, 0] }, game.WHOLE, true), id);
+    await start();
+    await frames();
+    const behind = await page.evaluate(
+      (id) => game.bodies.filter((q) => q.b[0] === 's' && q.b !== id && q.x > 20 && q.x < 1260 && q.y > 60 && q.y < 700).map(({ x, y }) => [x, y]),
+      id,
+    );
+    for (const [x, y] of [...behind.slice(0, 3), [30, 120], [1250, 90], [40, 700], [1250, 650]]) {
+      await start();
+      await page.mouse.move(x, y);
+      for (let i = 0; i < 14; i++) {
+        await page.mouse.wheel(0, -240);
+        await frames();
+        const at = await page.evaluate(() => game.home().s?.id);
+        assert.equal(at, id, `with the pointer at ${Math.round(x)}, ${Math.round(y)}, after ${i + 1} steps`);
+      }
+    }
+  }
+});
+
 test('a drag turns around the selection, wherever it is on screen, and so does the wheel over nothing', async () => {
   const { page, frames } = await open();
   const star = await page.evaluate(

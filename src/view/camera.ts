@@ -240,6 +240,8 @@ export const turn = (dx: number, dy: number, about = origin()) => {
   cam.at = loose(eye);
 };
 
+const ROOM = 1.6; // how far from its star the view can go in a system, just past the gates
+const within = (s: Star, p: Vec, most = ROOM) => (apart(p, s.at) > most ? add(s.at, unit(sub(p, s.at)), most) : p);
 // In a system the view stays at the same height, or the grid would come along, and it can go anywhere in there
 export const pan = (dx: number, dy: number) => {
   const m = cam.d / F,
@@ -248,9 +250,8 @@ export const pan = (dx: number, dy: number) => {
     const down = dot(V, cam.n),
       away = unit(cross(cam.n, R)),
       to = add(add(eye, R, -dx * m), away, ((down > 0 ? -dy : dy) * m) / Math.max(0.35, Math.abs(down))),
-      out = sub(to, s.at),
-      most = Math.max(1.6, apart(eye, s.at));
-    eye = len(out) > most ? add(s.at, unit(out), most) : to;
+      most = Math.max(ROOM, apart(eye, s.at));
+    eye = within(s, to, most);
   } else eye = add(add(eye, R, -dx * m), U, dy * m);
   detach();
   redraw();
@@ -262,33 +263,42 @@ const farthest = () => (choosing() ? Math.max(cam.d, FAR * 1.3) : OUT * 1.1);
 // how far off a planet or a fleet is seen from when you go to it
 export const besideIt = () => (UNIT * F) / 30;
 
-// the thing nearest to a place on the screen, from well around it, since there is only empty space between things
-const around = (x: number, y: number) => {
+// the stars behind a system are no part of it, and neither is what goes on there
+const partOf = (s: Star, id: string) => {
+  const p = place(id);
+  return !!p && apart(p, s.at) < ROOM;
+};
+// the thing in a system nearest to a place on the screen
+const around = (s: Star, x: number, y: number, most = Infinity) => {
   const far = (q: { x: number; y: number }) => Math.hypot(q.x - x, q.y - y),
-    [best] = marked.filter((q) => far(q) < H / 4).sort((a, b) => far(a) - far(b));
+    [best] = marked.filter((q) => far(q) < most && partOf(s, q.b)).sort((a, b) => far(a) - far(b));
   return best?.b;
 };
-const underneath = (x: number, y: number) => loose(add(add(eye, R, ((x - cx) * cam.d) / F), U, ((cy - y) * cam.d) / F));
+const underneath = (x: number, y: number) => add(add(eye, R, ((x - cx) * cam.d) / F), U, ((cy - y) * cam.d) / F);
 
 // What keeps its place on screen as you zoom: what you follow, or else what is under the pointer, the selection if it is in
 // reach, and the spot the pointer is on, as deep as the view. The keys have no pointer, so they zoom on the origin.
-// Coming closer in a system it is what is under the pointer or nearest to it, and up close the spot on the level there
+// Coming closer in a system it is what is under the pointer or nearest to it, and up close the spot on the level there, or on the sky
+// the nearest thing. It never leads out of the system, unless you see it from so far off that you can point at another star on purpose
 const aimed = (x?: number, y?: number): Anchor => {
   if (x === undefined || y === undefined) return origin();
-  const h = under(x, y, 22),
-    { s } = home();
+  const { s } = home(),
+    any = under(x, y, 22),
+    h = !any || !s || cam.d > WHOLE * 1.5 || partOf(s, any.b) ? any : null;
   if (s) {
-    const near = close() > 0.5 ? null : around(x, y),
+    const near = close() > 0.5 ? null : around(s, x, y, H / 4), // from well around it, since there is only empty space between things
       id = h ? (close() > 0.5 ? h.b : host(h.b)) : near;
     if (id && id === cam.at.b && cam.at.fix) return cam.at;
     if (id) return { b: id, p: [0, 0, 0] };
     const spot = levelSpot(s, along() ? place(along()!)! : s.at, x, y);
-    return spot && apart(spot, eye) < cam.d ? loose(spot) : underneath(x, y);
+    if (spot && apart(spot, eye) < cam.d) return loose(within(s, spot));
+    const seen = around(s, x, y); // the pointer is on the sky, where there is nothing to come closer to
+    return seen ? { b: seen, p: [0, 0, 0] } : loose(within(s, underneath(x, y)));
   }
   if (cam.at.fix) return cam.at;
   if (h) return onBody(h.b);
   const pick = selected();
-  return pick && inReach(pick) ? pick : underneath(x, y);
+  return pick && inReach(pick) ? pick : loose(underneath(x, y));
 };
 
 // Going out in a system, the view goes back to all of it with the star in the middle, wherever the pointer is. What it goes along with moves
