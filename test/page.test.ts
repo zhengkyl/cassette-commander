@@ -146,6 +146,23 @@ test('in a system a drag turns around the selection too, and the grid is there',
   await turn(await page.evaluate(() => 'f' + game.G.sel.at(-1)));
 });
 
+test('time runs in one step for each zoom level, and does not flicker between two', async () => {
+  const { page } = await open();
+  const seen = await page.evaluate(() => {
+    const at = (d: number) => {
+      game.goTo({ b: 'p0-1', p: [0, 0, 0] }, d, true);
+      return game.pace();
+    };
+    const all: number[] = [];
+    for (let d = 0.006; d < 60; d *= 1.05) all.push(at(d));
+    for (let d = 60; d > 0.006; d /= 1.05) all.push(at(d));
+    at(30);
+    return { steps: all.filter((n, i) => n !== all[i - 1]), edge: [at(8.7), at(9.3), at(8.7), at(5), at(8.7), at(9.3)] };
+  });
+  assert.deepEqual(seen.steps, [1, 8, 32, 8, 1]);
+  assert.deepEqual(seen.edge, [32, 32, 32, 8, 8, 8]);
+});
+
 test('coming closer in a system never leaves it, whatever is behind the pointer', async () => {
   const { page, frames } = await open();
   for (const id of ['s1', 's7', 's12']) {
@@ -555,7 +572,7 @@ test('the built site runs from the folder GitHub Pages serves it in', async () =
   await frames();
   await page.keyboard.press(' ');
   assert.match((await page.textContent('#time'))!, /^Day \d+, \d\d:\d\d$/);
-  assert.match((await page.textContent('#speed'))!, /^\d+(\.\d)?×$/);
+  assert.match((await page.textContent('#speed'))!, /^\d+×$/);
   assert.deepEqual(errors, []);
 });
 

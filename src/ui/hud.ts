@@ -2,7 +2,7 @@ import { $, put } from '../page.ts';
 import { C, LAY } from '../settings.ts';
 import { fill, TEXT } from '../text.ts';
 import { ball, showLevel } from './ball.ts';
-import { lights, times } from './clock.ts';
+import { lights, showSpeed } from './clock.ts';
 import { doing } from './orders.ts';
 import { showOrder } from './sentence.ts';
 import { close, home, mapped } from '../view/camera.ts';
@@ -118,7 +118,7 @@ export const hud = () => {
   const { g, s, p } = home(),
     [fight] = battles();
   put($('time'), stamp(G.t));
-  put($('speed'), times());
+  showSpeed();
   lights();
   showLevel();
   panel();
