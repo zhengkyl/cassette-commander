@@ -1,15 +1,15 @@
 import { add, clamp, cross, dot, len, mix, mul, ramp, spin, sub, unit, type Vec, Z } from '../maths.ts';
 import { still } from '../page.ts';
-import { groups, REACH, under } from './marks.ts';
+import { ordering } from '../ui/drag.ts';
+import { groups, under } from './marks.ts';
 import { cx, cy, F, H, redraw, W } from './stage.ts';
 import { alive, centre, G, place } from '../war/fleets.ts';
 import { BODY, nearest, type Planet, PLANETS, type Star, STARS, where } from '../war/galaxy.ts';
 import { MIDDLE, nearestSector, type Sector } from '../war/milkyway.ts';
 import { chosen } from '../war/names.ts';
 
-export const FAR = 62, // where the whole sector shows, and the whole galaxy
-  OUT = 36000,
-  MESH = { d: 8.6, a: 2.55 }; // the gravity mesh shows within this distance of the camera, and of its star
+export const FAR = 62, // where the whole cluster shows, and the whole galaxy
+  OUT = 36000;
 
 // a place the view can hold on to: beside a body, on some ships, or a spot in space. With `fix` the view follows it
 export interface Anchor {
@@ -121,7 +121,7 @@ const inReach = (at: Anchor) => {
   return onScreen(q) && q[3] < cam.d * 3;
 };
 
-// What you follow, or else the first of these that is in reach: the selection, the middle of the planet, system, sector or
+// What you follow, or else the first of these that is in reach: the selection, the middle of the planet, system, cluster or
 // galaxy you are in, and the middle of the screen
 export const origin = (): Anchor => {
   if (cam.at.fix || fly) return cam.at;
@@ -132,15 +132,18 @@ export const origin = (): Anchor => {
 };
 
 // ---------- the horizon
-export const LEVELS: Level[] = ['Auto', 'Cluster', 'Free'];
+export const LEVELS: Record<Level, string> = {
+  Auto: 'levels to each system',
+  Cluster: 'level with the cluster',
+  Free: 'stays as you leave it',
+};
 
-// Auto leans from the cluster's level to a system's as you come in, so it only ever moves when you do. It is done leaning
-// before the gravity mesh comes into sight, so that the orbits lie flat on it
+// Auto leans from the cluster's level to a system's as you come in, so it only ever moves when you do
 const levelAt = (): Vec => {
   if (cam.level === 'Free') return cam.n;
   if (cam.level === 'Cluster') return Z;
   const [s, a] = nearest(STARS, eye, G.t);
-  return unit(mix(Z, s.n, ramp(18, MESH.d, cam.d) * ramp(4.6, MESH.a, a)));
+  return unit(mix(Z, s.n, ramp(16, 6, cam.d) * ramp(3, 1.5, a)));
 };
 
 // lean the whole view over with the horizon, so what you look at keeps its angle to it
@@ -182,19 +185,16 @@ export const roll = (a: number) => {
 // ---------- moving
 const TURN = 0.006; // radians for each pixel
 
-// Turning feels like rolling a ball around the origin by the point of it that faces you. It is always as big on screen as the ball
-// that rolls under the pointer at this speed, this many pixels from its middle
-export const BALL = 1 / TURN;
-// the way to that point from the origin
+// Turning feels like rolling a ball around the origin by the point of it that faces you. This is the way there from the origin
 export const facing = (about: Anchor) => unit(sub(add(eye, V, -cam.d), spotOf(about)));
 
-export const turn = (dx: number, dy: number, about = origin(), k = TURN) => {
+export const turn = (dx: number, dy: number, about = origin()) => {
   const p = gone(about) ? eye : spotOf(about),
     o = sub(p, eye),
     [x, y, z] = [dot(o, R), dot(o, U), dot(o, V)],
     pitch = Math.asin(clamp(-dot(cam.V, cam.n), -1, 1)),
-    to = clamp(pitch + dy * k, -1.47, 1.47);
-  cam.V = unit(spin(spin(cam.V, R, pitch - to), cam.n, -dx * k));
+    to = clamp(pitch + dy * TURN, -1.47, 1.47);
+  cam.V = unit(spin(spin(cam.V, R, pitch - to), cam.n, -dx * TURN));
   frame();
   redraw();
   if (cam.at.fix || fly) return;
@@ -213,17 +213,29 @@ export const pan = (dx: number, dy: number) => {
   redraw();
 };
 
-const closest = (at: Anchor) => (at.fix && at.b ? (BODY[at.b]?.r ?? 1) * 4 : 0.02);
+const closest = (at: Anchor) => (at.fix && at.b && BODY[at.b] ? BODY[at.b].r * 4 : 0.02);
+// ships cannot leave the cluster, so while you aim an order the view does not either
+const farthest = () => (ordering() ? Math.max(cam.d, FAR * 1.3) : OUT * 1.1);
 
-// What you follow keeps its place on screen, or else what is under the pointer does, or else the origin
+// What keeps its place on screen as you zoom: what you follow, or else what is under the pointer, the selection if it is in
+// reach, and the spot the pointer is on, as deep as the view. The keys have no pointer, so they zoom on the origin
+const aimed = (x?: number, y?: number): Anchor => {
+  if (cam.at.fix || x === undefined || y === undefined) return origin();
+  const h = under(x, y, 22);
+  if (h) return 'ids' in h ? onShips(h.ids) : onBody(h.b);
+  const pick = selected(),
+    m = cam.d / F;
+  return pick && inReach(pick) ? pick : loose(add(add(eye, R, (x - cx) * m), U, (cy - y) * m));
+};
+
 export const zoom = (k: number, x?: number, y?: number) => {
   redraw();
   if (fly) {
-    fly.l1 = clamp(fly.l1 + Math.log(k), Math.log(closest(cam.at)), Math.log(OUT * 1.1));
+    fly.l1 = clamp(fly.l1 + Math.log(k), Math.log(closest(cam.at)), Math.log(farthest()));
     return;
   }
   const held = hold(x, y),
-    d = clamp(cam.d * k, Math.min(cam.d, closest(held.at)), OUT * 1.1),
+    d = clamp(cam.d * k, Math.min(cam.d, closest(held.at)), farthest()),
     q = d / cam.d;
   if (held.at === cam.at || q === 1) {
     cam.d = d;
@@ -259,8 +271,7 @@ const hold = (x?: number, y?: number): Grip => {
   const now = performance.now(),
     moved = Math.hypot((x ?? 0) - (grip?.x ?? 0), (y ?? 0) - (grip?.y ?? 0)) > 30;
   if (!grip || now - grip.t > 350 || moved || gone(grip.at)) {
-    const h = x !== undefined && y !== undefined && !cam.at.fix ? under(x, y, REACH) : null;
-    grip = { x, y, t: now, at: !h ? origin() : 'ids' in h ? onShips(h.ids) : onBody(h.b) };
+    grip = { x, y, t: now, at: aimed(x, y) };
   }
   grip.t = now;
   return grip;

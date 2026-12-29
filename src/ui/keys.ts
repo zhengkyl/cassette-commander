@@ -1,31 +1,24 @@
 // ---------- keys
-import { actKey } from './actions.ts';
-import { glance, nextLevel } from './ball.ts';
+import { nextLevel } from './ball.ts';
 import { speed } from './clock.ts';
-import { gunners, setDrag, setGunners } from './drag.ts';
-import { meet, workGate } from './hud.ts';
+import { setDrag } from './drag.ts';
 import { show } from './menus.ts';
 import { flyChosen, look, nextFleet } from './selection.ts';
 import { roll, turn, zoom } from '../view/camera.ts';
-import { flyMap } from '../view/flight.ts';
+import { back, flyMap } from '../view/flight.ts';
 import { remeasure } from '../view/labels.ts';
 import { cv, size } from '../view/stage.ts';
 import { G } from '../war/fleets.ts';
 
-const rolling = (a: number) => {
-  glance();
-  roll(a);
-};
 const KEYS: Record<string, () => void> = {
   ' ': () => speed(G.sp ? 0 : G.keep),
   Tab: nextFleet,
   f: flyChosen,
+  Backspace: back,
   h: nextLevel,
-  Enter: meet,
   m: flyMap,
-  x: workGate,
-  q: () => rolling(-0.12),
-  e: () => rolling(0.12),
+  q: () => roll(-0.12),
+  e: () => roll(0.12),
   ArrowLeft: () => turn(-13, 0),
   ArrowRight: () => turn(13, 0),
   ArrowUp: () => turn(0, 13),
@@ -40,8 +33,7 @@ addEventListener('keydown', (e) => {
   if (k === 'Escape') {
     setDrag(null);
     show();
-    if (gunners) setGunners(null);
-    else look(null);
+    look(null);
   } else if (/^[1-5]$/.test(k)) speed(Number(k));
   else if (k === 'l') show('layers');
   else if (k === 'c') show('colors');
@@ -49,7 +41,7 @@ addEventListener('keydown', (e) => {
   else if (KEYS[k] && !(k === 'Tab' && e.shiftKey) && (e.target === cv || e.target === document.body)) {
     e.preventDefault();
     KEYS[k]();
-  } else if (e.target === cv || e.target === document.body) actKey(k);
+  }
 });
 
 // after a mouse click on a button the keys go back to the map

@@ -1,21 +1,17 @@
 // ---------- pointer. A click selects and never moves the view, a double-click goes there and follows. Drag turns, the wheel
 // zooms, right-drag moves, a right-click deselects. Dragging your own ships gives an order; the middle button turns even there
 import { add, clamp, dot, sub, unit, type Vec, Z } from '../maths.ts';
-import { drag, gunners, type Pinch, type Press, setDrag, setGunners, setHover, type Target } from './drag.ts';
+import { drag, HOLD, type Pinch, type Press, setDrag, setHover, type Target } from './drag.ts';
 import { panel } from './hud.ts';
 import { look, pick } from './selection.ts';
 import { cam, detach, eye, facing, home, origin, pan, push, R, roll, see, turn, U, V, zoom } from '../view/camera.ts';
 import { flyBody, flyShips } from '../view/flight.ts';
-import { type Hit, isFoe, REACH, same, under } from '../view/marks.ts';
+import { groups, under } from '../view/marks.ts';
 import { cv, cx, cy, F, redraw } from '../view/stage.ts';
-import { fireOn } from '../war/actions.ts';
 import { alive, type Destination, G, send, nearby, type Ship } from '../war/fleets.ts';
-import { dispatch, wayFor } from '../war/front.ts';
 import { BODY, isStar, PLANETS } from '../war/galaxy.ts';
-import { type Sector, sectorOf } from '../war/milkyway.ts';
 
-let last: { t: number; x: number; y: number; hit: Hit | null } | null = null, // the click before
-  over: Hit | null = null; // what the pointer is on
+let last: { t: number; x: number; y: number } | null = null;
 const fingers = new Map<number, [number, number]>();
 
 // a free point in space: on the level the ships are at now, or raised and lowered from there while Shift is held
@@ -45,19 +41,11 @@ const busiest = (id: string) => {
 };
 
 const aim = (d: Press, e: PointerEvent) => {
-  const to = under(e.clientX, e.clientY, REACH, (q) => ('b' in q && !!BODY[q.b]) || isFoe(q)),
-    b = to && ('b' in to ? to.b : G.ships[to.ids[0]].loc.b),
+  const foe = groups.find((q) => q.side === 'them' && Math.hypot(q.x - e.clientX, q.y - e.clientY) < 22);
+  const body = under(e.clientX, e.clientY, 22, true),
+    b = body && 'b' in body && BODY[body.b] ? body.b : foe && G.ships[foe.ids[0]].loc.b,
     lifting = e.shiftKey && !!d.base;
   d.to = b && !lifting ? { b: busiest(b), p: [0, 0, 0], hit: true } : freePoint(d, e.clientX, e.clientY, lifting);
-  redraw();
-};
-
-// one of your fleets, on its way to the sector under the pointer
-const sectorAt = (hit: Hit | null): Sector | undefined => (hit && 'b' in hit ? sectorOf(hit.b) : undefined);
-const lend = (d: Press, x: number, y: number) => {
-  const from = sectorAt(d.hit)!.i,
-    way = wayFor(G.front, 'us', from, sectorAt(under(x, y, REACH, (q) => !!sectorAt(q)))?.i ?? from);
-  d.way = way.length ? way : [from]; // no way there
   redraw();
 };
 
@@ -92,11 +80,9 @@ cv.addEventListener('pointerdown', (e) => {
     setDrag({ kind: 'pinch', from: p, p });
     return;
   }
-  const hit = under(e.clientX, e.clientY, REACH, gunners ? isFoe : undefined),
+  const hit = under(e.clientX, e.clientY, 20),
     own = !!hit && 'ids' in hit && hit.side === 'us' && !e.button,
-    sector = sectorAt(hit),
-    lends = !!sector && G.front.posts[sector.i].us > 0 && !e.button && !e.shiftKey,
-    kind = own ? 'order' : lends ? 'lend' : e.button === 2 || e.shiftKey ? 'pan' : 'turn';
+    kind = own ? 'order' : e.button === 2 || e.shiftKey ? 'pan' : 'turn';
   const about = kind === 'turn' ? origin() : undefined;
   setDrag({
     kind,
@@ -105,6 +91,7 @@ cv.addEventListener('pointerdown', (e) => {
     x0: e.clientX,
     y0: e.clientY,
     button: e.button,
+    t: performance.now(),
     hit,
     moved: false,
     ids: !own ? [] : hit.on && !e.shiftKey && hit.ids.every((i) => G.sel.includes(i)) ? G.sel.slice() : hit.ids,
@@ -112,6 +99,7 @@ cv.addEventListener('pointerdown', (e) => {
     about,
     held: about && facing(about),
   });
+  if (about) setTimeout(redraw, HOLD + 10); // the ball comes up
   redraw();
 });
 cv.addEventListener('pointermove', (e) => {
@@ -119,11 +107,9 @@ cv.addEventListener('pointermove', (e) => {
     y = e.clientY;
   if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [x, y]);
   if (!drag) {
-    const on = under(x, y, REACH);
     setHover(e.pointerType === 'mouse' ? [x, y] : null);
-    if (!same(on, over) || gunners) redraw();
-    over = on;
-    cv.style.cursor = on ? 'pointer' : 'grab';
+    if (cam.d > 4) redraw();
+    cv.style.cursor = under(x, y, 14) ? 'pointer' : 'grab';
     return;
   }
   if (drag.kind === 'pinch') {
@@ -136,7 +122,6 @@ cv.addEventListener('pointermove', (e) => {
     dy = y - drag.y;
   Object.assign(drag, { moved: true, x, y });
   if (drag.kind === 'order') aim(drag, e);
-  else if (drag.kind === 'lend') lend(drag, x, y);
   else if (drag.kind === 'pan') pan(dx, dy);
   else turn(dx, dy, drag.about);
 });
@@ -148,24 +133,14 @@ const lift = (e: PointerEvent) => {
   setDrag(null);
   redraw();
   if (!d || d.kind === 'pinch' || e.type === 'pointercancel') return;
-  let h = d.hit;
+  const h = d.hit;
   if (d.moved) {
-    if (d.way) dispatch(G.front, 'us', d.way[0], d.way.at(-1)!, G.t);
     if (d.to) give(d.ids.map((i) => G.ships[i]).filter(alive), d.to);
     return;
   }
-  if (gunners) {
-    if (!d.button && h && 'ids' in h)
-      fireOn(
-        gunners.map((i) => G.ships[i]),
-        h.ids,
-      );
-    return setGunners(null);
-  }
   if (d.button) return d.button === 2 ? look(null) : undefined;
   const twice = last && now - last.t < 380 && Math.hypot(d.x0 - last.x, d.y0 - last.y) < 14;
-  if (twice) h = last!.hit; // both clicks of a double-click mean the same thing, even if it has moved
-  last = twice ? null : { t: now, x: d.x0, y: d.y0, hit: h };
+  last = twice ? null : { t: now, x: d.x0, y: d.y0 };
   if (!h) {
     if (!e.shiftKey) look(null);
   } else if ('ids' in h) {
@@ -174,11 +149,6 @@ const lift = (e: PointerEvent) => {
   } else if (twice) flyBody(h.b);
   else look(h.b);
 };
-cv.addEventListener('pointerleave', () => {
-  setHover(null);
-  over = null;
-  redraw();
-});
 cv.addEventListener('pointerup', lift);
 cv.addEventListener('pointercancel', lift);
 cv.addEventListener('contextmenu', (e) => e.preventDefault());

@@ -1,4 +1,3 @@
-import { setGunners } from './drag.ts';
 import { panel } from './hud.ts';
 import { cam, detach, home } from '../view/camera.ts';
 import { flyBody, flyOut, flyShips, visit } from '../view/flight.ts';
@@ -6,9 +5,8 @@ import { redraw } from '../view/stage.ts';
 import { alive, FLEETS, G } from '../war/fleets.ts';
 import { chosen } from '../war/names.ts';
 
-// the view only follows what is selected, and only what is selected can be choosing a target
+// the view only follows what is selected
 const letGo = () => {
-  setGunners(null);
   const { b, ships, fix } = cam.at;
   if (fix && !(ships ? ships.some((i) => G.sel.includes(i)) : b === G.look)) detach();
 };
@@ -42,7 +40,7 @@ export const nextFleet = () => {
   flyShips(l);
 };
 
-// with nothing selected, back to the middle of the planet, system, sector or galaxy you are in
+// with nothing selected, back to the middle of the planet, system, cluster or galaxy you are in
 export const flyChosen = () => {
   const { g, s, p } = home(),
     here = p || s || g;

@@ -1,9 +1,6 @@
-import { withdraw } from './actions.ts';
-import { alive, G, GOAL, type Ship } from './fleets.ts';
-import { passed } from './front.ts';
-import { BODY, isStar, PLANETS, type Side } from './galaxy.ts';
-import { follow, lost, think, took, won } from './pitches.ts';
-import { inReach, linesOf, starOf, TAKES, wither } from './groups.ts';
+import { len, sub } from '../maths.ts';
+import { alive, centre, FLEETS, G, GOAL, send, type Ship } from './fleets.ts';
+import { BODY, isStar, type Planet, PLANETS, type Side, where } from './galaxy.ts';
 
 type Sides = Record<Side, Ship[]>;
 
@@ -17,7 +14,6 @@ export const step = (dt: number) => {
     if (s.mv && t >= s.mv.t1) s.mv = null;
     if (!s.mv && s.loc.b) (here[s.loc.b] ??= { us: [], them: [] })[s.side].push(s);
   }
-  const lines = { us: linesOf('us'), them: linesOf('them') };
   for (const id in here) {
     const { us, them } = here[id],
       b = BODY[id];
@@ -28,11 +24,9 @@ export const step = (dt: number) => {
         [them, us],
       ])
         for (const s of a) {
-          const told = o.filter((x) => s.aim?.includes(x.id) && alive(x)),
-            from = told.length ? told : o;
           let q = G.ships[s.tg];
-          if (!q || !alive(q) || !from.includes(q)) {
-            q = from[Math.floor(Math.random() * from.length)];
+          if (!q || !alive(q) || q.mv || q.loc.b !== id) {
+            q = o[Math.floor(Math.random() * o.length)];
             s.tg = q.id;
           }
           q.hull -= dt * (1 + Math.random() * 4);
@@ -41,34 +35,28 @@ export const step = (dt: number) => {
         if (s.hull <= 0) {
           s.hull = 0;
           s.mv = null;
-          lost(s.fleet);
         }
     } else {
       const side: Side = us.length ? 'us' : 'them',
         l = us.length ? us : them;
-      const fed = inReach(side, lines[side], starOf(id));
       l.forEach((s) => {
         s.tg = -1;
         if (G.own[id] === side) s.hull = Math.min(100, s.hull + dt);
       });
-      if (!isStar(b) && fed && G.own[id] !== side) {
+      if (!isStar(b) && G.own[id] !== side) {
         const h = (G.hold[id] ??= { side, h: 0 });
         if (h.side !== side) Object.assign(h, { side, h: 0 });
         h.h += dt;
-        if (h.h >= TAKES(side, starOf(id))) {
+        if (h.h >= 12) {
           G.own[id] = side;
           delete G.hold[id];
-          took(id, side);
         }
       }
     }
   }
-  wither(lines);
-  withdraw();
   for (const id in G.fights) {
     const h = here[id];
     if (h && h.us.length && h.them.length) continue;
-    for (const side of ['us', 'them'] as const) if (h?.[side].length) won(id, side);
     delete G.fights[id];
     delete G.skip[id];
     for (const s of G.ships) s.tg = -1;
@@ -80,10 +68,29 @@ export const step = (dt: number) => {
       o = n('them');
     if (!a || !o || held('us') || held('them')) G.over = !o || held('us') ? 'won' : 'lost';
   }
-  if (Math.floor(t / 2) > Math.floor((t - dt) / 2)) follow(); // every other hour is enough
-  passed(G.front, t);
   if (t > G.ai) {
-    G.ai = t + 24 * (2 + Math.random() * 3);
-    think();
+    G.ai = t + 50 + Math.random() * 50;
+    enemy(here);
   }
+};
+
+// the enemy is deliberately simple: an idle fleet goes for the nearest world it does not hold and is not outnumbered at
+const enemy = (here: Record<string, Sides>) => {
+  const t = G.t,
+    idle = FLEETS.filter((f) => f.side === 'them')
+      .map((f) => G.ships.filter((s) => s.fleet === f.id && alive(s)))
+      .filter((l) => l.length && l.every((s) => !s.mv && !(s.loc.b && G.fights[s.loc.b])));
+  if (!idle.length) return;
+  const l = idle[Math.floor(Math.random() * idle.length)],
+    c = centre(l, t),
+    pow = l.reduce((a, s) => a + s.hull, 0);
+  if (pow < l.length * 60) return;
+  const pick = PLANETS.filter((p) => G.own[p.id] !== 'them' && !G.ships.some((s) => s.side === 'them' && alive(s) && s.loc.b === p.id))
+    .map((p): [Planet, number] => {
+      const d = (here[p.id]?.us || []).reduce((a, s) => a + s.hull, 0);
+      return [p, len(sub(where(p.id, t), c)) * (0.8 + Math.random() * 0.5) + (d > pow ? 99 : 0)];
+    })
+    .sort((a, b) => a[1] - b[1])[0];
+  if (!pick || pick[1] > 90) return;
+  send(l, { b: pick[0].id });
 };

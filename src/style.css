@@ -3,7 +3,6 @@
   --ui: #ff5a00;
   --names: #fff;
   --bg: #000;
-  --us: #00f5a0;
   --them: #ff1230;
   --dim: color-mix(in srgb, var(--names) 60%, var(--bg));
 }
@@ -74,6 +73,10 @@ canvas:focus-visible {
   touch-action: none;
   cursor: grab;
 }
+#time,
+#spd button {
+  background: var(--bg);
+}
 #top {
   position: absolute;
   top: 8px;
@@ -82,27 +85,9 @@ canvas:focus-visible {
   text-align: center;
   white-space: nowrap;
 }
-#clock {
-  padding: 2px 8px;
-}
 #time {
   font-weight: 700;
-}
-#now {
-  margin-left: 10px;
-  color: var(--dim);
-}
-#now.paused {
-  color: var(--ui);
-}
-/* the speeds are there when you reach for them */
-#spd {
-  visibility: hidden;
-}
-#top:hover #spd,
-#top:has(:focus-visible) #spd,
-#clock[aria-expanded='true'] + #spd {
-  visibility: visible;
+  padding: 0 8px;
 }
 #spd {
   display: flex;
@@ -150,220 +135,23 @@ canvas:focus-visible {
   font-size: 18px;
   font-weight: 700;
 }
-.hulls {
+#hulls {
   display: grid;
   grid-template-columns: auto auto;
   gap: 3px 10px;
+  margin-top: 6px;
   font-size: 14px;
   width: max-content;
   align-items: center;
 }
-.hulls i {
+#hulls i {
   display: flex;
   gap: 4px;
 }
-.hulls b {
+#hulls b {
   width: 26px;
   height: 4px;
   background: linear-gradient(90deg, currentColor var(--h), #3a3a3a var(--h));
-}
-.acts button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 0;
-  color: var(--names);
-  pointer-events: auto;
-  white-space: nowrap;
-}
-.acts kbd {
-  font: inherit;
-  color: var(--ui);
-}
-.acts button:hover {
-  color: var(--ui);
-}
-.acts button:disabled,
-.acts button:disabled kbd {
-  color: color-mix(in srgb, var(--names) 38%, var(--bg));
-  cursor: default;
-}
-/* a standing order, and whether it is given */
-.acts [aria-pressed]::after {
-  content: '';
-  width: 9px;
-  height: 9px;
-  border: 1.5px solid currentColor;
-}
-.acts [aria-pressed='true']::after {
-  background: var(--ui);
-  border-color: var(--ui);
-}
-.acts {
-  margin-top: 8px;
-  font-size: 14px;
-}
-#hulls {
-  margin-top: 6px;
-}
-/* a window for each fleet. Only one is open, so the picture takes what height is left */
-#fleets:not(:has(> :not([hidden]))) {
-  display: none;
-}
-#fleets {
-  --h: min(300px, 100vh - 600px);
-  position: absolute;
-  top: 14px;
-  right: 16px;
-  width: 303px;
-  background: var(--bg);
-  border: 1.5px solid var(--ui);
-}
-#fleets > :not([hidden]) ~ :not([hidden]),
-#call > * + *,
-#choices button + button {
-  border-top: 1.5px solid var(--ui);
-}
-.bar {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  width: 100%;
-  padding: 5px 12px;
-}
-.bar span {
-  flex: 1;
-  color: var(--dim);
-  font-size: 14px;
-  text-align: right;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.bar b {
-  white-space: nowrap;
-}
-.bar svg {
-  display: none;
-  width: 16px;
-  fill: none;
-  stroke: var(--us);
-  stroke-width: 1.6;
-}
-.bar.calling svg {
-  display: block;
-}
-.bar[aria-expanded='true'] b {
-  color: var(--ui);
-}
-#feed {
-  display: block;
-  width: 100%;
-  height: var(--h);
-  padding: 0;
-  background: var(--ui);
-  overflow: hidden;
-}
-/* the drawings are 320 wide. The mouth's window starts 240 down, and the two overlap by a pixel to hide the join */
-#head {
-  --u: calc(var(--h) * 0.66 / 320);
-  position: relative;
-  display: block;
-  width: calc(320 * var(--u));
-  height: 100%;
-  margin: 0 auto;
-  top: calc(var(--h) * 0.045);
-}
-#head.nod {
-  top: calc(var(--h) * 0.055);
-}
-#eyes,
-#mouth {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-}
-#eyes {
-  height: calc(240 * var(--u) + 1px);
-  overflow: hidden;
-}
-#mouth {
-  clip-path: inset(calc(240 * var(--u)) 0 -100px);
-}
-#head img {
-  display: block;
-  width: 100%;
-}
-#talk,
-#crew {
-  padding: 7px 12px;
-}
-#talk p {
-  margin: 0;
-}
-#cwho {
-  color: var(--dim);
-}
-#crew .hulls {
-  width: auto;
-  justify-content: space-between;
-}
-#chulls {
-  color: var(--us);
-}
-#chulls span {
-  color: var(--names);
-}
-#morale {
-  margin-bottom: 3px;
-}
-#morale b {
-  width: 116px;
-}
-#choices button {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0 10px;
-  width: 100%;
-  padding: 4px 12px;
-  text-align: left;
-}
-#choices i,
-#choices b {
-  font-style: normal;
-  font-weight: 400;
-  font-size: 14px;
-  color: var(--dim);
-}
-#choices i {
-  grid-row: 2;
-  grid-column: 1/3;
-}
-/* the plan it follows now */
-#choices [aria-pressed='true'] {
-  color: var(--ui);
-  font-weight: 700;
-}
-#choices button:disabled,
-#choices button:disabled * {
-  color: color-mix(in srgb, var(--names) 38%, var(--bg));
-  cursor: default;
-}
-/* enemy ships there, marked as they are on the map */
-#choices b {
-  grid-row: 1;
-  grid-column: 2;
-  color: var(--them);
-}
-#choices .foes b::before {
-  content: '';
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 5px;
-  border: 2px solid var(--them);
-  border-radius: 50%;
 }
 #end {
   position: absolute;
@@ -388,42 +176,14 @@ canvas:focus-visible {
 #end button:hover {
   color: var(--names);
 }
-#flat {
-  position: absolute;
-  right: 40px;
-  bottom: 8px;
-  color: var(--dim);
-}
-#flat kbd {
-  font: inherit;
-  color: var(--ui);
-  margin-right: 8px;
-}
-#flat[aria-pressed='true'] {
-  color: var(--names);
-}
-#opts:not([hidden]) ~ #flat,
-#flat:has(~ #opts:not([hidden])) {
-  display: none;
-}
-#more {
-  position: absolute;
-  right: 11px;
-  bottom: 6px;
-  color: var(--dim);
-  font-size: 20px;
-  line-height: 1;
-}
-#more[aria-expanded='true'] {
-  color: var(--ui);
-}
 #opts {
   position: absolute;
-  right: 40px;
+  right: 11px;
   bottom: 8px;
   color: var(--dim);
 }
 #opts button:hover,
+#opts [aria-pressed='true'],
 #opts [aria-expanded='true'] {
   color: var(--ui);
 }
@@ -601,13 +361,8 @@ canvas:focus-visible {
   font-size: 14px;
   touch-action: none;
 }
-#ball #level {
-  opacity: 0;
-}
-#ball.on #level {
-  opacity: 1;
-}
 #level {
+  background: var(--bg);
   padding: 0 4px;
   line-height: 1.2;
 }
@@ -622,52 +377,5 @@ canvas:focus-visible {
 @media (max-width: 760px) {
   #sel {
     bottom: 48px;
-  }
-}
-@media (max-width: 760px) {
-  #fleets {
-    top: 104px;
-    left: 10px;
-    right: 10px;
-    width: auto;
-    display: flex;
-    flex-wrap: wrap;
-  }
-  .bar {
-    flex: 1 0 0;
-    width: auto;
-    padding: 8px 6px;
-    justify-content: center;
-    font-size: 14px;
-  }
-  .bar span {
-    display: none;
-  }
-  #fleets > .bar {
-    border-top: 0;
-  }
-  #call {
-    order: 1;
-    width: 100%;
-  }
-}
-/* where there is little room the picture goes beside the words, and the hulls are left to the selection */
-@media (max-width: 760px), (max-height: 740px) {
-  #fleets {
-    --h: 128px;
-  }
-  #call:not([hidden]) {
-    display: grid;
-    grid-template-columns: 128px 1fr;
-  }
-  #talk {
-    border-left: 1.5px solid var(--ui);
-  }
-  #chulls {
-    display: none;
-  }
-  #crew,
-  #choices {
-    grid-column: 1/3;
   }
 }

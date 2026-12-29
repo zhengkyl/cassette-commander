@@ -4,16 +4,16 @@ import { still } from '../page.ts';
 import {
   type Anchor,
   cam,
-  EDGE,
   eye,
   FAR,
   fly,
+  home,
   lookAt,
   loose,
   mapped,
   onBody,
-  OUT,
   onShips,
+  OUT,
   setFlight,
   spotOf,
   stopPush,
@@ -21,7 +21,7 @@ import {
 import { redraw } from './stage.ts';
 import { centre, G, posOf, type Ship } from '../war/fleets.ts';
 import { BODY, isStar } from '../war/galaxy.ts';
-import { linkOf, LINKS, MIDDLE, nearestSector, sectorOf, SECTORS } from '../war/milkyway.ts';
+import { MIDDLE, sectorOf } from '../war/milkyway.ts';
 
 export const goTo = (at: Anchor, d: number, quick?: boolean, facing?: Vec) => {
   const from = loose(eye),
@@ -68,6 +68,7 @@ export const flying = (dt: number) => {
   redraw();
 };
 
+// the way you look now, but that far down
 const tilted = (down: number) => {
   const [x, y] = unit([cam.V[0], cam.V[1], 0]);
   return unit([x, y, -down]);
@@ -77,14 +78,7 @@ const tilted = (down: number) => {
 const beside = (id: string) => (sectorOf(id) ? FAR : isStar(BODY[id]) ? 4.3 : 0.2);
 // off the map, a place is seen from the side again
 export const visit = (id: string) => goTo({ b: id, p: [0, 0, 0] }, beside(id), false, mapped() ? tilted(0.45) : undefined);
-// a gate leads to the sector beyond it. From out in the galaxy that is the nearer end of the link
-const beyond = (link: number) => {
-  const { a, b } = LINKS[link],
-    here = nearestSector(eye).i;
-  return SECTORS[cam.d < EDGE ? (a === here ? b : a) : len(sub(SECTORS[a].at, eye)) < len(sub(SECTORS[b].at, eye)) ? a : b].id;
-};
-export const flyBody = (id: string): void =>
-  linkOf(id) >= 0 ? visit(beyond(linkOf(id))) : sectorOf(id) || isStar(BODY[id]) ? visit(id) : goTo(onBody(id), beside(id));
+export const flyBody = (id: string) => (sectorOf(id) || isStar(BODY[id]) ? visit(id) : goTo(onBody(id), beside(id)));
 export const flyShips = (list: Ship[]) => {
   const c = centre(list, G.t),
     wide = Math.max(...list.map((s) => len(sub(posOf(s, G.t), c))));
@@ -93,5 +87,13 @@ export const flyShips = (list: Ship[]) => {
 
 // the galaxy is flat, so it is shown from well above
 export const flyOut = () => goTo({ b: null, p: MIDDLE }, OUT, false, tilted(1.15));
-// straight down on it, with the sector you play in at the bottom, or back
+// straight down on it, with the cluster you play in at the bottom, or back
 export const flyMap = () => (mapped() ? flyOut() : goTo({ b: null, p: MIDDLE }, OUT, false, unit([0, 0.1, -1])));
+
+// from a planet or a fleet to its system, from a system to the cluster, and from the cluster to the galaxy
+export const back = () => {
+  const { g, s } = home();
+  if (s && cam.d < 2) visit(s.id);
+  else if (g && cam.d < FAR * 0.9) visit(g.id);
+  else flyOut();
+};

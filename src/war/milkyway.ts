@@ -1,8 +1,7 @@
 // ---------- the galaxy: a disc of sectors joined by jump gates. The sector you play in is the first, and sits where the Sun does.
 // The arms and the bar follow the real ones. Sectors are still drawn far too big, or there would be nothing between them and a star
 import { add, len, mul, sub, TAU, type Vec } from '../maths.ts';
-import { TEXT } from '../text.ts';
-import type { Side } from './galaxy.ts';
+import { CREATURES, linksOf, starsOf } from './creatures.ts';
 import { fits, linksFor } from './links.ts';
 
 export const KPC = 1000, // units of length to a kiloparsec
@@ -16,7 +15,7 @@ export interface Sector {
   name: string;
   at: Vec;
   stars: Vec[]; // where they are, from its middle
-  side: Side | ''; // who holds it when the war begins
+  bones: [number, number][]; // which of them are linked
 }
 
 // its own dice, so that the sector you play in stays as it is
@@ -28,7 +27,7 @@ const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296,
 const disc = (b: number, r: number, z = 0): Vec => add(MIDDLE, [-Math.sin(b) * r * KPC, -Math.cos(b) * r * KPC, z * KPC]);
 const DEG = TAU / 360;
 
-// where each arm crosses a known point, and how steeply it winds, from maps of the galaxy's masers. In the order of text.json
+// where each arm crosses a known point, and how steeply it winds, from maps of the galaxy's masers. In the order of ARMS
 const WINDS = [
     [18, 4.46, 9.1],
     [23, 4.91, 12.5],
@@ -44,7 +43,8 @@ const aside = (arm: number, r: number, b: number) => {
   const off = b - along(arm, r);
   return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) * r * Math.sin(WINDS[arm][2] * DEG);
 };
-export const ARMS = [12.6, 11.4, 9.6, 12.4].map((r, i) => ({ name: TEXT.galaxy.arms[i], at: disc(along(i, r), r) }));
+const ARM = ['[Norma Arm]', '[Scutum-Centaurus Arm]', '[Sagittarius Arm]', '[Perseus Arm]'];
+export const ARMS = [11.5, 11.4, 9.6, 12.4].map((r, i) => ({ name: ARM[i], at: disc(along(i, r), r) }));
 
 // how thick with stars the disc is at a point, 0 to 1
 export const thickness = (x: number, y: number) => {
@@ -79,18 +79,17 @@ for (let apart = 1.15 * KPC; spots.length < COUNT; apart *= 0.9995) {
     p = disc(b, r, bell() * 0.13);
   if (r > 2.2 && fits(r, nearestArm(r, b).off) && spots.every((q) => len(sub(p, q)) > apart)) spots.push(p);
 }
-const holder = ([x, y]: Vec): Side | '' => {
-  const lean = x + 1100 * Math.sin(y / 2600);
-  return Math.abs(x) > 11500 ? '' : lean < 700 ? 'us' : 'them';
-};
 export const SECTORS: Sector[] = spots.map((at, i) => ({
   id: 'g' + i,
   i,
-  name: i ? TEXT.galaxy.sector.replace('{n}', String(i + 1)) : TEXT.galaxy.home,
+  name: `[Sector ${i + 1}]`,
   at,
   stars: Array.from({ length: 14 }, () => mul([bell(), bell(), bell()], WIDE / 1.2)),
-  side: holder(at),
+  bones: [],
 }));
+// the sector you play in is the first creature, and those closest to it the others
+const close = SECTORS.slice().sort((a, b) => len(a.at) - len(b.at));
+CREATURES.forEach((c, i) => Object.assign(close[i], { name: c.name, stars: starsOf(c), bones: linksOf(c) }));
 export const sectorOf = (id: string | null | undefined) => (id?.[0] === 'g' ? SECTORS[Number(id.slice(1))] : undefined);
 export const nearestSector = (p: Vec) => SECTORS.reduce((a, b) => (len(sub(p, b.at)) < len(sub(p, a.at)) ? b : a));
 
@@ -103,35 +102,20 @@ export const LINKS = linksFor({
   round: flat.map(({ b }) => b),
   arm: flat.map(({ r, b }) => nearestArm(r, b).arm),
 });
-// the gates of each sector: the link they are on, and the sector they lead to
-export const NEXT = every.map((i) => LINKS.flatMap(({ a, b }, link) => (a === i ? [{ link, to: b }] : b === i ? [{ link, to: a }] : [])));
-export const linkOf = (id: string | null | undefined) => (id?.[0] === 'l' ? Number(id.slice(1)) : -1);
+const NEXT = every.map((i) => LINKS.flatMap(({ a, b }) => (a === i ? [b] : b === i ? [a] : []))); // where the gates of each lead
 
-// how many jumps away every sector is, through sectors that are `open` and gates that `work`, and the one before it on the way
-export const reach = (from: number, open: (i: number) => boolean, work: (link: number) => boolean) => {
+// how many jumps away every sector is
+export const jumps = (from: number) => {
   const far = every.map(() => Infinity),
-    back: number[] = [],
     queue = [from];
   far[from] = 0;
-  for (const i of queue) {
-    if (i !== from && !open(i)) continue;
-    for (const { link, to } of NEXT[i])
-      if (far[to] === Infinity && work(link)) {
+  for (const i of queue)
+    for (const to of NEXT[i])
+      if (far[to] === Infinity) {
         far[to] = far[i] + 1;
-        back[to] = i;
         queue.push(to);
       }
-  }
-  return { far, back };
-};
-
-// the way with the fewest jumps, both ends included. Empty if there is none
-export const route = (from: number, to: number, ...how: [open: (i: number) => boolean, work: (link: number) => boolean]): number[] => {
-  const { far, back } = reach(from, ...how);
-  if (far[to] === Infinity) return [];
-  const way = [to];
-  while (way[0] !== from) way.unshift(back[way[0]]);
-  return way;
+  return far;
 };
 
 // ---------- the stars of the disc, as x, y, z one after another

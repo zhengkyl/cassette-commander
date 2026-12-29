@@ -3,37 +3,32 @@ import assert from 'node:assert/strict';
 import test, { after, before } from 'node:test';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright';
 import { build, createServer, preview, type PreviewServer, type ViteDevServer } from 'vite';
-import { TEXT } from '../src/text.ts';
 
 // the dev server hands out each module once, so a test can import the very ones the game is running on
 type Game = typeof import('../src/view/camera.ts') &
   typeof import('../src/view/flight.ts') &
   typeof import('../src/view/marks.ts') &
   typeof import('../src/view/mesh.ts') &
+  typeof import('../src/view/stage.ts') &
   typeof import('../src/war/fleets.ts') &
   typeof import('../src/war/galaxy.ts') &
   typeof import('../src/war/milkyway.ts') &
   typeof import('../src/settings.ts') &
   typeof import('../src/ui/clock.ts') &
-  typeof import('../src/ui/drag.ts') &
-  typeof import('../src/ui/face.ts') &
-  typeof import('../src/ui/selection.ts') &
-  typeof import('../src/war/time.ts');
+  typeof import('../src/ui/drag.ts');
 declare const game: Game;
 const MODULES = [
   'view/camera',
   'view/flight',
   'view/marks',
   'view/mesh',
+  'view/stage',
+  'ui/drag',
   'war/fleets',
   'war/galaxy',
   'war/milkyway',
   'settings',
   'ui/clock',
-  'ui/drag',
-  'ui/face',
-  'ui/selection',
-  'war/time',
 ].map((m) => `/src/${m}.ts`);
 
 let browser: Browser, server: ViteDevServer, site: PreviewServer;
@@ -80,7 +75,7 @@ test('it starts, draws and logs no errors at every zoom level', async () => {
       for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 60) n++;
       return n;
     });
-    // out at the whole galaxy the stars are on a canvas of their own, and only the first sector's name is on this one
+    // the stars of the galaxy are on a canvas of their own, and only the name of your sector is on this one
     assert.ok(lit > (at ? 2000 : 500), `${at}: only ${lit} pixels drawn`);
   }
   assert.deepEqual(errors, []);
@@ -180,11 +175,10 @@ test('the wheel keeps what is under the pointer there', async () => {
   const { page, frames } = await open();
   await page.evaluate(() => game.pan(30, 10));
   await frames();
-  // the nearest star that is well inside the window, with no fleet near it to take its place
+  // the nearest star that is well inside the window
   const star = await page.evaluate(() => {
     const all = game.STARS.map((s) => ({ id: s.id, q: game.see(s.at)! })).filter(
-      ({ q }) =>
-        q && q[0] > 200 && q[0] < 1080 && q[1] > 150 && q[1] < 650 && game.groups.every((o) => Math.hypot(o.x - q[0], o.y - q[1]) > 80),
+      ({ q }) => q && q[0] > 200 && q[0] < 1080 && q[1] > 150 && q[1] < 650,
     );
     return all.sort((a, b) => a.q[3] - b.q[3])[0];
   });
@@ -195,6 +189,48 @@ test('the wheel keeps what is under the pointer there', async () => {
     const now = await page.evaluate((id) => game.see((game.BODY[id] as import('../src/war/galaxy.ts').Star).at)!.slice(0, 2), star.id);
     near(now, star.q, 1, 'the star under the pointer');
   }
+});
+
+test('the ball shows for a drag or a hold, but not for a click', async () => {
+  const { page } = await open();
+  const [x, y] = await empty(page);
+  const shown = () => page.evaluate(() => !!game.turning());
+  await page.evaluate(() => {
+    (globalThis as any).atPress = undefined;
+    addEventListener('pointerdown', () => ((globalThis as any).atPress = !!game.turning()));
+  });
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  assert.equal(await page.evaluate(() => (globalThis as any).atPress), false, 'on pressing');
+  await page.waitForTimeout(300);
+  assert.ok(await shown(), 'after a hold');
+  await page.mouse.up();
+  assert.ok(!(await shown()), 'after letting go');
+  await page.mouse.down();
+  await page.mouse.move(x + 20, y);
+  assert.ok(await shown(), 'on a drag');
+  await page.mouse.up();
+});
+
+test('with nothing selected, the wheel over nothing zooms on the spot the pointer is on', async () => {
+  const { page, frames } = await open();
+  const [x, y] = await empty(page);
+  const spot = () =>
+    page.evaluate(([x, y]) => {
+      const { cx, cy, F } = game,
+        m = game.cam.d / F;
+      return [0, 1, 2].map((i) => game.eye[i] + game.R[i] * (x - cx) * m + game.U[i] * (cy - y) * m);
+    }, [x, y]);
+  const start = await spot(),
+    d = await page.evaluate(() => game.cam.d);
+  await page.mouse.move(x, y);
+  for (const wheel of [-240, 240]) {
+    await page.mouse.wheel(0, wheel);
+    await frames();
+    const at = await page.evaluate((p) => game.see(p as [number, number, number])!, start);
+    near(at, [x, y], 0.5, 'the spot under the pointer');
+  }
+  assert.ok(Math.abs((await page.evaluate(() => game.cam.d)) - d) < 1e-6);
 });
 
 test('the horizon levels to a system, or stays with the cluster', async () => {
@@ -213,7 +249,7 @@ test('zooming never changes the shape of the gravity mesh', async () => {
   const { page, frames } = await open();
   const depths = () =>
     page.evaluate(() => {
-      const h = game.press(game.STARS[0], game.floor(game.STARS[0]), game.G.t);
+      const h = game.press(game.STARS[0], game.G.t);
       return [h(0, 0), h(0.3, 0.1), h(1, 1)];
     });
   await page.evaluate(() => game.goTo(game.onBody('s0'), 5));
@@ -221,46 +257,7 @@ test('zooming never changes the shape of the gravity mesh', async () => {
   const far = await depths();
   await page.evaluate(() => game.goTo(game.onBody('p0-1'), 0.1));
   await frames();
-  (await depths()).forEach((x, i) => assert.ok(Math.abs(x - far[i]) < 1e-6));
-});
-
-test('the gravity mesh lies level with the horizon, however it is rolled', async () => {
-  const { page, frames } = await open();
-  await page.evaluate(() => game.goTo(game.onBody('p0-1'), 0.2));
-  for (const set of [() => game.setLevel('Cluster'), () => game.roll(0.7), () => game.roll(1.4), () => game.setLevel('Auto')]) {
-    await page.evaluate(set);
-    await frames();
-    const [n, up, gap] = await page.evaluate(() => {
-      const f = game.floor(game.STARS[0]),
-        o = f.at.map((x, i) => game.eye[i] - x);
-      return [f.n, game.cam.n, o[0] * f.n[0] + o[1] * f.n[1] + o[2] * f.n[2]] as const;
-    });
-    n.forEach((x, i) => assert.ok(Math.abs(x - up[i]) < 1e-6));
-    assert.ok(Math.abs(gap) < 1e-6, 'the mesh is under the planet');
-  }
-});
-
-test('the ball follows the pointer: across it turns, by its edge it rolls', async () => {
-  const { page, frames } = await open();
-  await page.evaluate(() => game.visit('s0'));
-  await frames();
-  const box = (await page.locator('#ball').boundingBox())!,
-    [x, y] = [box.x + box.width / 2, box.y + 46];
-  // a direction in space, as the ball shows it: right and up from its middle
-  const facing = (p: number[]) => page.evaluate((p) => [game.R, game.U].map((a) => a[0] * p[0] + a[1] * p[1] + a[2] * p[2]), p),
-    drag = async (x0: number, y0: number, x1: number, y1: number) => {
-      await page.mouse.move(x + x0, y + y0);
-      await page.mouse.down();
-      await page.mouse.move(x + x1, y + y1, { steps: 8 });
-      await page.mouse.up();
-      await frames();
-    };
-  const front = await page.evaluate(() => game.V.map((v) => -v));
-  await drag(0, 0, 12, 0);
-  assert.ok((await facing(front))[0] > 0.2, 'the front of the ball goes right with the pointer');
-  const top = await page.evaluate(() => [...game.U]);
-  await drag(0, -27, 19, -19);
-  near(await facing(top), [Math.SQRT1_2, Math.SQRT1_2], 0.12, 'the top of the ball');
+  assert.deepEqual(await depths(), far);
 });
 
 test('dragging a fleet onto a star sends it there', async () => {
@@ -286,7 +283,7 @@ test('dragging a fleet onto a star sends it there', async () => {
   }
 });
 
-test('F with nothing selected centers the planet, system, sector or galaxy you are in', async () => {
+test('F with nothing selected centers the planet, system, cluster or galaxy you are in', async () => {
   const { page, frames } = await open();
   const far: Record<string, number> = { g0: 62, s0: 4.3, 'p0-1': 0.2 };
   for (const id of [null, 'g0', 's0', 'p0-1']) {
@@ -352,7 +349,9 @@ test('an order can reach a world that was off screen, by zooming while dragging'
       await frames();
     }
   };
-  await wheel(240, () => page.evaluate(() => game.cam.d > 55));
+  // but not out of the cluster, where there is nowhere to send it
+  await wheel(240, () => Promise.resolve(false));
+  assert.ok((await page.evaluate(() => game.cam.d)) < 81);
   // a star in plain sight, which was off screen before
   const star = await page.evaluate((from) => {
     const home = game.G.ships[from.ids[0]].loc.b!.split('-')[0].slice(1);
@@ -374,180 +373,10 @@ test('an order can reach a world that was off screen, by zooming while dragging'
   );
 });
 
-test('actions are listed for your own selected ships, and answer to clicks and keys', async () => {
-  const { page, frames } = await open();
-  const list = () => page.$$eval('#acts button', (l) => l.filter((b) => b.checkVisibility()).map((b) => (b as HTMLElement).dataset.a)),
-    on = () => page.getAttribute('[data-a=withdraw]', 'aria-pressed');
-  assert.deepEqual(await list(), []);
-  await page.keyboard.press('Tab');
-  await frames();
-  assert.deepEqual(await list(), ['stop', 'withdraw', 'gather', 'target']);
-  await page.keyboard.press('w');
-  await frames();
-  assert.equal(await on(), 'true');
-  await page.click('[data-a=withdraw]');
-  await frames();
-  assert.equal(await on(), 'false');
-  await page.evaluate(() => game.pick(game.G.ships.filter((s) => s.side === 'them').map((s) => s.id)));
-  await frames();
-  assert.deepEqual(await list(), []);
-});
-
-test('a target is chosen by pressing T and clicking an enemy, and Escape only cancels the choosing', async () => {
-  const { page, frames } = await open();
-  const plan = await page.evaluate(() => {
-    const l = game.G.ships.filter((s) => s.fleet === 0);
-    game.G.ai = Infinity;
-    game.send(l, { b: 'p11-1' });
-    for (let i = 0; i < 4000 && !game.G.fights['p11-1']; i++) game.step(0.5);
-    game.pick(l.map((s) => s.id));
-    game.visit('p11-1');
-    return l.map((s) => s.id);
-  });
-  await frames();
-  const foe = await page.evaluate(() => game.groups.find((q) => q.side === 'them' && game.G.ships[q.ids[0]].loc.b === 'p11-1')!),
-    aims = () => page.evaluate((l) => l.map((i) => game.G.ships[i].aim), plan);
-  await page.keyboard.press('t');
-  await page.keyboard.press('Escape');
-  await page.mouse.move(foe.x, foe.y);
-  await page.keyboard.press('t');
-  await page.mouse.click(foe.x, foe.y);
-  await frames();
-  for (const a of await aims()) assert.deepEqual(a, foe.ids);
-  assert.deepEqual(await page.evaluate(() => game.G.sel), plan);
-});
-
-test('a fleet calling in slows time, shows where each choice leads, and goes where it is told', async () => {
-  const { page, errors, frames } = await open();
-  await page.evaluate(() => {
-    game.G.calls = [];
-    game.speed(4);
-    game.G.calls = [0];
-  });
-  // it only shows a line until you press it
-  await page.click('.bar.calling');
-  await page.waitForSelector('#call:not([hidden])');
-  assert.equal(await page.evaluate(() => game.pace()), 2);
-  // the commander talks and blinks, one drawing at a time in each window, and keeps still under reduced motion
-  const seen = () =>
-    page.evaluate(async () => {
-      const show = new Set<string>();
-      for (let n = 0; n < 40; n++) {
-        game.act(n, true);
-        const on = [...document.querySelectorAll<HTMLImageElement>('#head img:not([hidden])')];
-        await Promise.all(on.map((i) => i.decode()));
-        show.add(on.map((i) => i.id).join('+'));
-      }
-      return [...show].sort();
-    });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  assert.deepEqual(await seen(), ['up+up2']);
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  assert.deepEqual(await seen(), ['shut+up2', 'up+open', 'up+up2']);
-  await page.hover('#choices button');
-  await frames();
-  const star = await page.evaluate(() => game.ordering()!.pitch!.star);
-  await page.click('#choices button');
-  assert.ok(await page.isHidden('#call'));
-  assert.equal(await page.evaluate(() => game.G.plans[0].star), star);
-  assert.deepEqual(await page.evaluate(() => [game.pace(), game.ordering()]), [4, null]);
-  // a speed picked during a call holds until the next one
-  await page.evaluate(() => (game.G.calls = [1]));
-  await page.waitForSelector('.bar.calling');
-  await page.evaluate(() => game.speed(4));
-  assert.equal(await page.evaluate(() => game.pace()), 4);
-  assert.deepEqual(errors, []);
-});
-
-test('a plan the commander will not follow is dimmed with its reason, and the one being followed is marked', async () => {
-  const { page, errors } = await open();
-  await page.evaluate(() => {
-    game.G.calls = [];
-    // two fleets next door, which a careful commander still thinks twice about
-    for (const s of game.G.ships) if (s.fleet === 3 || s.fleet === 4) Object.assign(s, { mv: null, loc: { b: 'p4-0', p: [0, 0, 0] } });
-    game.pick(game.G.ships.filter((s) => s.fleet === 1).map((s) => s.id));
-  });
-  await page.click('#meet');
-  const shut = page.locator('#choices button:disabled');
-  assert.equal(await shut.count(), 1);
-  assert.ok(await shut.locator('i').textContent());
-  const name = await page.locator('#choices button:first-child span').textContent();
-  await page.click('#choices button:first-child');
-  await page.waitForSelector('#choices button:first-child[aria-pressed=true]');
-  assert.equal(await page.locator('#choices button:first-child span').textContent(), name);
-  assert.deepEqual(errors, []);
-});
-
-test('selecting an enemy fleet shows its plan, a star its supply, and your own fleet neither', async () => {
-  const { page, errors } = await open(),
-    line = () => page.textContent('#splan'),
-    { pitches, supply } = TEXT;
-  const fleet = (f: number) => page.evaluate((f) => game.pick(game.G.ships.filter((s) => s.fleet === f).map((s) => s.id)), f);
-  await fleet(4);
-  assert.equal(await line(), pitches.stay);
-  await page.evaluate(() => game.look('s1'));
-  assert.equal(await line(), supply.fed);
-  await page.evaluate(() => {
-    for (const p of game.PLANETS) if (p.star === 0) game.G.own[p.id] = 'them';
-    game.step(0.5);
-    game.look('s1');
-  });
-  assert.ok((await line())!.startsWith(supply.cut.split('{')[0]));
-  await fleet(1);
-  assert.ok(await page.isHidden('#splan'));
-  assert.deepEqual(errors, []);
-});
-
-test('of two things that overlap the nearer is picked, and inside a system what lies far behind it is not', async () => {
-  const { page, errors, frames } = await open();
-  const behind = await page.evaluate(() => {
-    // look along the line between two stars, so that one covers the other
-    const [a, b] = game.STARS,
-      d = b.at.map((x, i) => x - a.at[i]),
-      n = Math.hypot(...d);
-    game.cam.V = d.map((x) => x / n) as [number, number, number];
-    game.goTo({ b: a.id, p: [0, 0, 0] }, 30, true);
-    return [a.id, b.id];
-  });
-  await frames();
-  const at = () => page.evaluate(() => (game.under(640, 416, 20) as { b?: string } | null)?.b);
-  assert.equal(await at(), behind[0]);
-  await page.evaluate((id) => game.goTo({ b: id, p: [0.6, 0, 0] }, 1, true), behind[0]);
-  await frames();
-  assert.ok(
-    await page.evaluate(() =>
-      game.bodies.filter((q) => q.sight).every((q) => (game.under(q.x, q.y, 20) as { b?: string } | null)?.b !== q.b),
-    ),
-  );
-  assert.deepEqual(errors, []);
-});
-
-test('inside a system, fleets at other stars show only while you aim an order', async () => {
-  const { page, errors, frames } = await open();
-  // look from the first star towards an enemy fleet at another
-  await page.evaluate(() => {
-    const at = game.STARS[0].at,
-      foe = game.posOf(game.G.ships.find((s) => s.side === 'them')!, game.G.t),
-      d = foe.map((x, i) => x - at[i]);
-    game.cam.V = d.map((x) => x / Math.hypot(...d)) as [number, number, number];
-    game.goTo({ b: 's0', p: [0, 0, 0] }, 4.3, true);
-  });
-  const sides = () => page.evaluate(() => [...new Set(game.groups.map((q) => q.side))].sort());
-  await frames();
-  assert.deepEqual(await sides(), ['us']);
-  const fleet = await page.evaluate(() => game.groups[0]);
-  await page.mouse.move(fleet.x, fleet.y);
-  await page.mouse.down();
-  await page.mouse.move(fleet.x + 60, fleet.y + 30, { steps: 4 });
-  await frames();
-  assert.deepEqual(await sides(), ['them', 'us']);
-  assert.deepEqual(errors, []);
-});
-
 test('from furthest out only the stars show, and the network comes up faintly as you zoom in', async () => {
   const { page, errors, frames } = await open();
   await page.mouse.move(5, 400);
-  // how many pixels are in either side's color, however faint
+  // how many pixels are of the network's color, however faint
   const lines = (d: number) =>
     page
       .evaluate((d) => {
@@ -560,7 +389,7 @@ test('from furthest out only the stars show, and the network comes up faintly as
             px = c.getContext('2d')!.getImageData(0, 100, c.width, c.height - 200).data;
           let [n, most] = [0, 0];
           for (let i = 0; i < px.length; i += 4)
-            if (Math.abs(px[i] - px[i + 1]) > 30 && px[i + 3] > 30) {
+            if (px[i + 2] - px[i] > 30 && px[i + 3] > 30) {
               n++;
               most = Math.max(most, px[i + 3]);
             }
@@ -600,91 +429,35 @@ test('M shows the galaxy as a flat map, and a drag or M again tilts it back', as
   assert.deepEqual(errors, []);
 });
 
-test('nothing opens by itself, one fleet window is open at a time, and only fleets that call are listed', async () => {
-  const { page, errors } = await open();
-  const now = () =>
-      page.evaluate(() => [
-        document.querySelector<HTMLElement>('.bar[aria-expanded=true]')?.dataset.f ?? '',
-        [...document.querySelectorAll<HTMLElement>('.bar:not([hidden])')].map((b) => b.dataset.f).join(),
-      ]),
-    call = async (...fleets: number[]) => {
-      await page.evaluate((f) => (game.G.calls = f), fleets);
-      await page.waitForFunction((n) => document.querySelectorAll('.bar.calling').length === n, fleets.length);
-    },
-    press = (f: number) => page.click(`.bar[data-f="${f}"]`);
-  await call();
-  assert.deepEqual(await now(), ['', '']);
-  assert.ok(await page.isHidden('#fleets'));
-  await page.evaluate(() => game.pick(game.G.ships.filter((s) => s.fleet === 1).map((s) => s.id)));
-  await page.keyboard.press('Enter');
-  assert.deepEqual(await now(), ['1', '1']);
-  assert.equal(await page.textContent('#csays'), '');
-  await call(0, 2);
-  assert.deepEqual(await now(), ['1', '0,1,2']);
-  await press(1);
-  assert.deepEqual(await now(), ['', '0,2']);
-  await press(0);
-  assert.deepEqual(await now(), ['0', '0,2']);
-  await press(2);
-  assert.deepEqual(await now(), ['2', '0,2']);
-  await page.click('#choices button:last-child');
-  assert.deepEqual(await now(), ['', '0']);
-  // a window that is open when its own fleet calls shows the choices
-  await call();
-  await page.keyboard.press('Enter');
-  await call(1);
-  await page.waitForFunction(() => document.getElementById('csays')!.textContent);
-  assert.deepEqual(errors, []);
-});
-
-test('a gate is picked in the galaxy or from inside the sector, and X starts and stops the work on it', async () => {
+test('a sector is named and lights up its surroundings while you point at it, a click selects it and a double-click goes there', async () => {
   const { page, errors, frames } = await open();
-  const { link, to } = await page.evaluate(() => game.NEXT[0][0]),
-    job = () => page.evaluate((l) => game.G.front.gates[l].job, link);
-  for (const inside of [true, false]) {
-    await page.evaluate(
-      ([to, inside]) => {
-        game.look(null);
-        if (inside) game.visit('g0');
-        else game.goTo({ b: null, p: game.where('l' + game.NEXT[0].find((n) => n.to === to)!.link, 0) }, 2500);
-      },
-      [to, inside] as const,
-    );
-    await frames();
-    const at = await page.evaluate((id) => game.bodies.find((q) => q.b === id)!, 'l' + link);
-    await page.mouse.click(at.x, at.y);
-    assert.equal(await page.evaluate(() => game.G.look), 'l' + link);
-    await page.keyboard.press('x');
-    assert.deepEqual(await job(), { side: 'us', kind: 'wreck' });
-    await page.click('#gate');
-    assert.equal(await job(), undefined);
-  }
-  assert.deepEqual(errors, []);
-});
-
-test('the speeds, the menu and the ball stay out of the way until they are needed', async () => {
-  const { page, errors, frames } = await open();
-  const seen = () =>
-    page.evaluate(() =>
-      ['spd', 'opts', 'fleets', 'sel'].filter((i) => document.getElementById(i)!.checkVisibility({ visibilityProperty: true })),
-    );
-  await page.mouse.move(640, 400);
-  assert.deepEqual(await seen(), ['fleets']); // the ones that call when a war begins
-  await page.evaluate(() => (game.G.calls = []));
-  await page.waitForSelector('#fleets', { state: 'hidden' });
-  await page.hover('#clock');
-  assert.deepEqual(await seen(), ['spd']);
-  await page.click('#spd [data-i="1"]');
-  assert.equal(await page.evaluate(() => game.pace()), 1);
-  await page.click('#more');
-  assert.deepEqual(await seen(), ['opts']);
-  await page.keyboard.press('Escape');
-  assert.deepEqual(await seen(), []);
-  const ball = () => page.evaluate(() => document.getElementById('ball')!.classList.contains('on'));
+  await page.evaluate(() => game.goTo({ b: null, p: game.where('g0', 0) }, 9000, true));
   await frames();
-  assert.equal(await ball(), false);
-  await page.hover('#ball');
-  await page.waitForSelector('#ball.on');
+  const at = await page.evaluate(() => game.bodies.find((q) => q.b !== 'g0' && q.x > 200 && q.x < 1080 && q.y > 150 && q.y < 600)!),
+    names = () => page.evaluate(() => game.tags.map((l) => l.text)),
+    name = await page.evaluate((id) => game.sectorOf(id)!.name, at.b);
+  assert.deepEqual(await names(), ['Scorpion']);
+  await page.mouse.move(at.x, at.y);
+  await frames();
+  assert.deepEqual((await names()).sort(), ['Scorpion', name].sort());
+  await page.mouse.click(at.x, at.y);
+  assert.equal(await page.textContent('#sname'), name);
+  await page.waitForTimeout(500);
+  await page.mouse.dblclick(at.x, at.y);
+  await page.waitForFunction((n) => document.getElementById('c0')!.textContent === '/ ' + n, name);
+  assert.equal(await page.evaluate(() => game.cam.d), 62);
+  assert.equal(await page.evaluate(() => game.groups.length), 0); // the war is only in the cluster
+  const white = await page.evaluate((id) => {
+    const map = document.getElementById('map') as HTMLCanvasElement,
+      { at, stars } = game.sectorOf(id)!;
+    return stars.filter((s) => {
+      const q = game.see([at[0] + s[0], at[1] + s[1], at[2] + s[2]])!;
+      return map.getContext('2d')!.getImageData(q[0], q[1], 1, 1).data[2] > 200;
+    }).length;
+  }, at.b);
+  assert.ok(white > 7, `only ${white} of its stars show`);
+  await page.keyboard.press('Tab');
+  await page.waitForFunction(() => document.getElementById('c0')!.textContent === '/ Scorpion');
   assert.deepEqual(errors, []);
 });
 

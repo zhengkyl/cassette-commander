@@ -2,16 +2,15 @@
 import { add, cross, len, ramp, sub, TAU, unit, type Vec } from '../maths.ts';
 import { still } from '../page.ts';
 import { C, LAY } from '../settings.ts';
-import { fill, TEXT } from '../text.ts';
 import { type Order, ordering } from '../ui/drag.ts';
 import { cam, see } from './camera.ts';
-import { brackets, clearOf, course, disc, ink, line, pieces, ring, shade, spot } from './draw.ts';
-import { balls, bodies, type Group, groups, type Spot, tag, veil } from './marks.ts';
-import { flat, floor, lay, press } from './mesh.ts';
+import { brackets, clearOf, course, disc, ink, line, pieces, ring, spot } from './draw.ts';
+import { balls, bodies, type Group, groups, type Spot, tag } from './marks.ts';
+import { flat, lay, press } from './mesh.ts';
 import { type Live } from './scene.ts';
 import { g, redraw } from './stage.ts';
 import { alive, centre, G, hours, moving, normalFor, orbit, pathAt, place, prog, type Ship } from '../war/fleets.ts';
-import { BODY, type Planet, type Side, type Star, STARS, where } from '../war/galaxy.ts';
+import { BODY, type Planet, type Side, type Star, where } from '../war/galaxy.ts';
 import { span, title } from '../war/names.ts';
 
 export const drawCourses = (live: Live[], picked: Set<number>, t: number) => {
@@ -24,11 +23,7 @@ export const drawCourses = (live: Live[], picked: Set<number>, t: number) => {
   for (const s of ways.values()) {
     const on = picked.has(s.id),
       e = prog(s, t);
-    if (e > 0.995 || !(on || LAY.courses)) continue;
-    // only courses that start or end where you are
-    const [from, to] = [see(pathAt(s, e, t)), see(place(s.loc, t))];
-    if (!on && [from, to].every((q) => !q || veil(q[3]) === 1)) continue;
-    course(pathAt(s, e, t), place(s.loc, t), s.mv.n, on ? C.orders : C[s.side], on);
+    if (e < 0.995 && (on || LAY.courses)) course(pathAt(s, e, t), place(s.loc, t), s.mv.n, on ? C.orders : C[s.side], on);
   }
 };
 
@@ -112,11 +107,10 @@ const dotFor = (m: Live[], side: Side): Group => {
         [null, 24],
       ),
       k = side === 'us' ? -1 : 1,
-      clear = 5 * ramp(5, 14, cam.d), // of the rings around a star
       w = 1 - ramp(10, 24, d);
     if (b) {
-      x += (b.x + k * (13 + clear) - x) * w;
-      y += (b.y - k * (11 + clear) - y) * w;
+      x += (b.x + k * 13 - x) * w;
+      y += (b.y - k * 11 - y) * w;
     }
   }
   // each ship slides to its place in the dot instead of jumping
@@ -147,20 +141,7 @@ const dotFor = (m: Live[], side: Side): Group => {
   };
 };
 
-// waves over a fleet that is calling in
-const calling = (q: Group) => {
-  ink(C[q.side], 1, 1.6);
-  g.beginPath();
-  for (const r of [q.r + 6, q.r + 11, q.r + 16]) {
-    g.moveTo(q.x + r * Math.cos(-2.1), q.y + r * Math.sin(-2.1));
-    g.arc(q.x, q.y, r, -2.1, -1.04);
-  }
-  g.stroke();
-};
-
 export const drawShips = (picked: Set<number>) => {
-  const aims = new Set([...picked].flatMap((i) => G.ships[i].aim || []));
-  const called = new Set<number>();
   for (const q of groups) {
     q.on = q.ids.some((i) => picked.has(i));
     if (balls.some((b) => q.z > b[3] && Math.hypot(b[0] - q.x, b[1] - q.y) < b[2])) {
@@ -169,17 +150,11 @@ export const drawShips = (picked: Set<number>) => {
       g.arc(q.x, q.y, q.r, 0, TAU);
       g.stroke();
     } // behind a world
-    else spot(q.x, q.y, q.r, C[q.side], q.side === 'them', q.on ? 1 : shade(q.z));
+    else spot(q.x, q.y, q.r, C[q.side], q.side === 'them');
     if (q.on) brackets(q.x, q.y, q.r + 7);
-    else if (q.ids.some((i) => aims.has(i))) brackets(q.x, q.y, q.r + 7, C.orders); // what the selection was told to fire on
-    const caller = G.calls.find((f) => q.ids.some((i) => G.ships[i].fleet === f));
-    if (caller !== undefined && !called.has(caller)) {
-      called.add(caller);
-      calling(q);
-    }
     tag(q.x, q.y, q.r + (q.on ? 8 : 2), title(q.ids.map((i) => G.ships[i])), q.on ? 9 : q.ids.length > 1 ? 7 : 6, {
       col: C[q.side],
-      of: q,
+      z: q.z,
     });
   }
 };
@@ -189,8 +164,7 @@ export const drawFleetOrbits = (s: Star, p: Planet, live: Live[], picked: Set<nu
   const c = where(p.id, t),
     b = see(c),
     a = ramp(0.6, 0.3, cam.d),
-    f = floor(s),
-    h = press(s, f, t),
+    h = press(s, t),
     rings = new Map<string, Ship>();
   if (!b) return;
   const hoop = (o: { c?: Vec; n?: Vec }, col: string, alpha: number, w: number) => {
@@ -216,36 +190,19 @@ export const drawFleetOrbits = (s: Star, p: Planet, live: Live[], picked: Set<nu
   g.beginPath();
   for (const q of groups)
     if (len(sub(q.at, c)) < 0.12) {
-      const [x, y] = flat(f, q.at);
-      line([q.at, lay(f, x, y, h(x, y))]);
+      const [x, y] = flat(s, q.at);
+      line([q.at, lay(s, x, y, h(x, y))]);
     }
   g.stroke();
 };
 
-export const drawOrder = ({ to, ids, pitch }: Order, t: number) => {
+export const drawOrder = ({ to, ids }: Order, t: number) => {
   const l = ids.map((i) => G.ships[i]).filter(alive);
   if (!l.length) return;
-  const end = place(to, t),
-    from = centre(l, t),
-    q = see(end),
-    // in a plan each fleet has its own way there
-    starts = pitch
-      ? pitch.fleets.map((f) =>
-          centre(
-            l.filter((s) => s.fleet === f),
-            t,
-          ),
-        )
-      : [from];
-  for (const a of starts) course(a, end, normalFor(a, end, t), C.orders, true);
-  for (const i of pitch?.opens ?? []) {
-    const s = see(STARS[i].at);
-    if (!s) continue;
-    ink(C.them, 1, 1.6, [3, 4]);
-    g.beginPath();
-    g.arc(s[0], s[1], 15, 0, TAU);
-    g.stroke();
-  }
+  const from = centre(l, t),
+    end = place(to, t),
+    q = see(end);
+  course(from, end, normalFor(from, end, t), C.orders, true);
   if (!q) return;
   if (to.hit && to.b) brackets(q[0], q[1], Math.max(15, BODY[to.b].r * q[2] + 8));
   if (to.foot) {
@@ -254,10 +211,8 @@ export const drawOrder = ({ to, ids, pitch }: Order, t: number) => {
     line([end, to.foot]);
     g.stroke();
   }
-  const time = span(pitch ? pitch.h : hours(len(sub(end, from))));
-  tag(q[0], q[1], 20, to.b ? fill(to.hit ? TEXT.order.world : TEXT.order.orbit, { place: BODY[to.b].name, time }) : time, 10, {
-    order: true,
-  });
+  const what = to.b ? (to.hit ? BODY[to.b].name : 'Orbit') + ', ' : '';
+  tag(q[0], q[1], 20, what + span(hours(len(sub(end, from)))), 10, { box: true });
 };
 
 // a broken circle around whatever the view follows

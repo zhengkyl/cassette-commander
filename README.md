@@ -15,7 +15,7 @@
 | Click | Select object |
 | Double-click | Follow object |
 | Right-click or click empty space | Deselect |
-| Drag or middle-drag | Rotate view |
+| Drag | Rotate view |
 | Drag ships | Order movement |
 | Right-drag or Shift-drag | Pan view |
 | Wheel | Zoom |
