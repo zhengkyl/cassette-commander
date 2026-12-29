@@ -182,6 +182,7 @@ main {
 #acts[hidden],
 #count[hidden],
 #slant[hidden],
+#grid[hidden],
 .reading footer {
   display: none;
 }

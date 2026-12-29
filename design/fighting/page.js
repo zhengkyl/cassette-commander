@@ -220,7 +220,7 @@
     $('sheet').hidden = !!page.view;
     $('field').hidden = !page.view;
     $('jump').value = page.id;
-    $('count').hidden = $('slant').hidden = !page.start;
+    $('count').hidden = $('slant').hidden = $('grid').hidden = !page.start;
     for (const a of $('list').querySelectorAll('a')) a.toggleAttribute('aria-current', a.hash === '#' + page.id);
     Object.assign(eye, { mark: 1, word: 1 });
     if (!page.view) return sheet.show();
@@ -238,6 +238,10 @@
   $('count').onchange = $('slant').onchange = (e) => {
     e.target.blur();
     restart();
+  };
+  $('grid').onclick = () => {
+    eye.grid = !eye.grid;
+    $('grid').setAttribute('aria-pressed', String(eye.grid));
   };
   $('jump').onchange = () => (location.hash = $('jump').value);
   $('again').onclick = $('again2').onclick = restart;
