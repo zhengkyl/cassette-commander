@@ -1,19 +1,33 @@
 // ---------- a whole system: planets far apart, each with a battlefield round it, and fleets that take time between them
 const SIZES = [
   { name: 'Small', k: 1, pace: 2 },
-  { name: 'Big', k: 5, pace: 5 },
+  { name: 'Big', k: 10, pace: 5 },
   { name: 'Vast', k: 25, pace: 11 },
 ]; // still to be picked from. `pace` is how fast time goes with the whole system in view, against a battle up close
-// each is about 1.3 times as far out as the one before, with a wide gap in the middle. The last is too far out to link with any
 const RIM = 620, // how far out the map goes
-  ORBITS = [
-    { name: 'I', R: 80, a: 2.6, level: 0, moons: [], axis: tilted(1, 0.5) },
-    { name: 'II', R: 104, a: 4.1, level: 1, moons: [[9, 1]], axis: tilted(2.6, 1.1) },
-    { name: 'III', R: 136, a: 2.2, level: 1, moons: [], axis: tilted(4.4, 1.2) },
-    { name: 'IV', R: 232, a: 5.5, level: 2, moons: [[7.5, 2], [11, 4]], axis: tilted(0.4, 0.8) },
-    { name: 'V', R: 290, a: 0.1, level: 1, moons: [[8, 5]], axis: tilted(3.2, 0.7) },
-    { name: 'VI', R: 480, a: 0.55, level: 1, moons: [], axis: tilted(5.5, 1) },
-  ],
+  LAST = 480, // and the last planet
+  NAMES = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'],
+  FEWEST = 3,
+  // where they start, but the last one is always near where a fleet comes in
+  ANGLES = [2.6, 4.1, 2.2, 5.5, 0.1, 3.4, 1.4, 4.8, 2.9, 6, 4.4],
+  MOONS = [[], [[9, 1]], [], [[7.5, 2], [11, 4]], [[8, 5]]],
+  // the planets of a system. Each is so many times as far out as the one before, with a wide gap in the middle if there
+  // are enough of them. Crews get as far as the first two are ever apart, and the last planet is just too far out for them
+  layout = (count) => {
+    const first = 80 - Math.max(0, count - 6) * 4,
+      gap = count > 4 ? Math.ceil((count - 1) / 2) : count,
+      out = (times, i) => first * times ** (i < gap ? i : i + 1),
+      reach = (times) => 1.01 * (first + out(times, 1));
+    let times = 1;
+    while (out(times, count - 2) + reach(times) * 1.02 < LAST) times += 0.001;
+    return {
+      reach: reach(times),
+      planets: NAMES.slice(0, count).map((name, i) => {
+        const last = i === count - 1;
+        return { name, R: last ? LAST : out(times, i), a: last ? 0.55 : ANGLES[i], level: i ? (i % 4 === 3 && !last ? 2 : 1) : 0, moons: last ? [] : MOONS[i % 5], axis: tilted(1 + i * 1.6, 0.5 + ((i * 3) % 5) * 0.16) };
+      }),
+    };
+  },
   // how many ships each has, and how far up or down it comes in from
   FORCES = [
     ['us', 'First', 9, 0.2],
@@ -25,11 +39,19 @@ const RIM = 620, // how far out the map goes
     ['them', 'Tongs', 8, 0.9],
     ['them', 'Bellows', 6, -0.5, 'cone'],
   ],
-  // who holds each planet as a war starts, and which one each fleet is at, or null for one that has just come to the edge
+  // the ways a war can start: who holds each planet, and which one each fleet of a side is at. One that has none there
+  // has just come to the edge
+  garrison = (i, count) => Math.round((count - 2) * (1 - i / 4)),
+  third = (count) => Math.floor(count / 3),
   STARTS = [
-    { id: 'system', name: 'Attacking a system', own: ORBITS.map(() => 'them'), at: [null, null, null, null, 3, 4, 2, 1] },
-    { id: 'defend', name: 'Defending a system', own: ORBITS.map(() => 'us'), at: [3, 4, 2, 1, null, null, null, null] },
-    { id: 'midway', name: 'Midway through an attack', own: ['us', 'us', '', '', 'them', 'them'], at: [0, 0, 1, 1, 4, 4, 5, 5] },
+    { id: 'system', name: 'Attacking a system', own: () => 'them', at: { them: garrison } },
+    { id: 'defend', name: 'Defending a system', own: () => 'us', at: { us: garrison } },
+    {
+      id: 'midway',
+      name: 'Midway through an attack',
+      own: (i, count) => (i < third(count) ? 'us' : i < count - third(count) ? '' : 'them'),
+      at: { us: (i, count) => Math.min(i >> 1, third(count) - 1), them: (i, count) => Math.max(count - 2 + (i >> 1), count - third(count)) },
+    },
   ],
   // the angle they come in at, and where each is in the group, ahead and to the side
   ARRIVE = 1,
@@ -38,17 +60,19 @@ const RIM = 620, // how far out the map goes
 const TEMPO = 6;
 let SYS; // the space of the whole system. Its bodies are the planets, and any fight in the open
 
-const openSystem = (size, { own, at }) => {
-  const { k } = size;
+const openSystem = (size, { own, at }, count = 6) => {
+  const { k } = size,
+    { planets, reach } = layout(count),
+    owners = planets.map((_, i) => own(i, count));
   // the innermost planet goes round in about 75 seconds with everything in view, whatever the size
-  B = SYS = space({ star: true, size, pull: (0.084 / size.pace) ** 2 * (ORBITS[0].R * k) ** 3, inner: 20 * k, outer: (RIM + 90) * k, lane: [32 * k, RIM * k], thrust: 0.47, crews: [], lost: [], swoop: 4 * Math.sqrt(k), tick: 0.6 * Math.sqrt(k), room: 18, due: 0, own });
-  ORBITS.forEach((p, i) => {
+  B = SYS = space({ star: true, size, pull: (0.084 / size.pace) ** 2 * (planets[0].R * k) ** 3, inner: 20 * k, outer: (RIM + 90) * k, lane: [32 * k, RIM * k], thrust: 0.47, crews: [], lost: [], swoop: 4 * Math.sqrt(k), tick: 0.6 * Math.sqrt(k), room: 18, due: 0, own: owners, reach: reach * k, crew: (CREW * count) / 6 });
+  planets.forEach((p, i) => {
     const R = p.R * k,
       planet = { name: p.name, body: true, a: p.a, R, turn: spin(SYS.pull, R), pull: 0 };
     planet.pos = bodyAt(planet, 0);
     planet.field = battlefield({
       planet,
-      core: { core: true, body: true, name: p.name, pos: [0, 0, 0], v: [0, 0, 0], own: own[i], level: p.level, axis: p.axis, hp: own[i] ? GUNS[p.level].hp : 0, hold: 0, cd: 0 },
+      core: { core: true, body: true, name: p.name, pos: [0, 0, 0], v: [0, 0, 0], own: owners[i], level: p.level, axis: p.axis, hp: owners[i] ? GUNS[p.level].hp : 0, hold: 0, cd: 0 },
       bodies: p.moons.map(([R, a]) => ({ body: true, moon: true, R, a, turn: spin(14, R), pull: 1.5, pos: mul(flat(a), R) })),
       due: 0,
       turn: 0,
@@ -58,13 +82,13 @@ const openSystem = (size, { own, at }) => {
   const stops = [];
   FORCES.forEach(([side, name, n, lift, shape], i) => {
     const f = raise(side, name, n, shape),
-      z = at[i] === null ? SYS : SYS.bodies[at[i]].field;
+      z = at[side] ? SYS.bodies[at[side](i % 4, count)].field : SYS;
     f.lift = lift;
     if (z === SYS) {
       // they fly in from outside the map, slowing down all the way
       const at = (R) => add(add(mul(flat(ARRIVE), R * k), flat(ARRIVE), -GROUP[i % 4][0]), flat(ARRIVE + TAU / 4), GROUP[i % 4][1]);
       f.pos = at(RIM + 15);
-      f.v = mul(flat(ARRIVE), -10);
+      f.v = mul(flat(ARRIVE), -4.5 * Math.sqrt(k));
       f.axis = unit(f.v);
       stops.push([f, { pos: at(RIM - 40), v: [0, 0, 0], stop: true }]);
     } else {
@@ -191,8 +215,13 @@ const landfall = (f, to, dir) => {
     for (const g of [f, ...near]) enter(g, body);
   } else {
     circleRound(f);
-    // one that stands still there is joined by standing still
-    if ((to.with ?? to.plan)?.to.stop) return stand(f, { pos: f.pos, v: [0, 0, 0], stop: true });
+    // one that stands still there, or is about to, is joined by doing the same next to it
+    const spot = fleetTo(to) && (to.with ?? to.plan)?.to;
+    if (spot?.stop) {
+      const next = { ...spot, pos: add(spot.pos, sub(f.pos, to.pos)) },
+        c = to.plan && course(f, next, [0, 0, 0]);
+      return c ? setOff(f, c) : stand(f, next);
+    }
     // those that meet out in the open go round the star together from then on
     const mate = SYS.fleets.find((g) => g !== f && g.side === f.side && g.ring && apart(g.pos, f.pos) < EDGE * 3);
     if (mate) f.ring = { ...mate.ring };

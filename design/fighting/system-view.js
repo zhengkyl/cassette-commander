@@ -73,6 +73,7 @@ const DUST = Array.from({ length: 260 }, () => [unit([Math.random() - 0.5, Math.
 const systemView = () => {
   const size = SIZES[1];
   let start = STARTS[0],
+    count = 6, // of planets
     spotOn = null, // what the view follows: {body} or {fleet}, or the star
     apartBy = [0, 0, 0], // how far the middle of the view is from it
     zoom = null, // {near, on} the zoom it is going to, and what stays still on the screen meanwhile. With no `on`, the middle goes to what it follows
@@ -279,7 +280,7 @@ const systemView = () => {
       // where another of yours is going to, out in the open
       for (const f of SYS.fleets) {
         const to = f.side === 'us' && !chosen.has(f) && f.plan?.to;
-        if (to && open(to)) put(to, far(...see(to.pos)), 12, see(to.pos));
+        if (to && open(to) && !to.stop) put(to, far(...see(to.pos)), 12, see(to.pos));
       }
       // a ghost is a target of its own: a place and a time
       for (const { goal, at, sync, when, x, y, box } of ghosts) {
@@ -601,7 +602,7 @@ const systemView = () => {
     const f = to.wait?.e ?? to;
     return f.ships && chasers(f).some((g) => !making() || !crew.includes(g)) ? clash(f) : (f.name ?? 'open space');
   };
-  const where = (f) => (f.in !== SYS ? (f.in.planet.adrift ? `In ${f.in.planet.name}` : `At ${f.in.planet.name}`) : f.plan ? `Going to ${nameOf(f.plan.to)}` : f.with?.to.link ? `On the ${f.with.to.name}` : 'In open space');
+  const where = (f) => (f.in !== SYS ? (f.in.planet.adrift ? `In ${f.in.planet.name}` : `At ${f.in.planet.name}`) : f.plan && !f.plan.to.stop ? `Going to ${nameOf(f.plan.to)}` : f.with?.to.link ? `On the ${f.with.to.name}` : 'In open space');
   // what a verb can be about. The ones that can't be picked say why
   const objects = (verb, list) => {
     const from = (o) => reach.get(o.in && o.in !== SYS ? o.in.planet : o)?.n,
@@ -632,7 +633,7 @@ const systemView = () => {
         .filter(({ to, who }) => !list.includes(to) && !who.every((f) => f.side !== 'us' || list.includes(f)))
         .map(({ to, name, who }) => row(to, sides(who), true, { ...meetups(list).find((o) => o.goal === to), name, note: sides(who) })),
       ...meetups(list).filter((o) => o.side === 'us' && !o.goal.ships && !o.goal.adrift).map((o) => row(o.goal, o.note, true, o)),
-      ...fleets().filter((f) => f.side === 'us' && !(f.in === SYS && f.plan) && !f.in.planet?.adrift && !list.includes(f)).map((f) => {
+      ...fleets().filter((f) => f.side === 'us' && (f.in !== SYS || !f.plan || f.plan.to.stop) && !f.in.planet?.adrift && !list.includes(f)).map((f) => {
         const { to, at } = besides(f),
           x = row(to, where(f), true, { name: f.name, team: f, at });
         return { ...x, can: x.can || x.here };
@@ -927,7 +928,7 @@ const systemView = () => {
   // between planets of different sides. They fade as the two get too far apart
   const drawLinks = (a, pick, goal, pale) => {
     for (const l of SYS.pairs) {
-      const far = apart(l.a.pos, l.b.pos) / (REACH * size.k);
+      const far = apart(l.a.pos, l.b.pos) / SYS.reach;
       if (far > 1) continue;
       const side = linked(l),
         [p, q, mid] = [l.a, l.b, l].map((o) => see(o.pos)),
@@ -1072,8 +1073,11 @@ const systemView = () => {
       picks = !!trip && ideas === trip.ideas,
       busy = making() && ideas === trip.ideas,
       goal = sending[0] && after(sending[0].to, sending[0].next?.to),
+      orbits = worlds().map((b) => b.R),
+      // faint rings where there is nothing else, so that the wide gaps have some too
+      rings = [orbits[0] * 0.2, orbits[0] * 0.57, ...orbits.slice(1).flatMap((R, i) => (R > orbits[i] * 1.5 ? [(R + orbits[i]) / 2] : [])), (LAST + RIM) * 0.5 * k, RIM * k],
       well = (x, y) => -45 * k * Math.exp(-Math.hypot(x, y) / (24 * k));
-    grid([16, 46, 184, 385, 550, RIM].map((R) => R * k), SYS.bodies.filter((b) => !b.adrift).map((b) => b.R), RIM * k, well, 0.35 + 0.65 * a);
+    grid(rings, orbits, RIM * k, well, 0.35 + 0.65 * a);
     const [sx, sy, sk] = see([0, 0, 0]);
     ink('#fff');
     spot(sx, sy, Math.max(3, Math.min(400, Math.max(7, 7 * scale()) * sk)));
@@ -1083,7 +1087,7 @@ const systemView = () => {
     // what is to come, for what you go to or point at, the same before and after you pick it
     const n = picks ? meets(trip) : Math.max(0, ...sending.map((i) => i.c.n)),
       room = taken.length,
-      about = goal ?? (over?.to?.in && over.to.in !== SYS ? over.to.in.planet : over?.to);
+      about = goal ?? over?.body ?? (over?.to?.in && over.to.in !== SYS ? over.to.in.planet : over?.to);
     if (a && about?.link && inReach(about))
       for (const b of [about.a, about.b]) drawStretch(b, spans(about, ahead(b))[0], { a, told: true });
     if (a && about?.body && !about.adrift) drawAhead(about, n * SYS.tick, a);
@@ -1441,9 +1445,9 @@ const systemView = () => {
     tilt: 0.6,
     deep: true,
     points: () => Array.from({ length: 24 }, (_, i) => mul(flat((i / 24) * TAU), RIM * 0.92 * size.k)),
-    begin: (to = start) => {
-      start = to;
-      openSystem(size, start);
+    begin: (to = start, n = count) => {
+      [start, count] = [to, n];
+      openSystem(size, start, count);
       Object.assign(eye, { deep: true, far: RIM * 3.3 * size.k, near: 1, slide: [0, 0] });
       [spotOn, zoom, aiming, ideas, thought, marks, reach, ghosts, over] = [null, null, null, [], {}, [], new Map(), [], null];
       [trip, crew, seen, pulling, turning] = [null, [], -1, null, null];

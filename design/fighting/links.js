@@ -5,13 +5,12 @@
 // it is hard to take because it is mended faster, and so is one far from any of yours because nobody comes to your help.
 // A fleet that sits on a link stops the crews that go along it, and one round a planet with no fleet of its own left
 // stops those that come and go on its side of it. Two on opposite sides stop them all
-const REACH = 186, // how far apart planets can be
-  CREW = 18, // seconds to make one
+const CREW = 18, // seconds to make one with six planets. With more it takes longer, so that a system makes as many in all
   MEND = 80, // how much a crew mends a planet
   HANDS = 2, // or how many ships it adds to a fleet
   FULL = 12, // ships in a fleet with nothing to ask for
   // seconds for the longest hop: what a fleet takes that pushes half the way and then slows down again
-  longestHop = () => 2 * Math.sqrt((REACH * SYS.size.k) / SYS.thrust),
+  longestHop = () => 2 * Math.sqrt(SYS.reach / SYS.thrust),
   COVER = 1.75; // how far round a planet a fleet stops crews, as an angle. That is a bit over a quarter turn each way
 
 const worlds = () => SYS.bodies.filter((b) => !b.adrift),
@@ -20,7 +19,7 @@ const worlds = () => SYS.bodies.filter((b) => !b.adrift),
   // too: a ship starts at the speed of the planet it leaves, so it takes about as long one way as the other
   pairs = () => worlds().flatMap((a, i) => worlds().slice(i + 1).map((b) => ({ link: true, name: `${a.name}–${b.name} link`, a, b, pos: middle({ a, b }, 0), v: [0, 0, 0] }))),
   owner = (b) => b.field.core.own,
-  inReach = (l, t = SYS.t) => apart(bodyAt(l.a, t), bodyAt(l.b, t)) < REACH * SYS.size.k,
+  inReach = (l, t = SYS.t) => apart(bodyAt(l.a, t), bodyAt(l.b, t)) < SYS.reach,
   linked = (l, t) => (owner(l.a) && owner(l.a) === owner(l.b) && inReach(l, t) ? owner(l.a) : ''),
   arrival = (f) => f.plan.since + (f.plan.path.length - 1) * SYS.tick,
   // a fleet of the other side that sits on it at a time
@@ -38,7 +37,7 @@ const worlds = () => SYS.bodies.filter((b) => !b.adrift),
 // goes round it evenly, and they are near each other for the same part of every round
 const flips = (l, most) => {
   const { a, b } = l,
-    near = (a.R ** 2 + b.R ** 2 - (REACH * SYS.size.k) ** 2) / (2 * a.R * b.R);
+    near = (a.R ** 2 + b.R ** 2 - SYS.reach ** 2) / (2 * a.R * b.R);
   if (Math.abs(near) >= 1) return [];
   const part = Math.acos(near),
     turn = a.turn - b.turn,
@@ -109,7 +108,7 @@ const land = ({ side, goal }) => {
 const sendCrews = (dt) => {
   for (const b of worlds()) {
     const side = owner(b);
-    if (!side || (b.field.due = Math.min(CREW, b.field.due + dt)) < CREW) continue;
+    if (!side || (b.field.due = Math.min(SYS.crew, b.field.due + dt)) < SYS.crew) continue;
     const all = [...routes(b, side)].map(([goal, way]) => ({ goal, way, much: (needs(goal, side)?.much ?? 0) - way.length * 0.05 })).sort((x, y) => y.much - x.much),
       near = all.filter(({ goal, way }) => way.length === 1 && owner(goal) === side);
     // with nothing to do it goes to the planets next to it in turn
@@ -130,7 +129,7 @@ const sendCrews = (dt) => {
         c.done = true;
         SYS.lost.push({ side: c.side, pos: c.pos, t: SYS.t });
       };
-    c.at += (dt * REACH * SYS.size.k) / longestHop() / apart(hop.from.pos, hop.to.pos);
+    c.at += (dt * SYS.reach) / longestHop() / apart(hop.from.pos, hop.to.pos);
     c.pos = mix(hop.from.pos, hop.to.pos, Math.min(1, c.at));
     if (was < 0.5 && c.at >= 0.5 && cutter(hop.link, c.side)) stop();
     else if ((!was && shut(hop.from, hop.to, c.side)) || (was < 0.9 && c.at >= 0.9 && shut(hop.to, hop.from, c.side))) stop();
@@ -145,7 +144,7 @@ const sendCrews = (dt) => {
   SYS.lost = SYS.lost.filter((x) => SYS.t - x.t < 0.5 * SYS.size.pace);
 };
 // how much a second a side can mend at a planet, and how much some fleets can break
-const mending = (b, side, t, cut, siege) => (helpers(b, side, t, cut, siege).length * MEND) / CREW,
+const mending = (b, side, t, cut, siege) => (helpers(b, side, t, cut, siege).length * MEND) / SYS.crew,
   breaking = (list) => list.reduce((n, f) => n + FLAG.dmg + (f.ships.length - 1) * SMALL.dmg, 0);
 
 // the sides for some fleets to be on round a planet, for a side that takes it: as few crews and guns as it can
@@ -165,7 +164,7 @@ const siegeSides = (list, b, side, own, t) => {
 const command = (side) => {
   const foe = other(side),
     mine = fleets().filter((f) => f.side === side),
-    then = SYS.t + 22 * SYS.size.pace,
+    then = SYS.t + 49 * Math.sqrt(SYS.size.k),
     going = (to) => mine.filter((f) => f.plan?.to === to || f.with?.to === to || (to.field && f.in === to.field)),
     there = (to) => weight(to.field ? foesIn(to.field, side) : fleetTo(to) ? [to] : SYS.fleets.filter((f) => f.side === foe && apart(f.pos, to.pos) < EDGE * 2)),
     // what it takes to win there: more than the fleets, and to break a planet before its guns do too much

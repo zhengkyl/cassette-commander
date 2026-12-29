@@ -227,7 +227,7 @@
   };
 
   const restart = () => {
-    view.begin(on.start);
+    view.begin(on.start, +$('count').value);
     chosen = new Set(view.deep ? [] : view.leads().slice(0, 1));
     frame();
     bars();
@@ -239,6 +239,7 @@
     $('sheet').hidden = !!page.view;
     $('field').hidden = !page.view;
     $('jump').value = page.id;
+    $('count').hidden = !page.start;
     for (const a of $('list').querySelectorAll('a')) a.toggleAttribute('aria-current', a.hash === '#' + page.id);
     if (!page.view) return sheet.show();
     if (on === page) return bars();
@@ -250,6 +251,11 @@
     $('list').append(Object.assign(document.createElement('a'), { href: '#' + i.id, textContent: i.name }));
     $('jump').append(new Option(i.name, i.id));
   }
+  for (let n = FEWEST; n <= NAMES.length; n++) $('count').append(new Option(`${n} planets`, n, n === 6, n === 6));
+  $('count').onchange = () => {
+    $('count').blur();
+    restart();
+  };
   $('jump').onchange = () => (location.hash = $('jump').value);
   $('again').onclick = $('again2').onclick = restart;
   $('pause').onclick = () => {
