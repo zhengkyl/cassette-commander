@@ -1,24 +1,13 @@
 // ---------- the creatures the stars of a sector make. The links are their bones, and a star is named after the part it is in and its
 // number there. The rules are the same for all, so that you can find a star in a sector you have never seen:
-// - A letter is always the same part. They are listed in PARTS
+// - A letter is always the same part. They are listed under `parts` in text.json
 // - Numbers count from the head
 // - Of a pair, the odd one is on the creature's left and the even one on its right
 // - You start at the tail and the enemy at the head, and the view opens with the head to the right
 import { type Vec } from '../maths.ts';
+import { fill, TEXT } from '../text.ts';
 
-const PARTS: Record<string, string> = {
-  H: '[Head]',
-  A: '[Antler]',
-  B: '[Back]',
-  R: '[Ribs]',
-  T: '[Tail]',
-  W: '[Wing]',
-  C: '[Claw]',
-  L: '[Leg]',
-  P: '[Paw]',
-  F: '[Fin]',
-};
-export const partOf = (code: string) => PARTS[code[0]] + ' ' + code.slice(1);
+export const partOf = (code: string) => fill(TEXT.places.star, { part: TEXT.parts[code[0] as keyof typeof TEXT.parts], number: code.slice(1) });
 
 type Spot = [across: number, away: number, up: number]; // as the view starts out
 export interface Creature {
