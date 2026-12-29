@@ -107,12 +107,12 @@ const strands = (lines) => {
   }
   trace(out);
 };
-// a part of an orbit round the middle, from one angle to another. It gets as many points as it takes to look round, and to go through what is on it
-const hoop = ({ R, on }, start = 0, end = TAU) => {
+// an orbit round the middle. It gets as many points as it takes to look round, and to go through what is on it
+const hoop = ({ R, on }) => {
   const at = (a) => turn(mul(along(on, a), R)),
-    part = (i) => start + ((end - start) * i) / 48,
+    part = (i) => (i / 48) * TAU,
     seen = (q) => q[2] > off() * -0.95,
-    points = [at(start)];
+    points = [at(0)];
   const split = (a, p, b, q, deep) => {
     const m = (a + b) / 2,
       o = at(m),

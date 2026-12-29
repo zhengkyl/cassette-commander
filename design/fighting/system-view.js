@@ -1066,14 +1066,12 @@ const systemView = () => {
       goal = place ?? (sending[0] && after(sending[0].to, sending[0].next?.to));
     const all = worlds();
     mesh([{ at: [0, 0], deep: all[0].R * 0.5, wide: all[0].R * 0.95 }, ...all.map((b) => ({ at: b.pos, ...WELL }))], laid, 0.6);
-    // the half of an orbit that is below the mesh is fainter, and so is the line that says how far a planet is from it
+    ink(COL.planet, 1, 0.35 + 0.3 * a);
+    all.forEach(hoop);
+    // a faint line says how far a planet is from the mesh
+    ink(COL.planet, 1, 0.5 * (0.35 + 0.3 * a));
     for (const b of all) {
-      const tilts = b.on.n[2] < 1;
-      ink(COL.planet, 1, 0.35 + 0.3 * a);
-      hoop(b, 0, tilts ? TAU / 2 : TAU);
-      if (!tilts) continue;
-      ink(COL.planet, 1, 0.5 * (0.35 + 0.3 * a));
-      hoop(b, TAU / 2, TAU);
+      if (b.on.n[2] === 1) continue;
       const foot = see([b.pos[0], b.pos[1], laid[2]]);
       line(see(b.pos), foot);
       spot(foot[0], foot[1], 1.5);

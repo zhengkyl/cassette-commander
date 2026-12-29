@@ -12,7 +12,7 @@ const RIM = 620, // how far out the map goes
   ANGLES = [2.6, 4.1, 2.2, 5.5, 0.1, 3.4, 1.4, 4.8, 2.9, 6, 4.4],
   MOONS = [[], [[9, 1]], [], [[7.5, 2], [11, 4]], [[8, 5]]],
   // the most that an orbit leans, in degrees, and how much of that each planet has
-  SLANTS = [0, 7, 15, 30],
+  SLANTS = [0, 2, 4],
   LEANS = [1, 0.5, 0.8, 0.6, 0.9, 0.7],
   // the planets of a system. Each is so many times as far out as the one before, with a wide gap in the middle if there
   // are enough of them. Crews get a bit further than the first two are ever apart, and the last planet is just too far out for them

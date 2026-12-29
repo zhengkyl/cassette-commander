@@ -234,7 +234,7 @@
     $('jump').append(new Option(i.name, i.id));
   }
   for (let n = FEWEST; n <= NAMES.length; n++) $('count').append(new Option(`${n} planets`, n, n === 6, n === 6));
-  for (const by of SLANTS) $('slant').append(new Option(by ? `Orbits tilt up to ${by}°` : 'Flat orbits', by, by === 7, by === 7));
+  for (const by of SLANTS) $('slant').append(new Option(by ? `Orbits tilt up to ${by}°` : 'Flat orbits', by, by === 4, by === 4));
   $('count').onchange = $('slant').onchange = (e) => {
     e.target.blur();
     restart();
