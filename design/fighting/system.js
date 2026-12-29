@@ -30,10 +30,10 @@ const RIM = 620, // how far out the map goes
   },
   // how many ships each has, and how far up or down it comes in from
   FORCES = [
-    ['us', 'First', 9, 0.2],
-    ['us', 'Second', 8, 1],
-    ['us', 'Third', 8, -0.9],
-    ['us', 'Fourth', 6, 0.5],
+    ['us', 'Alpha', 9, 0.2],
+    ['us', 'Bravo', 8, 1],
+    ['us', 'Charlie', 8, -0.9],
+    ['us', 'Delta', 6, 0.5],
     ['them', 'Hammer', 9, -0.2, 'cone'],
     ['them', 'Anvil', 8, -1, 'cylinder'],
     ['them', 'Tongs', 8, 0.9],

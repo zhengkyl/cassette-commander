@@ -23,9 +23,9 @@ const SECTOR = {
   },
   links: 'C1-H1 C2-H1 H1-B1 B1-B2 B2-T1 T1-T2 T2-T3 T3-T4 T4-T5 L1-B1 L1-B2 L2-B1 L2-B2 L3-B2 L3-T1 L4-B2 L4-T1',
   leads: [
-    ['us', 'First', 'T2', 7],
-    ['us', 'Second', 'T1', 7],
-    ['us', 'Third', 'T3', 4],
+    ['us', 'Alpha', 'T2', 7],
+    ['us', 'Bravo', 'T1', 7],
+    ['us', 'Charlie', 'T3', 4],
     ['them', 'Hammer', 'C1', 6],
     ['them', 'Anvil', 'H1', 6],
     ['them', 'Tongs', 'C2', 6],

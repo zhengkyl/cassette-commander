@@ -1500,8 +1500,8 @@ const systemView = () => {
       const on = making(),
         last = on && step === 'approach',
         others = crew.filter((f) => !band(crew[0]).includes(f)),
-        // what a click would do is all there is to see while you point at it on the map
-        at = !on && !pointed && over && over.fleet?.side !== 'us' && !crew.every((f) => f.in === over.to.field) ? over : null,
+        // what a click would do is all there is to see while you point at it on the map, but empty space is no such thing
+        at = !on && !pointed && over && (over.sync || !open(over.to)) && over.fleet?.side !== 'us' && !crew.every((f) => f.in === over.to.field) ? over : null,
         [does, what] = on ? said(trip) : at ? said({ ...at, goal: at.to }) : [verb, null],
         n = at && !at.sync && reach.get(at.to)?.n,
         no = failed && (!at || refused === about(crew, at)) ? failed : '',
