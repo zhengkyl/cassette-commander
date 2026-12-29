@@ -54,7 +54,7 @@ const sample = (path, n = 60) =>
       j = Math.floor(at);
     return mix(path[j], path[Math.min(j + 1, path.length - 1)], at - j);
   });
-// ---------- the grid: a flat plane through the star, fixed in space. Only the round window onto it follows the view
+// ---------- the grid: a flat plane, with only a round window onto it that follows the view. Two of its lines cross at `from`
 const FADES = [
   [0.3, 0.95],
   [0.5, 0.72],
@@ -62,7 +62,7 @@ const FADES = [
   [0.86, 0.32],
   [1, 0.18],
 ]; // fainter towards the edge of the window
-const grid = (a) => {
+const grid = (from, a) => {
   const R = off() * 0.36,
     // coming closer, a new line fades in halfway between each pair. When it is fully there it counts as one of the pair
     cell = 2 ** Math.ceil(Math.log2(R / 28)),
@@ -70,9 +70,9 @@ const grid = (a) => {
     lines = [0, 1].map(() => FADES.map(() => []));
   for (const way of [0, 1]) {
     const [u, v] = [eye.mid[way], eye.mid[1 - way]],
-      at = (q, c) => turn(way ? [c, q, 0] : [q, c, 0]);
-    for (let i = Math.ceil((u - R) / cell); i * cell < u + R; i++) {
-      const q = i * cell;
+      at = (q, c) => turn(way ? [c, q, from[2]] : [q, c, from[2]]);
+    for (let i = Math.ceil((u - R - from[way]) / cell); from[way] + i * cell < u + R; i++) {
+      const q = from[way] + i * cell;
       let was = 0;
       FADES.forEach(([r], k) => {
         const half = Math.sqrt(Math.max(0, (r * R) ** 2 - (q - u) ** 2));
@@ -97,6 +97,10 @@ const systemView = () => {
     slant = 0, // the most that an orbit leans
     spotOn = null, // what the view follows: {body} or {fleet}, or the star
     apartBy = [0, 0, 0], // how far the middle of the view is from it
+    laid = [0, 0, 0], // where two lines of the grid cross. They ride along with what the view follows, or they would race past
+    slip = 0, // how far the grid still is from the height it should have
+    rode = {}, // {on, flies, pos, off} what the view followed a moment ago, whether it was still flying there, where that
+    // was, and how far above the middle of the view the grid was
     zoom = null, // {near, on} the zoom it is going to, and what stays still on the screen meanwhile. With no `on`, the middle goes to what it follows
     reach = new Map(), // how many ticks each place is from the leads selected
     pointed = null, // the place in the list that the pointer is on
@@ -187,6 +191,16 @@ const systemView = () => {
       most = SYS.outer * (zoom?.on && zoom.near < eye.near ? 1 - 1 / eye.near : 1);
     if (len(mid) > most && !(zoom && !zoom.on)) apartBy = sub(mul(mid, most / len(mid)), at());
     eye.mid = add(at(), apartBy);
+    // the grid goes through the star far out, and through what you look at up close, since that can be far above or below
+    const on = spotOn?.fleet ?? spotOn?.body,
+      flies = !on || (zoom && !zoom.on),
+      z = (flies ? eye.mid : at())[2],
+      height = z - (z / eye.near) * Math.max(0, 1 - Math.log(eye.near) / Math.log(30));
+    if (on && rode.on === on) laid = add(laid, sub(at(), rode.pos));
+    // when that changes, it stays where it is in the view at first
+    slip = (rode.on === on && rode.flies === flies ? slip : (rode.off ?? 0) - (height - eye.mid[2])) * Math.exp(-dt * 5);
+    laid[2] = height + slip;
+    rode = { on, flies, pos: [...at()], off: laid[2] - eye.mid[2] };
   };
   const fly = (t) => {
     if (t.body || t.fleet) follow(t.fleet ? { fleet: t.fleet } : { body: t.body });
@@ -196,10 +210,6 @@ const systemView = () => {
     follow(null);
     zoom = { near: 1 };
   };
-  // the grid is for the whole system, so it is gone by the time you get to a planet, which can be far above or below it
-  const gridded = () => Math.max(0, Math.min(1, Math.log(10 / eye.near) / Math.log(3))),
-    // the height at which you point at open space: on the grid, or up close as high as what you look at
-    level = () => (gridded() ? 0 : eye.mid[2]);
   const wheelTo = (x, y, by) => {
     const near = Math.max(1, Math.min(34 / eye.size, (zoom?.on ? zoom.near : eye.near) * by)),
       z = here(),
@@ -229,7 +239,7 @@ const systemView = () => {
       zoom = { near, on: () => add(base(), rel) };
     }
   };
-  // it stays at the same height
+  // it stays at the same height, or the grid would come along
   const pan = (dx, dy) => {
     const s = Math.sin(eye.tilt),
       far = dy / Math.max(0.35, Math.abs(s)) / (s < 0 ? -1 : 1);
@@ -322,7 +332,7 @@ const systemView = () => {
     }
     const best = list.sort((a, b) => a.d - b.d)[0];
     if (best) return { ...best, ...(best.sync ? {} : fleetTo(best.to) ? { fleet: best.to } : best.to.body ? { body: best.to } : {}), r: px(17) };
-    const p = chosen.size && ground(x, y, level());
+    const p = chosen.size && ground(x, y, laid[2]);
     return p && len(p) < SYS.lane[1] && len(p) > SYS.lane[0] ? { to: { pos: p }, x, y } : null;
   };
   // once there is a target, a click on the map changes nothing. Only a spot in open space can still be held, for its height
@@ -1030,10 +1040,12 @@ const systemView = () => {
       picks = !!trip && ideas === trip.ideas,
       busy = making() && ideas === trip.ideas,
       goal = place ?? (sending[0] && after(sending[0].to, sending[0].next?.to));
-    if (eye.grid && gridded()) grid(0.5 * gridded());
-    // each orbit goes away once it does not fit in the view. Up close they would all be at different heights, which tells you nothing
+    if (eye.grid) grid(laid, 0.5);
+    // up close the orbits would all be at different heights, which tells you nothing. The farthest go first, and the one you
+    // are at goes last
+    const far = Math.min(1, Math.log(30 / eye.near) / Math.log(3));
     for (const b of worlds()) {
-      const fits = Math.min(1, (0.9 - (b.R * scale()) / eye.wide) / 0.4);
+      const fits = Math.min(far, (0.9 - (Math.abs(len(eye.mid) - b.R) * scale()) / eye.wide) / 0.4);
       if (fits <= 0) continue;
       ink(COL.planet, 1, 0.65 * fits);
       hoop(b);
@@ -1116,10 +1128,10 @@ const systemView = () => {
       const [x, y] = there;
       ink(COL.order, 1.4, a * (picks ? 0.5 : 1));
       goal.body ? circle(x, y, px(12)) : frameRound(x, y, px(open(goal) ? 7 : goal.link ? 17 : 11));
-      if (open(goal) && Math.abs(goal.pos[2] - level()) * scale() > 2) {
+      if (open(goal) && Math.abs(goal.pos[2] - laid[2]) * scale() > 2) {
         // how high a place is
         ink(COL.order, 1, 0.6 * a, [3, 4]);
-        line([x, y], see([goal.pos[0], goal.pos[1], level()]));
+        line([x, y], see([goal.pos[0], goal.pos[1], laid[2]]));
       }
     }
     if (place) for (const f of chosen) drawChevrons(onMap(f), there, a);
@@ -1189,6 +1201,17 @@ const systemView = () => {
         { belt } = GUNS[p.level];
       ink('#000', 1, a);
       spot(x, y, R);
+      if (eye.grid) {
+        // the grid goes through its middle, so in front it is over it, up to where it goes in
+        const under = eye.tilt >= 0;
+        g.save();
+        g.beginPath();
+        g.arc(x, y, R, 0, Math.PI, !under);
+        g.ellipse(x, y, R, R * Math.abs(Math.sin(eye.tilt)), 0, Math.PI, 0, under);
+        g.clip();
+        grid(sub(laid, z.pos), 0.5 * a);
+        g.restore();
+      }
       ink(COL.planet, 1.4, a);
       circle(x, y, R);
       line(see(mul(p.axis, GLOBE)), see(mul(p.axis, GLOBE + 0.9)));
@@ -1324,6 +1347,7 @@ const systemView = () => {
     begin: (to = start, n = count, by = slant) => {
       [start, count, slant] = [to, n, by];
       openSystem(size, start, count, slant);
+      [laid, slip, rode] = [[0, 0, 0], 0, {}];
       Object.assign(eye, { deep: true, far: RIM * 3.3 * size.k, near: 1, slide: [0, 0] });
       [spotOn, zoom, aiming, ideas, thought, marks, reach, ghosts, over] = [null, null, null, [], {}, [], new Map(), [], null];
       [trip, crew, seen, pulling] = [null, [], -1, null];
