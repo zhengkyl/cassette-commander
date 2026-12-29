@@ -14,6 +14,7 @@ type Game = typeof import('../src/view/camera.ts') &
   typeof import('../src/settings.ts') &
   typeof import('../src/ui/clock.ts') &
   typeof import('../src/ui/drag.ts') &
+  typeof import('../src/ui/music.ts') &
   typeof import('../src/ui/orders.ts') &
   typeof import('../src/ui/selection.ts') &
   typeof import('../src/war/time.ts') &
@@ -25,6 +26,7 @@ const MODULES = [
   'view/marks',
   'view/stage',
   'ui/drag',
+  'ui/music',
   'ui/orders',
   'war/galaxy',
   'war/milkyway',
@@ -616,4 +618,34 @@ test('as a Claude artifact it starts fresh, and carries the war over to a new ve
   state.G[0].t = 24 * 99;
   const next = await visit(state);
   assert.match((await next.textContent('#time'))!, /^Day 100,/);
+});
+
+test('the music starts with the first click, follows danger, and stays off once it is turned off', async () => {
+  const { page, errors, context } = await open();
+  assert.equal(await page.evaluate(() => game.playing), undefined);
+  await page.mouse.click(640, 120);
+  await page.waitForFunction(() => game.playing?.ctx.state === 'running', undefined, { timeout: 20000 });
+  const loud = () => page.evaluate(() => Object.fromEntries(Object.entries(game.playing!.gains).map(([k, g]) => [k, g.gain.value])));
+  await page.waitForFunction(() => game.playing!.gains.theme.gain.value > 0.9);
+  assert.equal((await loud()).drums, 0);
+  // two fleets in one place, and a lead ship nearly lost
+  await page.evaluate(() => {
+    const [f] = game.living('us'),
+      [foe] = game.living('them');
+    foe.in.fleets.splice(foe.in.fleets.indexOf(foe), 1);
+    foe.in = f.in;
+    f.in.fleets.push(foe);
+    f.ships[0].hp = 9;
+  });
+  await page.waitForFunction(() => game.playing!.gains.brass.gain.value > 0.8);
+  const { theme, calm, drums } = await loud();
+  assert.ok(theme < 0.1 && calm < 0.5 && drums > 0.9, JSON.stringify({ theme, calm, drums }));
+  await page.click('#music');
+  await page.waitForFunction(() => game.playing!.ctx.state === 'suspended');
+  const again = await open(context);
+  assert.equal(await again.page.getAttribute('#music', 'aria-pressed'), 'false');
+  await again.page.mouse.click(640, 120);
+  assert.equal(await again.page.evaluate(() => game.playing), undefined);
+  assert.deepEqual([...errors, ...again.errors], []);
+  await context.close();
 });

@@ -5,6 +5,7 @@ import test from 'node:test';
 import { apart, len } from '../src/maths.ts';
 import { CREATURES, linksOf, starsOf } from '../src/war/creatures.ts';
 import { linked, senders } from '../src/war/crews.ts';
+import { BATTLE, danger, THREAT } from '../src/war/danger.ts';
 import { GATE, outOf, PLANETS, STARS, type Side, wayTo } from '../src/war/galaxy.ts';
 import { jumps, SECTORS } from '../src/war/milkyway.ts';
 import { type Fleet, isField, lost, owner, type World } from '../src/war/space.ts';
@@ -168,6 +169,26 @@ test('a battle hurts both sides, and is over once one side is gone', () => {
   assert.ok(!fought(z));
   assert.ok(lost(f) || lost(foe) || foe.in !== z);
   assert.ok(G.fleets.every((o) => o.ships.every((s) => s.hp > 0 && s.hp <= s.max)));
+});
+
+test('danger rises before a fight, in one, and as a lead ship is about to be lost', () => {
+  war();
+  assert.equal(danger(), 0);
+  const [f] = G.fleets,
+    [foe] = living('them');
+  assert.ok(travel(foe, wayTo(foe.in.of.star, 1), f.in.world));
+  let before = 0;
+  run(5000, () => {
+    f.ships[0].hp = f.ships[0].max; // it does not end before we have looked
+    if (danger() < BATTLE) before = danger();
+    return danger() >= BATTLE;
+  });
+  assert.ok(before > 0 && before <= THREAT, `${before} just before the battle`);
+  assert.ok(danger() >= BATTLE);
+  f.ships[0].hp = f.ships[0].max * 0.2;
+  assert.equal(danger(), 1);
+  G.over = 'won';
+  assert.equal(danger(), 0);
 });
 
 test('a fleet ends with its lead ship, and its small ships join another that is there', () => {

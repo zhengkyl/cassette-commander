@@ -163,6 +163,9 @@
     "noneLeft": "None of your ships are left.",
     "again": "Start a new war"
   },
+  "music": {
+    "toggle": "[PLACEHOLDER: music]"
+  },
   "layers": {
     "menu": "Layers",
     "strength": "Strength",

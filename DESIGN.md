@@ -73,6 +73,14 @@ The whole game happens inside the 3D view, so the interface stays minimal: the d
 - **Up close an order goes at once**, since battles do not wait.
 - **Time runs in a few big steps, one for each zoom level**: 1× where you see ships, which is an hour a second, 8× in a system and 32× in the cluster. You choose the speed by zooming, so a step comes where the view changes anyway, and the number lights up. A speed that slid along with the zoom, with decimals, felt out of your control. A battle of yours makes it four times slower everywhere, but never less than 1×. It stops while you choose where fleets go.
 
+## Music
+
+- **Calm is the normal state.** The piece is orchestral, slow and grand, like an old empire in space. A war is quiet most of the time, so tension stands out.
+- **One piece in layers that play in step.** `src/war/danger.ts` says how tense the war is from 0 to 1, and `src/music/mix.json` how loud each layer is then: strings and the horn theme in calm, a pulse when a fight is near, drums in a battle, and brass as you are outnumbered or a lead ship is about to be lost. The theme leaves as a battle starts.
+- Tension comes at once and fades slowly. A battle can start out of nowhere, so a hit covers the change.
+- It keeps its own time, since game time slows down and speeds up.
+- The tracks are stand-ins, written in `music/score.py` and played by sampled instruments. Others can take their place: any files of the same length that fit over each other.
+
 ## Sectors are creatures
 
 - **The stars of a sector make a creature, and give it its name.** Everyone knows where a tail is. Bodies curve, no two parts lie on one plane, and the pose is never symmetrical. A sector doesn't have to be fair, and the first should be easy. Yours is a scorpion, and the four sectors closest to it are a whale, a bear, a stag and a dragon. The rest are still scattered stars. They are in `src/war/creatures.ts`.

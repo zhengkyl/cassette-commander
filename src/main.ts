@@ -5,6 +5,7 @@ import { ended, hud } from './ui/hud.ts';
 import './ui/keys.ts';
 import './ui/layers.ts';
 import './ui/menus.ts';
+import { play } from './ui/music.ts';
 import './ui/pointer.ts';
 import { cam, type Camera, coast, detach, EDGE, fly, frame, gone, lookAt, settle, spotOf } from './view/camera.ts';
 import { flying } from './view/flight.ts';
@@ -35,6 +36,7 @@ const tick = (now: number) => {
     draw();
   }
   if (now - beat > 160) {
+    play((now - beat) / 1000);
     beat = now;
     hud();
   }
