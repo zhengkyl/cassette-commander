@@ -12,6 +12,10 @@ export const center = (on: boolean) => {
   cam.centered = on && !!pick;
   if (pick && on) goTo(pick, cam.d);
 };
+export const switchCenter = () => {
+  center(!cam.centered);
+  hud();
+};
 const changed = () => {
   if (cam.centered) center(true);
   hud();
@@ -44,12 +48,10 @@ export const nextFleet = () => {
   visit('f' + f.id);
 };
 
-// with nothing selected, back to the middle of the planet, system, cluster or galaxy you are in
-export const centerHere = () => {
+// go to the selection, or else to the middle of the planet, system, cluster or galaxy you are in
+export const goThere = () => {
   const { g, s, p } = home(),
-    here = p || s || g;
-  if (selected()) center(!cam.centered);
-  else if (here) visit(here.id);
+    there = selected()?.b ?? (p || s || g)?.id;
+  if (there) visit(there);
   else flyOut();
-  hud();
 };

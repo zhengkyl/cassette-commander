@@ -301,7 +301,7 @@ test('the selection stays in the middle while that is switched on', async () => 
     game.goTo({ b: 's4', p: [0, 0, 0] }, game.WHOLE, true);
     game.look('p4-7');
   });
-  await page.keyboard.press('f');
+  await page.keyboard.press('Shift+F');
   await frames();
   assert.ok(await on());
   assert.equal(await page.evaluate(() => game.cam.d), 3.4);
@@ -328,7 +328,17 @@ test('the selection stays in the middle while that is switched on', async () => 
   await page.evaluate(() => game.look(null));
   assert.ok(!(await on()));
   await page.evaluate(() => game.look('p4-2'));
+  await page.keyboard.press('Shift+F');
+  // F goes up close, and leaves the switch as it is
   await page.keyboard.press('f');
+  await frames();
+  assert.equal(await page.evaluate(() => game.cam.d), await page.evaluate(() => game.besideIt()));
+  await middle('p4-2', 'up close');
+  assert.ok(await on());
+  await page.keyboard.press('Shift+F');
+  await page.keyboard.press('f');
+  assert.ok(!(await on()));
+  await page.keyboard.press('Shift+F');
   await page.evaluate(() => game.visit('s1'));
   assert.ok(!(await on()));
 });
