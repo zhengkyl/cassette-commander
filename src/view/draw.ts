@@ -1,6 +1,6 @@
 import { add, type Axes, dot, len, mix, ramp, sub, TAU, unit, type Vec } from '../maths.ts';
 import { C } from '../settings.ts';
-import { cam, eye, R, see, type Seen, U, V } from './camera.ts';
+import { cam, eye, R, see, U, V } from './camera.ts';
 import { balls } from './marks.ts';
 import { cx, cy, g, H, W } from './stage.ts';
 
@@ -68,12 +68,6 @@ export const pieces = (pts: Vec[], shown: (p: Vec) => boolean) => {
 
 export const ring = (c: Vec, u: Vec, v: Vec, r: number, n = 72) =>
   Array.from({ length: n + 1 }, (_, i) => add(add(c, u, Math.cos((i / n) * TAU) * r), v, Math.sin((i / n) * TAU) * r));
-
-// not hidden by the ball drawn at screen position b with a radius of r pixels
-export const clearOf = (b: Seen, r: number) => (p: Vec) => {
-  const e = see(p);
-  return !(e && e[3] > b[3] && Math.hypot(e[0] - b[0], e[1] - b[1]) < r);
-};
 
 export const spot = (x: number, y: number, r: number, c: string) => {
   g.beginPath();

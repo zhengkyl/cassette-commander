@@ -94,7 +94,7 @@ const shift = (f: Fleet, to: Space) => {
   to.fleets.push(f);
   circleRound(f);
 };
-export const enter = (f: Fleet, { field }: World) => {
+const enter = (f: Fleet, { field }: World) => {
   const { next } = f;
   f.next = f.clash = null;
   f.stay = f.placed = false;
@@ -232,7 +232,8 @@ export const landfall = (f: Fleet, to: Target, dir: Vec) => {
   if (to.kind === 'place' && to.stop) return stand(f, to);
   if (to.kind === 'link' || waits(to)) return void hold(f, to, dir);
   if (to.kind !== 'fleet') return circleRound(f);
-  if (to.side !== f.side && to.in === sys && apart(to.pos, f.pos) < EDGE) return meetUp(f, to, dir);
+  // the other can have flown on a little by the end of this moment
+  if (to.side !== f.side && to.in === sys && apart(to.pos, f.pos) < EDGE * 2) return meetUp(f, to, dir);
   circleRound(f);
   // one that stands still there, or is about to, is joined by doing the same next to it
   const spot = bound(to);

@@ -1,6 +1,7 @@
 // ---------- the window with the order: a sentence, and what the word you are on could be. It is only there with a fleet selected
 import { $, put } from '../page.ts';
 import { type Option, point, send, sentence, undo, type Word } from './orders.ts';
+import { type Box } from '../view/marks.ts';
 import { cv } from '../view/stage.ts';
 
 // the same elements for as long as there are as many, so that a click is never lost
@@ -16,6 +17,8 @@ const fit = <T>(el: Element, list: T[], tag: (x: T) => string, each: (e: HTMLEle
     );
   list.forEach((x, i) => each(el.children[i] as HTMLElement, x));
 };
+// where it is on the page, so that no names go under it
+export let covered: Box | null = null;
 const then = (act?: () => void) => () => {
   act?.();
   showOrder();
@@ -39,12 +42,15 @@ const row = (b: HTMLElement, o: Option) => {
 export const showOrder = () => {
   const o = sentence();
   $('order').hidden = !o;
+  covered = null;
   if (!o) return;
   put($('step'), o.step);
   fit($('words'), o.words, (w) => (w.set ? 'button' : 'span'), word);
   put($('notes'), o.notes);
   fit($('rows'), o.rows, () => 'button', row);
   $('sends').hidden = !o.can;
+  const { left, top, right, bottom } = $('order').getBoundingClientRect();
+  covered = [left, top, right, bottom];
 };
 $('send').onclick = () => {
   send();

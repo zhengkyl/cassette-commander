@@ -62,7 +62,7 @@ const patch = (s: Star, id: string, focus: Vec, a: number) => {
   const p = localOf(s, id);
   if (p) grid(p, id === along() ? focus : p, a, C.patch, 0.36 - 0.2 * floor);
 };
-export const focusOf = (s: Star) => into(s, spotOf(origin()));
+const focusOf = (s: Star) => into(s, spotOf(origin()));
 
 export const drawGrids = (s: Star, a: number) => {
   const id = along(),

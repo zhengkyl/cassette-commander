@@ -1,37 +1,39 @@
-// The war itself, run without a browser: orders, orbits, battles, capturing and winning
+// The war itself, run without a browser: flying, jump gates, battles, crews, taking planets, winning and saving
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { len, sub } from '../src/maths.ts';
-import { fresh, G, GOAL, newWar, posOf, send, setWar } from '../src/war/fleets.ts';
+import { apart, len } from '../src/maths.ts';
 import { CREATURES, linksOf, starsOf } from '../src/war/creatures.ts';
-import { type Side, PLANETS, STARS, where } from '../src/war/galaxy.ts';
+import { linked, senders } from '../src/war/crews.ts';
+import { GATE, PLANETS, STARS, type Side, wayTo } from '../src/war/galaxy.ts';
 import { jumps, SECTORS } from '../src/war/milkyway.ts';
-import { title } from '../src/war/names.ts';
+import { type Fleet, isField, lost, owner, type World } from '../src/war/space.ts';
+import { dispatch, fought, passage, travel } from '../src/war/systems.ts';
 import { step } from '../src/war/time.ts';
+import { G, GOAL, held, living, newWar, pack, place, setWar, unpack } from '../src/war/war.ts';
 
-// a new war with repeatable dice, and no fleet under way yet
+// a new war with repeatable dice
 const war = (seed = 1) => {
   let s = seed;
   Math.random = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
-  setWar(fresh());
+  newWar();
 };
-const fleet = (id: number) => G.ships.filter((x) => x.fleet === id);
 const run = (hours: number, until: () => unknown = () => false) => {
   for (let h = 0; h < hours && !until(); h += 0.5) step(0.5);
 };
-// the enemy stays put
-const calm = () => {
-  G.ai = Infinity;
-};
+const at = (f: Fleet) => place('f' + f.id)!;
+const world = (star: number, i: number) => G.systems[star].worlds[i];
+
+test('the war never reaches for the page', () => {
+  for (const file of readdirSync('src/war')) assert.doesNotMatch(readFileSync('src/war/' + file, 'utf8'), /from '\.\.\/(view|ui|page)/, file);
+});
 
 test('the cluster is the same every time', () => {
   assert.equal(STARS.length, 14);
-  assert.equal(PLANETS.length, 58);
-  assert.equal(GOAL, 39);
-  assert.deepEqual(
-    where('p0-0', 0).map((x) => x.toFixed(4)),
-    ['-12.8175', '13.1548', '9.0485'],
-  );
+  assert.equal(PLANETS.length, 75);
+  assert.equal(GOAL, 50);
+  const many = STARS.map((s) => PLANETS.filter((p) => p.star === s.star).length);
+  assert.ok(Math.min(...many) >= 3 && Math.max(...many) <= 12, String(many));
 });
 
 // how far round to the left of its heading something is, from the end where you start
@@ -77,113 +79,178 @@ test('jump gates join every sector', () => {
   assert.ok(jumps(0).every((n) => n < 40));
 });
 
-test('a war begins with one fleet a side under way', () => {
-  newWar();
-  assert.equal(G.ships.length, 72);
-  assert.deepEqual([...new Set(G.ships.filter((s) => s.mv).map((s) => s.fleet))], [2, 4]);
+test('a war begins with four fleets a side, each at a planet of its own', () => {
+  war();
+  assert.deepEqual([living('us').length, living('them').length], [4, 4]);
+  for (const f of living()) {
+    assert.equal(f.ships.length, 9);
+    assert.equal(owner((f.in as { world: World }).world), f.side);
+  }
+  const names = G.fleets.flatMap((f) => f.ships.map((s) => s.name));
+  assert.equal(new Set(names).size, names.length);
 });
 
-test('ordered ships leave from where they are and arrive on time', () => {
+test('a fleet gets to another planet when it said, without a jump on the way', () => {
   war();
-  calm();
-  const list = fleet(0),
-    before = list.map((s) => posOf(s, G.t)),
-    takes = send(list, { b: 'p4-1' })!;
-  list.forEach((s, i) => assert.ok(len(sub(posOf(s, G.t), before[i])) < 1e-9, s.name + ' jumped'));
-  run(takes + 1);
-  for (const s of list) {
-    assert.equal(s.mv, null);
-    assert.equal(s.loc.b, 'p4-1');
+  const [f] = G.fleets,
+    to = world(1, 0),
+    c = passage(f, to)!;
+  assert.ok(dispatch(f, to, undefined, c));
+  let was = at(f),
+    most = 0;
+  const from = G.t;
+  run(c.T + 60, () => {
+    const now = at(f);
+    most = Math.max(most, apart(now, was));
+    was = now;
+    return isField(f.in) && f.in.world === to;
+  });
+  assert.ok(Math.abs(G.t - from - c.T) < 12, `it took ${G.t - from} hours and not ${c.T}`);
+  assert.ok(most < 0.02, `it moved ${most} in half an hour`);
+});
+
+test('fleets leave a system only through its gates, one after the other', () => {
+  war();
+  const [f] = G.fleets,
+    way = wayTo(1, 4),
+    seen = [1];
+  assert.equal(way.at(-1), 4);
+  assert.ok(travel(f, way, null));
+  run(24 * 90, () => {
+    if (!isField(f.in)) assert.ok(len(f.pos) < GATE * 1.05, 'it is past the gates');
+    if (f.in.of.star !== seen.at(-1)) seen.push(f.in.of.star);
+    return !f.trip && f.in.of.star === 4;
+  });
+  assert.deepEqual(seen, [1, ...way]);
+});
+
+test('a fleet takes a planet that nobody holds', () => {
+  war();
+  const [f] = G.fleets,
+    to = world(4, 1);
+  assert.equal(owner(to), '');
+  assert.ok(travel(f, wayTo(1, 4), to));
+  run(24 * 150, () => owner(to));
+  assert.equal(owner(to), 'us');
+});
+
+// puts an enemy next to a fleet of yours
+const meet = () => {
+  war();
+  const [f] = G.fleets,
+    foe = G.fleets[4],
+    z = f.in;
+  foe.in.fleets.splice(foe.in.fleets.indexOf(foe), 1);
+  Object.assign(foe, { in: z, pos: f.pos.map((x) => -x), plan: null, with: null });
+  z.fleets.push(foe);
+  return { f, foe, z };
+};
+test('a fleet that goes after an enemy on its way fights it out in space, however time is cut up', () => {
+  for (const moment of [0.25, 0.37, 0.11]) {
+    war();
+    const [f] = G.fleets,
+      foe = G.fleets[4],
+      sys = G.systems[1];
+    foe.in.fleets.splice(foe.in.fleets.indexOf(foe), 1);
+    sys.fleets.push(foe);
+    Object.assign(foe, { in: sys, pos: [9000, 0, 0], v: [0, 0, 0], ring: null });
+    assert.ok(dispatch(foe, sys.worlds[4]) && dispatch(f, foe));
+    for (let i = 0; i < 9000 && f.plan; i++) step(moment);
+    assert.equal(sys.clashes.length, 1, `at ${moment} hours a time`);
+    assert.ok(fought(sys.clashes[0].field));
   }
 });
 
-test('a squadron can be sent off alone, and redirected on the way', () => {
-  war();
-  calm();
-  const squad = fleet(0).slice(0, 4),
-    rest = fleet(0).slice(4);
-  send(squad, { b: 'p4-1' });
-  assert.equal(title(squad), 'Ash Squadron');
-  run(20);
-  const before = posOf(squad[0], G.t);
-  send(squad, { b: 'p5-0' });
-  assert.ok(len(sub(posOf(squad[0], G.t), before)) < 1e-9);
-  assert.ok(rest.every((s) => !s.mv && s.loc.b === 'p0-1'));
+test('a battle hurts both sides, and is over once one side is gone', () => {
+  const { f, foe, z } = meet();
+  assert.ok(isField(z) && fought(z));
+  run(24 * 40, () => !fought(z));
+  assert.ok(!fought(z));
+  assert.ok(lost(f) || lost(foe) || foe.in !== z);
+  assert.ok(G.fleets.every((o) => o.ships.every((s) => s.hp > 0 && s.hp <= s.max)));
 });
 
-test('ships at a planet stay on their ring as it turns', () => {
-  war();
-  for (const s of G.ships) {
-    const far = (t: number) => len(sub(posOf(s, t), where(s.loc.b!, t))),
-      r = far(G.t);
-    for (const later of [7, 100, 5000]) assert.ok(Math.abs(far(G.t + later) - r) < 1e-9, s.name + ' left its ring');
-  }
+test('a fleet ends with its lead ship, and its small ships join another that is there', () => {
+  const { f, foe, z } = meet(),
+    second = G.fleets[1];
+  second.in.fleets.splice(second.in.fleets.indexOf(second), 1);
+  Object.assign(second, { in: z, pos: [...f.pos], plan: null, with: null });
+  z.fleets.push(second);
+  const small = f.ships.slice(1);
+  f.ships[0].hp = 0.1;
+  for (const s of [...second.ships, ...small]) s.hp = 1e6;
+  run(24 * 20, () => lost(f) || lost(foe));
+  assert.ok(lost(f), 'the lead is still there');
+  assert.equal(place('f' + f.id), null);
+  assert.ok(small.every((s) => second.ships.includes(s)));
 });
 
-test('holding an empty world for 12 hours takes it', () => {
+test('planets near each other send crews, and those make a worn fleet whole', () => {
   war();
-  calm();
-  assert.equal(G.own['p4-1'], '');
-  run(send(fleet(0), { b: 'p4-1' })! + 6);
-  assert.equal(G.own['p4-1'], '');
-  run(8);
-  assert.equal(G.own['p4-1'], 'us');
+  const sys = G.systems[1],
+    joined = () => sys.pairs.find((l) => linked(sys, l) === 'us')!;
+  run(24 * 60, joined);
+  const l = joined(),
+    f = G.fleets[0];
+  assert.ok(senders(l.a, 'us').includes(l.b));
+  f.ships.splice(3);
+  assert.ok(dispatch(f, l.a));
+  run(24 * 60, () => f.ships.length > 5);
+  assert.ok(f.ships.length > 5, `${f.ships.length} ships`);
 });
 
-test('a battle hurts both sides, ends, and is cleared away', () => {
-  war();
-  calm();
-  const both = [...fleet(0), ...fleet(3)],
-    fighting = () => G.fights['p11-1'];
-  run(send(fleet(0), { b: 'p11-1' })! + 2);
-  assert.ok(fighting());
-  run(10);
-  assert.ok(
-    both.every((s) => s.hull <= 100) &&
-      both.some((s) => s.side === 'us' && s.hull < 100) &&
-      both.some((s) => s.side === 'them' && s.hull < 100),
-  );
-  run(2000, () => !fighting());
-  assert.ok(!fighting());
-  assert.ok(G.ships.every((s) => s.hull >= 0 && s.tg === -1));
-});
-
-test('losing every ship loses the war, and destroying every enemy wins it', () => {
+test('losing every fleet loses the war, and destroying every enemy wins it', () => {
   for (const [side, over] of [
     ['us', 'lost'],
     ['them', 'won'],
   ] as const) {
     war();
-    for (const s of G.ships) if (s.side === side) s.hull = 0;
+    for (const f of living(side)) {
+      f.in.fleets.splice(f.in.fleets.indexOf(f), 1);
+      f.ships = [];
+    }
     step(0.5);
     assert.equal(G.over, over);
   }
 });
 
-const own = (n: number, side: Side) => PLANETS.forEach((p, i) => (G.own[p.id] = i < n ? side : ''));
-test('holding two thirds of the worlds ends the war', () => {
+test('holding two thirds of the planets ends the war', () => {
+  const hold = (n: number, side: Side) =>
+    G.systems.flatMap((s) => s.worlds).forEach((b, i) => (b.field.core!.own = i < n ? side : ''));
   for (const [side, over] of [
     ['them', 'lost'],
     ['us', 'won'],
   ] as const) {
     war();
-    calm();
-    own(GOAL - 1, side);
-    step(0.5);
+    hold(GOAL - 1, side);
+    step(0.01);
     assert.equal(G.over, undefined);
-    own(GOAL, side);
-    step(0.5);
+    hold(GOAL, side);
+    step(0.01);
     assert.equal(G.over, over);
   }
 });
 
+test('a war can be saved, and goes on the same way', () => {
+  war();
+  run(24 * 30);
+  const saved = JSON.stringify(pack(G)),
+    go = () => {
+      let s = 7;
+      Math.random = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+      setWar(unpack(JSON.parse(saved)));
+      run(24 * 10);
+      return living().map((f) => at(f).map((x) => x.toFixed(6)));
+    };
+  assert.deepEqual(go(), go());
+});
+
 test('if you never act, the enemy spreads', () => {
-  for (const seed of [1, 2, 3]) {
+  for (const seed of [1, 2]) {
     war(seed);
-    const held = () => PLANETS.filter((p) => G.own[p.id] === 'them').length,
-      start = held();
-    run(24 * 400, () => G.over);
-    assert.ok(held() > start + 5, `seed ${seed}: ${start} to ${held()}`);
-    for (const s of G.ships) assert.ok(posOf(s, G.t).every(Number.isFinite));
+    const start = held('them');
+    run(24 * 120, () => G.over);
+    assert.ok(held('them') > start + 5, `seed ${seed}: ${start} to ${held('them')}`);
+    for (const f of living()) assert.ok(at(f).every(Number.isFinite));
   }
 });

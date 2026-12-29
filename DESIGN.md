@@ -13,46 +13,70 @@ Cassette futurism, by way of old vector displays: bright flat lines on black.
 | Color | Hex | In the game |
 |---|---|---|
 | Orange | `#FF5A00` | Axes, planets, orbits, background stars, controls |
-| White | `#FFFFFF` | Stars, names, guide lines |
-| Blue | `#2443FF` | Gravity mesh and the system's ring on the horizon ball |
-| Teal | `#00F5A0` | Your ships |
-| Red | `#FF1230` | Enemy ships |
-| Yellow | `#FFD92E` | Orders and selected courses |
-| Pale blue | `#8CD2FF` | Jump gates |
-| Dark blue | `#1C38E8` | Spare |
+| White | `#FFFFFF` | Stars, names, guide lines, jump gates |
+| Blue | `#2443FF` | The grid at the level of a star, and the system's ring on the horizon ball |
+| Teal | `#00B39B` | The second grid, at the level of what you look at |
+| Pale blue | `#6EC8FF` | Your fleets, planets and crews |
+| Pink | `#E758C0` | The enemy's |
+| Yellow | `#FFD92E` | Orders |
+| Red, dark blue | `#FF1230`, `#1C38E8` | Spare |
+
+The two sides can be told apart by anyone who is color-blind, since yours are light and filled and the enemy's are darker and hollow.
 
 The defaults live in `ROLES` in `src/settings.ts`. Players can change them in the Colors panel.
 
 ## The screen
 
-The whole game happens inside the 3D view, so the interface stays minimal: a small clock and speeds at the top middle, a breadcrumb at the top left, details only while something is selected, and the horizon ball. The busy panels on the design boards are for separate screens inside the game's world.
+The whole game happens inside the 3D view, so the interface stays minimal: the date and Pause at the top middle, a breadcrumb at the top left, details and the order only while something is selected, and the horizon ball. The busy panels on the design boards are for separate screens inside the game's world.
 
-Ships and fleets are always dots with labels.
+- **Every kind of thing has a mark of its own**, in one weight of line: an arrow is a fleet, a small arrow a ship, a plus a crew, a diamond a gate, and a cross a fight in the open. They are in `src/view/draw.ts`.
+- More important things get more lines, never thicker ones. Solid color is only for small marks, and for the button or word that is on.
+- Text has no background, except in a window with an outline and in the names you can click.
+- What you can't pick is greyed out, and says why.
+- A name is shown for planets, gates, and what you point at or select. The fleets on their way have a ghost where they will arrive, which says when.
+- A phone is not a target.
 
 ## Each zoom level has its own shape
 
 - **Galaxy:** a flat disc of sectors joined by jump gates. The cluster you play in is one of its 170 sectors, and the only one with a war in it.
 - **Cluster:** a creature made of stars, in 3D, around three axes that run both ways.
-- **System:** a flat disc of orbits over the gravity mesh.
-- **Planet:** the same mesh close up, with fleets on rings tilted in any direction.
+- **System:** a disc of slightly tilted orbits over a flat grid, with gates above, below and beside it. Fleets are marks.
+- **Planet:** a battlefield round it, with every ship in it. There is another around each fight in the open.
 
 ## Rules learned by trying
 
-- **A click selects and never moves the view.** A double-click goes there, and follows anything that moves. Following ends when something else is selected, or the view is panned away. The wheel never ends it, except while aiming an order, so that an order can zoom in on somewhere else. F does the same as a double-click, and with nothing selected it centers the planet, system, cluster or galaxy you are in.
-- **The view turns around the origin.** That is what you follow, or else the first of these that is on screen and no more than three times as deep as the view: the selection, the middle of the planet, system, cluster or galaxy you are in, and the middle of the screen. The origin never jumps: changing it does not move the view.
+- **A click selects and never moves the view.** A double-click goes there, and follows anything that moves. Following ends when something else is selected, the view is panned away, or you zoom out in a system. F does the same as a double-click, and with nothing selected it centers the planet, system, cluster or galaxy you are in.
+- **The view turns around the origin.** That is what you follow, or else the first of these that is on screen and no more than three times as deep as the view: the selection, the middle of the cluster or galaxy you are in, and the middle of the screen. The origin never jumps: changing it does not move the view.
+- **In a system the origin is always on a grid.** It is what you go along with for as long as you can see it, or else the spot on that thing's level in the middle of the screen. Turning around empty space beside the grid was confusing.
 - **Three marks.** Brackets are the selection, a broken circle is what you follow, and a ball is the origin, shown while turning or while the button is held, but not for a click, which may be about to change it. The ball is always the same small size, enough to find the origin from far out without covering what is there up close, and its bright point is what you hold: the side facing you, wherever the pointer is. An arrow near the edge of the screen points to a selection that is out of sight.
 - **Zooming never slides the view.** What you follow keeps its place on screen. Otherwise what is under the pointer does, or over nothing, the selection if it is on screen, or else the spot the pointer is on. So pointing just beside something still goes there. Zooming in and out follow the same rule, so one undoes the other. The keys have no pointer, so they zoom on the origin.
-- **The middle button always turns the view**, even from your own ships, where the left button gives an order. **The right button is for the camera, never for orders:** a drag moves the view and a click deselects.
+- **The right button is for the camera, never for orders:** a drag moves the view and a click deselects.
+- **In a system, zooming in goes to what is nearest to the pointer**, since there is only empty space between things. Zooming out always ends with the whole system in view and its star in the middle, wherever you were.
 - **The horizon moves only when you do.** Auto leans to each system as you fly in. It can also be locked to the cluster or left free.
-- **The gravity mesh belongs to the system.** Its grid, depths and widths are fixed in space. Only the round window follows the view. Finer lines fade in halfway between existing ones, so nothing slides.
+- **The grids belong to the system.** They are flat and fixed in space, and only the round window onto them follows the view. Finer lines fade in halfway between existing ones, so nothing slides. The one at the star is blue. The teal one is at the level of what you look at, and only shows once the two are apart.
 - **Labels stay put.** A label keeps its side of its dot, and only changes sides while it is hidden.
-- **Courses are straight lines** until slingshots exist.
 - **Influence is worked out in 2D.** A ball's outline is a circle from any angle. Neighbouring stars on one side join, and everything else overlaps without melting together. The fill is a faint grid.
+
+## Fighting
+
+- **A fleet is one lead ship and its small ships.** It moves as one, and ends with its lead. Small ships that are left join another fleet that is there. No fleets are added during a war.
+- **Fleets fly anywhere in a system, but only leave it through jump gates.** A gate hangs in the exact direction of the star it leads to. An order to another star goes through all the gates on the way.
+- **Timing is the only cost.** There is no fuel. Fleets that are sent together arrive together, and one can wait for another, or for an enemy on its way.
+- **Planets have low, middle or high defences**, a belt around their middle. So it is best to come in over the poles. The shapes of fleets have weak ends too, and two fleets on either side of an enemy catch it in a crossfire.
+- **Crews** fly between two planets of one side while those are near each other. They mend defences and replace small ships, and a planet that gets them can hold out. A fleet stops them by sitting halfway, or by a siege from their side.
+- **You win by holding two thirds of the planets**, or once no enemy fleet is left.
+
+## Orders
+
+- **An order is a sentence**: who does what, to what, and with whom. Clicks on the map fill in the same words as the list does. It takes two steps, the target and who goes along, and nothing leaves until you press Send.
+- **Pointing shows what would happen**: chevrons straight to it, that bend into the real path. Each orbit shows for how long its planet can send crews there.
+- **Up close an order goes at once**, since battles do not wait.
+- **Time runs faster the further out you are**, from an hour a second in a battle to about a day a second in the cluster. A battle of yours slows it down everywhere. It stops while you choose where fleets go.
 
 ## Sectors are creatures
 
 - **The stars of a sector make a creature, and give it its name.** Everyone knows where a tail is. Bodies curve, no two parts lie on one plane, and the pose is never symmetrical. A sector doesn't have to be fair, and the first should be easy. Yours is a scorpion, and the four sectors closest to it are a whale, a bear, a stag and a dragon. The rest are still scattered stars. They are in `src/war/creatures.ts`.
-- The links between stars are the creature's bones. So far they are only there to show its shape.
+- The links between stars are the creature's bones. The jump gates follow them.
 - **A star's code says where it is, by the same rules in every sector.** So `L2` is always the front right leg, even in a sector you have never seen. `test/war.test.ts` checks each creature.
   - One letter for one part, everywhere. A creature's limbs go by their own names, not one word for all. A name whose letter is taken gives way, so a stag has legs, not hooves.
   - Numbers count from the head.
@@ -67,20 +91,20 @@ Ships and fleets are always dots with labels.
 - **Seen from the side, it is there to admire.** From furthest out there are only stars. Closer in, the network shows faintly behind them, and then fully. Pointing at a sector brings up its name and what is up to three jumps from it.
 - **From straight above, it is a map**, and the reverse of the view from the side: a bright network over faint stars. It is the only level flat enough for that. M, or the button at the bottom right, goes there and back. A drag tilts it out of the map, one fading into the other, and going into a sector does too.
 - **It has to feel vast.** From far out a sector is a point, and finer stars fade in as you come closer. The stars keep one color. The graphics card draws them (`src/view/dust.ts`), on a canvas behind the map, at one pixel each.
-- **Orders stay in the cluster.** The view does not leave it while one is being aimed.
-- Not settled, so not here: the war between sectors, sending fleets through the gates, and attacking gates.
+- **Orders stay in the cluster.** The view does not leave it while you choose where fleets go.
+- Not settled, so not here: the war between sectors, sending fleets to other sectors, and attacking gates.
 
 ## Tried and dropped
 
 Other shapes for a sector: a scatter of stars, where near and far look alike; a flat map; stalks over a floor, which add clutter; and designed shapes such as a hoop, a spindle or a cube, which look built rather than grown.
 
-Zooming on the origin with the pointer over nothing, since a near miss sent you elsewhere. A ball big enough to roll under the pointer at the speed the view turns, which got in the way. Other ways to turn the view: holding whatever is under the pointer, on a ball or on the disc, since then the same drag goes different ways and you cannot tell which before you press; turning less from straight above; tipping over freely there and levelling out afterwards; and an arcball, which never comes level. 3D influence surfaces, contour, band and gas fills, arcs for orders, a mesh per zoom level, zoom-dependent well depths, the camera that picked its own pivot, and attaching as a state separate from the selection.
+Zooming on the origin with the pointer over nothing, since a near miss sent you elsewhere. A ball big enough to roll under the pointer at the speed the view turns, which got in the way. Other ways to turn the view: holding whatever is under the pointer, on a ball or on the disc, since then the same drag goes different ways and you cannot tell which before you press; turning less from straight above; tipping over freely there and levelling out afterwards; and an arcball, which never comes level. 3D influence surfaces, contour, band and gas fills, a gravity mesh with wells, a mesh per zoom level, zoom-dependent well depths, the camera that picked its own pivot, and attaching as a state separate from the selection.
+
+In the fighting: dragging fleets to give an order, five speeds to pick from, squadrons, taking a planet by waiting 12 hours, ships that repair themselves, fuel, roads between planets, gravity assists, and picking the side to attack from by hand.
 
 ## Known gaps and ideas
 
 1. **No save game.** Closing the page loses the war. Only colors and layers are remembered.
 2. **Not proven fun.** Play a full war and note where it gets dull before adding much.
-3. **Slingshots:** drag a course through a planet to save time. Wells are only drawn so far, and do not pull on ships.
-4. **Supply:** fleets weaken far from worlds they hold, so routes and choke points matter.
-5. The enemy only takes the nearest world where it is not outnumbered.
-6. The goal of two thirds of the worlds is not shown until the war ends.
+3. The enemy goes for what it can take, and does not plan further ahead than that.
+4. The goal of two thirds of the planets is not shown until the war ends.

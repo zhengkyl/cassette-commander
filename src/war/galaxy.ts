@@ -83,7 +83,7 @@ const gateTo = (from: Star, to: Star): Gate => {
     way: Vec = [dot(o, from.u), dot(o, from.v), dot(o, from.n)];
   return { kind: 'gate', id: `j${from.star}-${to.star}`, name: to.name, star: from.star, to: to.star, way, pos: mul(way, GATE), out: mul(way, 20) };
 };
-export const GATES: Gate[] = linksOf(CREATURES[0]).flatMap(([a, b]) => [gateTo(STARS[a], STARS[b]), gateTo(STARS[b], STARS[a])]);
+const GATES: Gate[] = linksOf(CREATURES[0]).flatMap(([a, b]) => [gateTo(STARS[a], STARS[b]), gateTo(STARS[b], STARS[a])]);
 export const gatesOf = (star: number) => GATES.filter((d) => d.star === star);
 
 // how many jumps every star is from one

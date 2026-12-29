@@ -184,7 +184,7 @@ export const isField = (z: Space): z is Field => !!z.world;
 export const adrift = (o: { kind: string }) => o.kind === 'clash';
 export const isWorld = (o: { kind: string }): o is World => o.kind === 'planet' || o.kind === 'clash';
 export const bodies = (sys: System) => [...sys.worlds, ...sys.clashes];
-export const fields = (sys: System) => bodies(sys).map((b) => b.field);
+const fields = (sys: System) => bodies(sys).map((b) => b.field);
 export const fleetsIn = (z: Space, side: Side) => z.fleets.filter((f) => f.side === side);
 export const foesIn = (z: Space, side: Side | '') => z.fleets.filter((f) => f.side !== side);
 export const fleetsOf = (sys: System) => [...sys.fleets, ...fields(sys).flatMap((z) => z.fleets)];
@@ -205,7 +205,7 @@ export const bodyAt = (p: World | Moon, t: number): Vec => {
     a = rate(of.pull, R) * (t - of.t);
   return add(mul(u, Math.cos(a) * R), square(u, p.v), Math.sin(a) * R);
 };
-export const speedOf = (p: World): Vec => (p.kind === 'clash' ? p.v : mul(cross(p.on.n, p.pos), p.turn));
+const speedOf = (p: World): Vec => (p.kind === 'clash' ? p.v : mul(cross(p.on.n, p.pos), p.turn));
 export const middle = (l: { a: World; b: World }, t: number) => mix(bodyAt(l.a, t), bodyAt(l.b, t), 0.5);
 
 // circling the middle, on a ring that can lean any way

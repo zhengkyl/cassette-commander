@@ -283,7 +283,7 @@ const plan = (list: Fleet[], goal: Goal, { sync = null, at, team = null, when }:
   Object.assign(trip, { n, ideas: [...all, ...early] });
 };
 // changes something about the trip, and keeps the rest
-export const alter = (goal: Goal) => trip && plan(crew, goal, trip);
+const alter = (goal: Goal) => trip && plan(crew, goal, trip);
 
 // goes to another step. The path starts as the one you saw while you pointed, and the chevrons fade
 export let turned = { at: 0, first: false }; // when that was, and whether it was to the first path
@@ -560,7 +560,9 @@ export const doing = (f: Fleet): string => {
   }
   if (f.trip) return fill(D.going, { place: STARS[f.trip.stars.at(-1)!].name, time: span(routeLeft(f)) });
   if (f.plan && to && !(to.kind === 'place' && to.stop)) return fill(D.going, { place: nameOf(to), time: span(ticksLeft(f) * sys.tick) });
-  return to?.kind === 'link' ? fill(D.link, { place: to.name }) : D.open;
+  if (to?.kind === 'link') return fill(D.link, { place: to.name });
+  const gate = to?.kind === 'place' && to.stop && sys.gates.find((d) => apart(d.pos, f.pos) < 1000);
+  return gate ? fill(D.gate, { place: gate.name }) : D.open;
 };
 // how long a fleet still takes through other systems
 const routeLeft = (f: Fleet) => {
@@ -690,8 +692,10 @@ export const meets = ({ spot, n }: Trip, sys: System) =>
   spot?.kind === 'place' && spot.wait ? Math.max(0, Math.round((spot.wait.at - sys.t) / sys.tick)) : n;
 export const hoursOf = (t: Pick<Trip, 'n' | 'far'>, sys: System) => Math.max(t.n * sys.tick, ...t.far.map((j) => j.hours));
 // what else there is to know about a trip
-const remarks = (t: Trip, sys: System) =>
-  [
+const remarks = (t: Trip, sys: System) => {
+  const lost = crew.filter((f) => !t.ideas.some((i) => i.f === f && i.c) && !t.far.some((j) => j.f === f));
+  return [
+    lost.length && fill(T.noWayFor, { fleets: listed(lost) }),
     t.missed && fill(T.missed, { fleet: t.missed.name }),
     fill(T.arrival, { time: span(hoursOf(t, sys)) }),
     ...chances(t.goal, t.n),
@@ -700,6 +704,7 @@ const remarks = (t: Trip, sys: System) =>
   ]
     .filter(Boolean)
     .join('. ');
+};
 // your other fleets, to go along or not. Those that stay together go together, and one that you are to meet is there already
 const company = (list: Fleet[], t: Trip): Option[] => {
   const met = t.sync ? (flights(sysOf(list)).find((o) => o.fleets.includes(t.sync!))?.fleets ?? []) : [],

@@ -18,9 +18,9 @@ import { chosen } from '../war/war.ts';
 
 const SOON = 200; // how many hours before it breaks a link starts to count down
 // once you said what to do, only what that can be about stands out
-export type Able = Map<unknown, Pick<Option, 'name' | 'time'>> | null;
+type Able = Map<unknown, Pick<Option, 'name' | 'time'>> | null;
 const timed = (name: string, o: Pick<Option, 'time'>) => (o.time ? `${name}, ${o.time}` : name);
-export const pale = (able: Able, o: unknown) => (able && !able.has(o) ? 0.3 : 1);
+const pale = (able: Able, o: unknown) => (able && !able.has(o) ? 0.3 : 1);
 
 // the lines between planets that crews can go along: solid for one side, broken where a fleet has cut that, and dots between planets of
 // different sides. They fade as the two get too far apart

@@ -3,6 +3,7 @@ import { add, clamp, cross, dot, len, mul, ramp, sub, TAU, unit, type Vec, X, Y,
 import { C, LAY } from '../settings.ts';
 import { drag, hover, turning } from '../ui/drag.ts';
 import { setOver, think } from '../ui/orders.ts';
+import { covered } from '../ui/sentence.ts';
 import { targetAt } from '../ui/target.ts';
 import { type Anchor, cam, close, EDGE, eye, gone, home, mapped, onScreen, scale, see, type Seen, selected, spotOf, V } from './camera.ts';
 import { brackets, globe, ink, line, loop, pen, pieces, pointTo, ring, spot } from './draw.ts';
@@ -14,7 +15,7 @@ import { drawHorizon } from './horizon.ts';
 import { influence } from './influence.ts';
 import { labels } from './labels.ts';
 import { within } from './local.ts';
-import { bodies, clearMarks, tag, tags } from './marks.ts';
+import { bodies, clearMarks, tag, tags, taken } from './marks.ts';
 import { drawGalaxy } from './milkyway.ts';
 import { clearGhosts, drawFar } from './plans.ts';
 import { g, H, W } from './stage.ts';
@@ -37,6 +38,7 @@ export const draw = () => {
   setOver(hover && !drag ? targetAt(...hover) : null); // by what was drawn last
   think();
   clearMarks();
+  if (covered) taken.push(covered);
   clearGhosts();
   g.globalAlpha = 1;
   g.clearRect(0, 0, W, H); // the background and the stars of the galaxy are behind
