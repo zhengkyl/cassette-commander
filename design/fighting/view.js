@@ -12,7 +12,8 @@ const drawOn = (pen, act) => {
   act();
   g = was;
 };
-const eye = { yaw: 0, tilt: 0.42, near: 1, slide: [0, 0], size: 12, mid: [0, 0, 0], wide: 0, high: 0, far: 70, deep: false },
+// `mark` and `word` are how big marks and names are, against the most they can be
+const eye = { yaw: 0, tilt: 0.42, near: 1, slide: [0, 0], size: 12, mid: [0, 0, 0], wide: 0, high: 0, far: 70, deep: false, mark: 1, word: 1 },
   // how far off the eye is. In a deep view it goes closer as it zooms in, so that near things stand out from far ones
   off = () => (eye.deep ? eye.far / eye.near : eye.far);
 
@@ -57,6 +58,8 @@ const fit = (points) => {
   eye.size = Math.min((r.width - 90) / 2 / Math.max(...q.map(([x]) => Math.abs(x))), (r.height - 60) / 2 / Math.max(...q.map(([, y]) => Math.abs(y))), eye.deep ? Infinity : 34);
 };
 
+const FONT = "Lekton, 'Lucida Console', monospace",
+  write = () => (g.font = `700 ${15 * eye.word}px ${FONT}`);
 const ink = (col, w = 1, a = 1, dash = []) => {
   g.strokeStyle = g.fillStyle = col;
   g.lineWidth = w;
@@ -93,13 +96,14 @@ const sides = new WeakMap();
 // a `button` only gets its place here, with room for a box, and is painted later, over everything. It answers where it is
 const label = (key, t, x, y, r, low = r, first = 0, button) => {
   const w = g.measureText(t).width,
-    [pad, up, high] = button ? [6, 2, 21] : [0, 0, 16],
+    k = eye.word,
+    [pad, up, high] = (button ? [6, 2, 21] : [0, 0, 16]).map((n) => n * k),
     spots = [
       [x - w / 2, y + low + 4],
-      [x + r + 4, y - 20],
-      [x - w / 2, y - r - 20],
+      [x + r + 4, y - 20 * k],
+      [x - w / 2, y - r - 20 * k],
       [x + r + 4, y + 4],
-      [x - r - 4 - w, y - 20],
+      [x - r - 4 - w, y - 20 * k],
       [x - r - 4 - w, y + 4],
     ],
     free = ([a, b]) =>
@@ -110,11 +114,11 @@ const label = (key, t, x, y, r, low = r, first = 0, button) => {
   if (!spot && button) {
     // a button has to be readable, so it goes to the nearest place above or below that has room, with a line to it
     const a = Math.max(pad + 1, Math.min(eye.wide - w - pad - 1, x - w / 2));
-    for (let d = r + 8; d < eye.high && !spot; d += 6) spot = [[a, y + d], [a, y - d - 16]].find(free);
+    for (let d = r + 8; d < eye.high && !spot; d += 6) spot = [[a, y + d], [a, y - d - 16 * k]].find(free);
     if (spot) {
       g.beginPath();
       g.moveTo(x, y);
-      g.lineTo(x, spot[1] > y ? spot[1] : spot[1] + 18);
+      g.lineTo(x, spot[1] > y ? spot[1] : spot[1] + 18 * k);
       g.stroke();
     }
   }
@@ -123,7 +127,7 @@ const label = (key, t, x, y, r, low = r, first = 0, button) => {
   const [a, b] = spot ?? spots[i],
     round = [a - pad, b - up, w + pad * 2, high];
   taken.push(round);
-  if (!button) g.fillText(t, a, b + 13);
+  if (!button) g.fillText(t, a, b + 13 * k);
   return round;
 };
 

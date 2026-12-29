@@ -33,7 +33,7 @@ const gate = (x, y, a = 0) => {
   g.save();
   g.translate(x, y);
   g.rotate(a);
-  g.font = "400 20px Lekton, 'Lucida Console', monospace";
+  g.font = `400 ${20 * eye.mark}px ${FONT}`;
   g.textAlign = 'center';
   const { actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = g.measureText('> <');
   g.fillText('> <', 0, (up - down) / 2);

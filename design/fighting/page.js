@@ -18,7 +18,7 @@
   const draw = () => {
     g.globalAlpha = 1;
     g.clearRect(0, 0, eye.wide, eye.high);
-    g.font = "700 15px Lekton, 'Lucida Console', monospace";
+    write();
     taken = [];
     view.draw(chosen, hover);
     // where the next click would send the leads selected
@@ -90,7 +90,7 @@
     pen.setTransform(d, 0, 0, d, 0, 0);
     pen.clearRect(0, 0, w, h);
     pen.translate(w / 2, h / 2);
-    pen.font = g.font;
+    pen.font = `700 15px ${FONT}`;
     drawOn(pen, view.drawSides);
   };
   const onBall = (e) => [e.offsetX - ball.offsetWidth / 2, e.offsetY - ball.offsetHeight / 2];
@@ -241,6 +241,7 @@
     $('jump').value = page.id;
     $('count').hidden = !page.start;
     for (const a of $('list').querySelectorAll('a')) a.toggleAttribute('aria-current', a.hash === '#' + page.id);
+    Object.assign(eye, { mark: 1, word: 1 });
     if (!page.view) return sheet.show();
     if (on === page) return bars();
     [on, view] = [page, page.view];

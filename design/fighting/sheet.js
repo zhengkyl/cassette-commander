@@ -56,7 +56,7 @@ const sheet = (() => {
     if (!w) return;
     [c.width, c.height] = [w * d, h * d];
     pen.setTransform(d, 0, 0, d, 0, 0);
-    pen.font = "700 15px Lekton, 'Lucida Console', monospace";
+    pen.font = `700 15px ${FONT}`;
     drawOn(pen, () => act(w, h));
   };
   const middle = (act) => (w, h) => {

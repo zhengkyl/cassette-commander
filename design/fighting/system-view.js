@@ -108,6 +108,8 @@ const systemView = () => {
     turning = null; // {f, by} while you turn the side that a fleet comes in from, and how far off its mark you hold it
 
   const scale = () => eye.size * eye.near,
+    // pixels for a mark, or for what goes beside one. They are smaller with more of the system in view
+    px = (n) => n * eye.mark,
     // how far in the view is, from 0 where fleets are marks to 1 where they are ships
     close = () => Math.max(0, Math.min(1, Math.log(scale() / 4) / Math.log(9 / 4))),
     // the battlefield you are in
@@ -289,7 +291,7 @@ const systemView = () => {
       }
     }
     const best = list.sort((a, b) => a.d - b.d)[0];
-    if (best) return { ...best, ...(best.sync ? {} : fleetTo(best.to) ? { fleet: best.to } : best.to.body ? { body: best.to } : {}), r: 17 };
+    if (best) return { ...best, ...(best.sync ? {} : fleetTo(best.to) ? { fleet: best.to } : best.to.body ? { body: best.to } : {}), r: px(17) };
     const p = chosen.size && ground(x, y);
     return p && len(p) < SYS.lane[1] && len(p) > SYS.lane[0] ? { to: { pos: p }, x, y } : null;
   };
@@ -824,11 +826,12 @@ const systemView = () => {
   const drawChevrons = (p, q, a) => {
     const long = Math.hypot(q[0] - p[0], q[1] - p[1]),
       [ux, uy] = [(q[0] - p[0]) / long, (q[1] - p[1]) / long],
-      to = long - 14;
-    for (let d = 15 + ((performance.now() / 55) % 11); d < to; d += 11) {
-      const at = (back, side) => [p[0] + ux * (d - back) - uy * side, p[1] + uy * (d - back) + ux * side];
+      step = px(11),
+      to = long - px(14);
+    for (let d = px(15) + ((performance.now() / 55) % 11) * eye.mark; d < to; d += step) {
+      const at = (back, side) => [p[0] + ux * (d - px(back)) - uy * px(side), p[1] + uy * (d - px(back)) + ux * px(side)];
       // they fade in and out at the ends
-      ink(COL.order, 1.4, a * Math.min(1, (d - 15) / 14, (to - d) / 8));
+      ink(COL.order, 1.4, a * Math.min(1, (d - px(15)) / px(14), (to - d) / px(8)));
       trace([at(4, 5), at(0, 0), at(4, -5)]);
     }
   };
@@ -863,19 +866,19 @@ const systemView = () => {
       trace(Array.from({ length: 21 }, (_, i) => see(way(i / 20))));
     }
     ink(col, 1.3, 0.9 * a, [3, 3]);
-    if (e) stamp('fleet', x, y, 6, { a: heading(way(0), sub(way(0), way(0.05))), full: false, clear: true });
+    if (e) stamp('fleet', x, y, px(6), { a: heading(way(0), sub(way(0), way(0.05))), full: false, clear: true });
     else if (to.link) gate(x, y, heading(way(0), sub(...[to.a, to.b].map((b) => bodyAt(b, SYS.t + n * SYS.tick)))));
-    else to.body ? circle(x, y, 10) : frameRound(x, y, 7);
+    else to.body ? circle(x, y, px(10)) : frameRound(x, y, px(7));
     if (to.link) for (const b of [to.a, to.b]) line([x, y], see(add(mul(way(0), 0.6), bodyAt(b, SYS.t + n * SYS.tick), 0.4)));
     if (to.body) {
       ink(COL.planet, 1, 0.45 * a);
-      spot(x, y, 5);
+      spot(x, y, px(5));
     }
-    taken.push([x - 11, y - 11, 22, 22]);
+    taken.push([x - px(11), y - px(11), px(22), px(22)]);
     ink(col, 1, a);
     const { sync } = more,
       full = `${text}, ${soon(n * SYS.tick)}`,
-      box = label(sync ?? more.key ?? to, full, x, y, sync ? 19 : 13, sync ? 17 : 12, 3, !!sync);
+      box = label(sync ?? more.key ?? to, full, x, y, px(sync ? 19 : 13), px(sync ? 17 : 12), 3, !!sync);
     ghosts.push({ to: e ?? to, n, x, y, box, full, ...more });
   };
   // the ghosts you can pick, with their names as buttons
@@ -889,7 +892,7 @@ const systemView = () => {
       ink(COL[sync.side], 1.4, late && !on ? 0.5 : 1);
       g.strokeRect(x, y, w, h);
       if (on) ink('#000', 1, 1);
-      g.fillText(full, x + 6, y + 15);
+      g.fillText(full, x + 6 * eye.word, y + 15 * eye.word);
     }
   };
   // the way a fleet is still going to fly
@@ -907,7 +910,7 @@ const systemView = () => {
         for (const q of l.slice(i + 1)) {
           const [x, y] = [q.at[0] - p.at[0], q.at[1] - p.at[1]],
             d = Math.hypot(x, y),
-            by = (WIDE - d) / 2;
+            by = (px(WIDE) - d) / 2;
           if (p.f.side !== q.f.side || by <= 0) continue;
           const [ux, uy] = d ? [x / d, y / d] : [1, 0];
           p.at = [p.at[0] - ux * by, p.at[1] - uy * by];
@@ -919,13 +922,13 @@ const systemView = () => {
   const mark = (f, x, y, chosen, a) => {
     ink(COL[f.side], 1.5, a);
     // at a planet they stand in a row
-    stamp('fleet', x, y, 5.2, { a: f.in === SYS ? heading(f.pos, f.axis) : -TAU / 4, full: f.side === 'us', clear: true });
+    stamp('fleet', x, y, px(5.2), { a: f.in === SYS ? heading(f.pos, f.axis) : -TAU / 4, full: f.side === 'us', clear: true });
     if (chosen.has(f)) {
       ink(COL.order, 1.4, a);
-      frameRound(x, y, 12);
+      frameRound(x, y, px(12));
     }
     marks.push({ fleet: f, x, y });
-    taken.push([x - 8, y - 8, 16, 16]);
+    taken.push([x - px(8), y - px(8), px(16), px(16)]);
   };
   // the lines between planets that crews can go along: solid for one side, broken where a fleet has cut that, and dots
   // between planets of different sides. They fade as the two get too far apart
@@ -946,7 +949,7 @@ const systemView = () => {
         [q, -1],
       ]) {
         // from the ring round a planet
-        const off = Math.min(side ? 10 : 4, long / 2) * way;
+        const off = Math.min(px(side ? 10 : 4), long / 2) * way;
         line([end[0] + ux * off, end[1] + uy * off], cut ? near(end) : mid);
       }
       // a siege stops them right before the planet
@@ -954,17 +957,17 @@ const systemView = () => {
         [l.a, l.b, p, 1],
         [l.b, l.a, q, -1],
       ]) {
-        if (!side || long < 60 || !shut(b, o, side)) continue;
-        const [cx, cy] = [x + ux * way * 24, y + uy * way * 24];
+        if (!side || long < px(60) || !shut(b, o, side)) continue;
+        const [cx, cy] = [x + ux * way * px(24), y + uy * way * px(24)];
         ink('#000', 4, a);
         line([x, y], [cx, cy]);
         ink(COL[other(side)], 1.4, a);
-        for (const by of [-1.5, 1.5]) line([cx + ux * by - uy * 9, cy + uy * by + ux * 9], [cx + ux * by + uy * 9, cy + uy * by - ux * 9]);
+        for (const by of [-1.5, 1.5]) line([cx + ux * by - uy * px(9), cy + uy * by + ux * px(9)], [cx + ux * by + uy * px(9), cy + uy * by - ux * px(9)]);
       }
       if (left) {
         ink(COL[side], 1, a * pale(l));
-        g.fillText(soon(left), mid[0] + 10, mid[1] - 6);
-        taken.push([mid[0] + 10, mid[1] - 18, 34, 16]);
+        g.fillText(soon(left), mid[0] + px(10), mid[1] - px(6));
+        taken.push([mid[0] + px(10), mid[1] - px(18), 34 * eye.word, 16 * eye.word]);
       }
       // the middle is a place to go to
       if (!pick) continue;
@@ -982,7 +985,7 @@ const systemView = () => {
       hue = owner(b) ? COL[owner(b)] : COL.planet,
       at = (t, by = 0) => {
         const p = bodyAt(b, SYS.t + t);
-        return see(add(p, unit(p), (by * 5) / scale()));
+        return see(add(p, unit(p), px(by * 5) / scale()));
       },
       shade = (t) => a * (1 - (t / (AHEAD * size.pace)) ** 2),
       // the bars are counted from an end, so that they stay where they are and the planet flies past them
@@ -1001,7 +1004,7 @@ const systemView = () => {
       }
     }
     const [mx, my] = see([0, 0, 0]),
-      [px, py] = at(0),
+      [bx, by] = at(0),
       next = from > 0 ? from : end;
     for (const t of [from, end]) {
       if (t <= 0 || t >= far) continue;
@@ -1009,13 +1012,13 @@ const systemView = () => {
         text = `${t === from ? 'from' : 'until'} ${soon(t)}`,
         wide = g.measureText(text).width,
         // on the outside of the orbit
-        [left, low] = [Math.max(4, Math.min(eye.wide - wide - 4, x < mx ? x - wide - 12 : x + 12)), y + (y < my ? -7 : 17)];
-      ink(hue, 4, a);
+        [left, low] = [Math.max(4, Math.min(eye.wide - wide - 4, x < mx ? x - wide - px(12) : x + px(12))), y + px(y < my ? -7 : 17)];
+      ink(hue, px(4), a);
       line(at(t, -1.7), at(t, 1.7));
-      if (!told || t !== next || Math.hypot(x - px, y - py) < 40) continue;
+      if (!told || t !== next || Math.hypot(x - bx, y - by) < px(40)) continue;
       ink('#fff', 1, a);
       g.fillText(text, left, low);
-      taken.push([left, low - 12, wide, 16]);
+      taken.push([left, low - 12 * eye.word, wide, 16 * eye.word]);
     }
   };
   // how many seconds to come to show on an orbit, up to once round
@@ -1042,11 +1045,11 @@ const systemView = () => {
         if (!at || at < from || at >= end) continue;
         const [x, y] = see(bodyAt(b, SYS.t + at));
         ink('#000');
-        spot(x, y, 8);
+        spot(x, y, px(8));
         ink(hue, 1.3, a, [3, 3]);
-        circle(x, y, 8);
+        circle(x, y, px(8));
         ink(COL.planet, 1, 0.45 * a);
-        spot(x, y, 4);
+        spot(x, y, px(4));
       }
     }
   };
@@ -1057,13 +1060,13 @@ const systemView = () => {
       const [x, y] = see(pos);
       // the ones that nobody waits for are faint
       ink(COL[side], 1.4, a * (much > 0 ? 1 : 0.45));
-      stamp('crew', x, y, 4.5, { a: 0 });
+      stamp('crew', x, y, px(4.5), { a: 0 });
     }
     for (const { side, pos, t } of SYS.lost) {
       const part = (SYS.t - t) / (0.5 * size.pace),
         [x, y] = see(pos);
       ink(COL[side], 1.2, a * (1 - part));
-      circle(x, y, 6 + part * 12);
+      circle(x, y, px(6 + part * 12));
     }
   };
   const drawSystem = (chosen, a) => {
@@ -1083,7 +1086,7 @@ const systemView = () => {
     grid(rings, orbits, RIM * k, well, 0.35 + 0.65 * a);
     const [sx, sy, sk] = see([0, 0, 0]);
     ink('#fff');
-    spot(sx, sy, Math.max(3, Math.min(400, Math.max(7, 7 * scale()) * sk)));
+    spot(sx, sy, Math.max(px(3), Math.min(400, Math.max(px(7), 7 * scale()) * sk)));
     if (a) drawCrews(a);
     // once you picked where to go, what counts is how the links will be then
     if (a) drawLinks(a, chosen.size > 0, goal, (l) => (busy && l !== goal ? 0.35 : pale(l)));
@@ -1109,7 +1112,7 @@ const systemView = () => {
       mark(f, x, y, chosen, pale(f));
       if (!able?.has(f)) continue;
       ink(COL.order, 1, a);
-      label(f, `${f.name}, ${soon(able.get(f).n * SYS.tick)}`, x, y, 10, 10, 3);
+      label(f, `${f.name}, ${soon(able.get(f).n * SYS.tick)}`, x, y, px(10), px(10), 3);
     }
 
     for (const b of SYS.bodies) {
@@ -1120,34 +1123,34 @@ const systemView = () => {
       marks.push({ body: b, x, y });
       if (z.core && b.field !== here()) {
         ink(COL.planet, 1, pale(b));
-        spot(x, y, Math.max(4, big));
-        taken.push([x - 12, y - 12, 24, 24]);
+        spot(x, y, Math.max(px(4), big));
+        taken.push([x - px(12), y - px(12), px(24), px(24)]);
         if (owner(b)) {
           ink(COL[owner(b)], 1.4, a * pale(b));
-          circle(x, y, Math.max(9, big + 5));
+          circle(x, y, Math.max(px(9), big + px(5)));
         }
       }
       if (!a) continue;
       // a fight is a ring that is shared out by who is stronger there
-      const r = 17,
+      const r = px(17),
         [us, them] = ['us', 'them'].map((s) => weight(fleetsIn(z, s)) + (z.core?.own === s && z.core.hp > 0 ? 6 : 0));
       if (b.adrift) {
         ink('#fff', 1.3, a);
-        stamp('clash', x, y, 6);
+        stamp('clash', x, y, px(6));
       }
       if (fought(z)) shares(x, y, r * (1 + 0.12 * Math.sin(performance.now() / 160)), { us, them }, 1.6, a);
       // who is there, yours first
       ['us', 'them'].forEach((s, row) => {
         const l = fleetsIn(z, s),
           up = row && fleetsIn(z, 'us').length ? 1 : 0;
-        l.forEach((f, i) => mark(f, x + (i - (l.length - 1) / 2) * WIDE, y + r + 13 + up * 19, chosen, a * (chosen.has(f) ? 1 : pale(b))));
+        l.forEach((f, i) => mark(f, x + (i - (l.length - 1) / 2) * px(WIDE), y + r + px(13 + up * 19), chosen, a * (chosen.has(f) ? 1 : pale(b))));
       });
       if (!b.name) continue;
       const it = able?.get(b),
         text = it ? `${it.to === b ? b.name : `${it.name}, at ${b.name}`}, ${soon(it.n * SYS.tick)}` : b.name;
       ink(it ? COL.order : '#fff', 1, a * pale(b));
-      g.fillText(text, x + r + 5, y + 5);
-      taken.push([x + r + 5, y - 8, g.measureText(text).width, 16]);
+      g.fillText(text, x + r + px(5), y + 5 * eye.word);
+      taken.push([x + r + px(5), y - 8 * eye.word, g.measureText(text).width, 16 * eye.word]);
     }
     if (!a) return;
 
@@ -1158,7 +1161,7 @@ const systemView = () => {
     if (goal) {
       const [x, y] = there;
       ink(COL.order, 1.4, a * (picks ? 0.5 : 1));
-      goal.body ? circle(x, y, 12) : frameRound(x, y, open(goal) ? 7 : goal.link ? 17 : 11);
+      goal.body ? circle(x, y, px(12)) : frameRound(x, y, px(open(goal) ? 7 : goal.link ? 17 : 11));
       if (open(goal) && goal.pos[2]) {
         // how high a place is
         ink(COL.order, 1, 0.6 * a, [3, 4]);
@@ -1200,7 +1203,7 @@ const systemView = () => {
     if (!f || busy) return;
     const { x, y } = marks.find((m) => m.fleet === f);
     ink(COL[f.side], 1, a);
-    label(f, `${f.name} ${f.ships.length - 1}`, x, y, 12, 12, 3);
+    label(f, `${f.name} ${f.ships.length - 1}`, x, y, px(12), px(12), 3);
   };
 
   // ---------- one battlefield
@@ -1568,6 +1571,9 @@ const systemView = () => {
     draw: (chosen, hover) => {
       picked = chosen;
       routing = choosing(chosen);
+      eye.mark = Math.min(1, 0.6 * eye.near ** 0.3);
+      eye.word = Math.max(0.75, eye.mark);
+      write();
       const near = close(),
         a = 1 - near;
       for (const [d, bright] of DUST) {
