@@ -54,23 +54,18 @@ const sample = (path, n = 60) =>
       j = Math.floor(at);
     return mix(path[j], path[Math.min(j + 1, path.length - 1)], at - j);
   });
-// a net whose rings are the orbits. Inside the first it sinks to a point under the middle, and past the last its lines
-// die away
-const net = (orbits, edge, a) => {
+// a flat net whose rings are the orbits. It begins at `start`, the edge of what is in the middle, and past the last orbit
+// its lines die away
+const net = (orbits, start, edge, a) => {
   const first = orbits[0] ?? edge * 0.6,
     last = orbits.at(-1) ?? first,
-    // level from the first orbit on, so that the lines and the rings meet
-    dip = (r) => -0.45 * first * Math.exp((-r / first) * 3.4) * Math.max(0, 1 - (r / first) ** 2) ** 2,
-    spoke = (i, from, to, n = 1) => {
+    spoke = (i, from, to) => {
       const u = flat((i / 32) * TAU);
-      strand(Array.from({ length: n + 1 }, (_, j) => from + (j / n) * (to - from)).map((r) => turn([u[0] * r, u[1] * r, dip(r)])));
+      strand([from, to].map((r) => turn(mul(u, r))));
     };
   ink(COL.mesh, 1, 0.24 * a);
-  for (let i = 0; i < 32; i++) {
-    // half of them begin at the first orbit, since they would get too close together in the middle
-    if (i % 2 === 0) spoke(i, 0, first, 24);
-    if (last > first) spoke(i, first, last);
-  }
+  // half of them begin at the first orbit, since they would get too close together in the middle
+  for (let i = 0; i < 32; i++) spoke(i, i % 2 ? first : start, last);
   for (let j = 0; j < 8; j++) {
     g.globalAlpha = 0.24 * a * (1 - (j + 0.5) / 8);
     for (let i = 0; i < 32; i++) spoke(i, last + (j / 8) * (edge - last), last + ((j + 1) / 8) * (edge - last));
@@ -1013,7 +1008,7 @@ const systemView = () => {
       picks = !!trip && ideas === trip.ideas,
       busy = making() && ideas === trip.ideas,
       goal = place ?? (sending[0] && after(sending[0].to, sending[0].next?.to));
-    net(worlds().map((b) => b.R), RIM * k, 0.35 + 0.65 * a);
+    net(worlds().map((b) => b.R), 0, RIM * k, 0.35 + 0.65 * a);
     const [sx, sy, sk] = see([0, 0, 0]);
     ink('#fff');
     spot(sx, sy, Math.max(px(3), Math.min(400, Math.max(px(7), 7 * scale()) * sk)));
@@ -1140,7 +1135,8 @@ const systemView = () => {
     const s = scale(),
       moons = z.bodies,
       shade = (n) => n * a;
-    if (z.core) net(moons.map((m) => m.R), EDGE, a);
+    const plane = () => net(moons.map((m) => m.R), GLOBE, EDGE, a);
+    if (z.core) plane();
     for (const m of moons) {
       const [x, y, k] = see(m.pos);
       ink(COL.planet, 1, a);
@@ -1164,6 +1160,13 @@ const systemView = () => {
         { belt } = GUNS[p.level];
       ink('#000', 1, a);
       spot(x, y, R);
+      // the net goes through its middle, so the near half of the net is in front of it
+      g.save();
+      g.beginPath();
+      g.arc(x, y, R, 0, Math.PI, eye.tilt < 0);
+      g.clip();
+      plane();
+      g.restore();
       ink(COL.planet, 1.4, a);
       circle(x, y, R);
       line(see(mul(p.axis, GLOBE)), see(mul(p.axis, GLOBE + 0.9)));
