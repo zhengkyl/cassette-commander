@@ -114,8 +114,8 @@ const systemView = () => {
     apartBy = [0, 0, 0], // how far the middle of the view is from it
     floor = 1, // how bright the grid at the star is, and then the ones at what the view follows or did a moment ago, by thing
     layers = new Map(),
-    // {near, on, to} the zoom it is going to, and the place that stays still on the screen meanwhile. If something is there it is
-    // `to`. With no `on`, the middle goes to what it follows
+    // {near, on, to, back, slow} the zoom it is going to. On the way in, the place `on` stays still on the screen, and `to` is what is
+    // there if anything is. On the way `back` out it goes to the whole system. With neither, the middle goes to what it follows
     zoom = null,
     reach = new Map(), // how many ticks each place is from the leads selected
     pointed = null, // the place in the list that the pointer is on
@@ -185,9 +185,9 @@ const systemView = () => {
   const glide = (dt) => {
     if (zoom) {
       const was = eye.near,
-        { near, on } = zoom,
+        { near, on, back, slow } = zoom,
         done = Math.abs(Math.log(near / was)) < 0.004;
-      eye.near = done ? near : was * Math.exp(Math.log(near / was) * Math.min(1, dt * (on ? 14 : 3.4)));
+      eye.near = done ? near : was * Math.exp(Math.log(near / was) * Math.min(1, dt * (slow ? 3.4 : 14)));
       if (on) {
         const still = sub(on(), at()),
           by = was / eye.near;
@@ -201,20 +201,27 @@ const systemView = () => {
           rel = unturn([x * wider, y * wider, then * off(was)]);
         apartBy = add(still, rel, -by);
         if (done) zoom = null;
+      } else if (back && was > 1.02) {
+        // what it follows moves from where it is on the screen to where it is with the star in the middle, wherever the pointer is
+        const now = add(at(), apartBy),
+          from = spotOn ? at() : mul(now, 1 / (1 - 1 / was)),
+          home = mul(from, 1 - 1 / eye.near),
+          still = add(from, sub(now, from), was / eye.near);
+        apartBy = sub(mix(home, still, ((eye.near - 1) / (was - 1)) ** 0.4), at());
+        if (done) zoom = null;
       } else {
+        if (back) follow(null);
         const left = 1 / was - 1 / near;
         apartBy = mul(apartBy, Math.abs(left) * near > 0.03 ? Math.min(1, Math.max(0, (1 / eye.near - 1 / near) / left)) : Math.exp(-dt * 6));
         if (done && len(apartBy) * scale() < 1) zoom = null;
       }
-      // up close it goes along with whatever is there, and far out with the star
-      if (close() < 0.1 && spotOn && on && near < was) follow(null);
+      // up close it goes along with whatever is there
       const by = close() > 0.15 && (!spotOn || spotOn === SUN) && SYS.bodies.find((b) => apart(b.pos, add(at(), apartBy)) < EDGE * 2);
       if (by) follow(by);
     }
-    // zooming all the way out brings the star back to the middle. Otherwise the view can go anywhere in the system
-    const mid = add(at(), apartBy),
-      most = SYS.outer * (zoom?.on && zoom.near < eye.near ? 1 - 1 / eye.near : 1);
-    if (len(mid) > most && !(zoom && !zoom.on)) apartBy = sub(mul(mid, most / len(mid)), at());
+    // the view can go anywhere in the system
+    const mid = add(at(), apartBy);
+    if (len(mid) > SYS.outer) apartBy = sub(mul(mid, SYS.outer / len(mid)), at());
     eye.mid = add(at(), apartBy);
     // One grid is fixed to the star, and another goes along with what the view follows. That one only shows once the two are
     // apart. The first one fades out up close, when it is far off, or when its lines would race past something that moves
@@ -233,12 +240,9 @@ const systemView = () => {
   const fly = (t) => {
     const to = t.fleet ?? t.body ?? t.gate;
     if (to) follow(to);
-    zoom = { near: CLOSE / eye.size };
+    zoom = { near: CLOSE / eye.size, slow: true };
   };
-  const out = () => {
-    follow(null);
-    zoom = { near: 1 };
-  };
+  const out = () => (zoom = { near: 1, back: true, slow: true });
   // what you get to by coming closer beside it, since there is only empty space between things: the nearest one from well
   // around the pointer, or up close the one that you are at
   const around = (x, y) => {
@@ -250,8 +254,9 @@ const systemView = () => {
     return m ? host(m.body ?? m.gate ?? m.fleet) : sun ? SUN : null;
   };
   const wheelTo = (x, y, by) => {
-    const near = Math.max(1, Math.min(34 / eye.size, (zoom?.on ? zoom.near : eye.near) * by)),
-      z = here(),
+    const near = Math.max(1, Math.min(34 / eye.size, (zoom && !zoom.slow ? zoom.near : eye.near) * by));
+    if (by < 1) return (zoom = { near, back: true });
+    const z = here(),
       m = z ? null : (nearest(x, y, 24, 'body') ?? nearest(x, y, 24)),
       // up close, a fleet or the planet
       o = z
@@ -259,13 +264,13 @@ const systemView = () => {
             const on = (p, r) => Math.hypot(see(p)[0] - x, see(p)[1] - y) < r;
             return z.fleets.find((f) => on(f.pos, 26)) ?? (z.core && on([0, 0, 0], GLOBE * scale() + 24) ? z.planet : null);
           })
-        : m ? host(m.body ?? m.gate ?? m.fleet) : by > 1 ? around(x, y) : null;
+        : m ? host(m.body ?? m.gate ?? m.fleet) : around(x, y);
     // what is under the pointer: a planet, a fleet, a gate, the star, or else a place on the grid
     if (o) {
       const last = () => (fleetTo(o) ? (lost(o) ? null : whole(o)) : !o.body || SYS.bodies.includes(o) ? o.pos : null);
       zoom = { near, to: o, on: () => last() ?? eye.mid };
       // going in, it goes along with that from now on
-      if (by > 1) follow(host(o));
+      follow(host(o));
     } else {
       const level = (spotOn ?? SUN).pos[2],
         p = z ? within(z, () => ground(x, y)) : ground(x, y, level),
