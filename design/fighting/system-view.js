@@ -108,7 +108,7 @@ const systemView = () => {
     turning = null; // {f, by} while you turn the side that a fleet comes in from, and how far off its mark you hold it
 
   const scale = () => eye.size * eye.near,
-    // pixels for a mark, or for what goes beside one. They are smaller with more of the system in view
+    // pixels for a mark, or for what goes beside one. They are one small size until you get to a planet
     px = (n) => n * eye.mark,
     // how far in the view is, from 0 where fleets are marks to 1 where they are ships
     close = () => Math.max(0, Math.min(1, Math.log(scale() / 4) / Math.log(9 / 4))),
@@ -1132,7 +1132,7 @@ const systemView = () => {
       }
       if (!a) continue;
       // a fight is a ring that is shared out by who is stronger there
-      const r = px(17),
+      const r = Math.max(px(17), big + px(8)),
         [us, them] = ['us', 'them'].map((s) => weight(fleetsIn(z, s)) + (z.core?.own === s && z.core.hp > 0 ? 6 : 0));
       if (b.adrift) {
         ink('#fff', 1.3, a);
@@ -1571,11 +1571,11 @@ const systemView = () => {
     draw: (chosen, hover) => {
       picked = chosen;
       routing = choosing(chosen);
-      eye.mark = Math.min(1, 0.6 * eye.near ** 0.3);
-      eye.word = Math.max(0.75, eye.mark);
+      const near = close();
+      eye.mark = 0.6 + 0.4 * near;
+      eye.word = 0.75 + 0.25 * near;
       write();
-      const near = close(),
-        a = 1 - near;
+      const a = 1 - near;
       for (const [d, bright] of DUST) {
         const x = turn(add(d, eye.mid));
         if (x[2] < 0.2) continue;
