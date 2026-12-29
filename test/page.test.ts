@@ -688,9 +688,9 @@ test('the music starts with the first click, follows danger, and stays off once 
   assert.equal(await page.evaluate(() => game.playing), undefined);
   await page.mouse.click(640, 120);
   await page.waitForFunction(() => game.playing?.ctx.state === 'running', undefined, { timeout: 20000 });
-  const loud = () => page.evaluate(() => Object.fromEntries(Object.entries(game.playing!.gains).map(([k, g]) => [k, g.gain.value])));
-  await page.waitForFunction(() => game.playing!.gains.theme.gain.value > 0.9);
-  assert.equal((await loud()).drums, 0);
+  const loud = () => page.evaluate(() => [game.playing!.calm, game.playing!.hush].map((x) => x.gain.value));
+  await page.waitForFunction(() => game.playing!.calm.gain.value > 0.9);
+  assert.equal((await loud())[1], 0);
   // two fleets in one place, and a lead ship nearly lost
   await page.evaluate(() => {
     const [f] = game.living('us'),
@@ -700,9 +700,8 @@ test('the music starts with the first click, follows danger, and stays off once 
     f.in.fleets.push(foe);
     f.ships[0].hp = 9;
   });
-  await page.waitForFunction(() => game.playing!.gains.brass.gain.value > 0.8);
-  const { theme, calm, drums } = await loud();
-  assert.ok(theme < 0.1 && calm < 0.5 && drums > 0.9, JSON.stringify({ theme, calm, drums }));
+  await page.waitForFunction(() => game.playing!.hush.gain.value > 0.95);
+  assert.ok((await loud())[0] < 0.05);
   await page.click('#music');
   await page.waitForFunction(() => game.playing!.ctx.state === 'suspended');
   const again = await open(context);

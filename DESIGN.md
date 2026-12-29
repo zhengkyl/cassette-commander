@@ -76,11 +76,12 @@ The whole game happens inside the 3D view, so the interface stays minimal: the d
 
 ## Music
 
-- **Calm is the normal state.** The piece is orchestral, slow and grand, like an old empire in space. A war is quiet most of the time, so tension stands out.
-- **One piece in layers that play in step.** `src/war/danger.ts` says how tense the war is from 0 to 1, and `src/music/mix.json` how loud each layer is then: strings and the horn theme in calm, a pulse when a fight is near, drums in a battle, and brass as you are outnumbered or a lead ship is about to be lost. The theme leaves as a battle starts.
-- Tension comes at once and fades slowly. A battle can start out of nowhere, so a hit covers the change.
+- **Calm is the normal state, and half of it is silence.** It is orchestral, slow and grand, like an old empire in space, in short phrases with long rests, so that the ears can relax.
+- **Danger is a loud quiet.** The world goes silent, as it does for someone in a tense moment: the orchestra is muffled until it is gone, and what is left is a thin high note and a soft pulse, close by. The worse it gets, the quicker the pulse, not the louder the music. `src/war/danger.ts` says how tense the war is, from 0 to 1, and `src/ui/music.ts` what is heard then.
+- Tension comes at once and fades slowly.
 - It keeps its own time, since game time slows down and speeds up.
-- The tracks are stand-ins, written in `music/score.py` and played by sampled instruments. Others can take their place: any files of the same length that fit over each other.
+- The sounds are stand-ins, written in `music/score.py` and played by sampled instruments.
+- Tried and dropped: drums, fast strings and brass that pile up in a battle.
 
 ## Sectors are creatures
 

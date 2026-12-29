@@ -1,27 +1,75 @@
-// ---------- the music: one piece in layers that all play at once. Danger fades them in and out. music/score.py makes them
+// ---------- the music. Calm is an orchestra with long rests. As danger rises the world goes silent: the orchestra is muffled until it is
+// gone, and what is left is a thin high note and a soft pulse close by, that gets quicker. music/score.py makes the sounds
 import { $, store, stored } from '../page.ts';
-import brass from '../music/brass.mp3';
 import calm from '../music/calm.mp3';
-import drums from '../music/drums.mp3';
-import hit from '../music/hit.mp3';
-import mix from '../music/mix.json' with { type: 'json' };
-import pulse from '../music/pulse.mp3';
-import theme from '../music/theme.mp3';
-import { BATTLE, danger } from '../war/danger.ts';
+import high from '../music/high.mp3';
+import hush from '../music/hush.mp3';
+import low from '../music/low.mp3';
+import { danger } from '../war/danger.ts';
 
-type Layer = keyof typeof mix;
-const FILES: Record<Layer, string> = { calm, theme, pulse, drums, brass },
-  LAYERS = Object.keys(FILES) as Layer[],
-  LEAD = 1, // seconds of the loop that are repeated on both ends of a file, since an MP3 starts and ends a little off
-  LOOP = 120,
+const LEAD = 1, // seconds of a loop that are repeated on both ends of its file, since an MP3 starts and ends a little off
+  LOOPS = { calm: 208, hush: 64 }, // seconds
   RISE = 0.8, // tension comes at once and takes its time to go, in seconds
   FALL = 9;
 
+// how things are at some levels of danger, and in between
+type Curve = [danger: number, value: number][];
+const CALM: Curve = [
+    [0, 1],
+    [0.3, 0.6],
+    [0.55, 0],
+  ],
+  MUFFLED: Curve = [
+    [0, 4.2],
+    [0.3, 2.9],
+    [0.55, 2.2],
+  ], // above which pitch the orchestra is cut off, as a power of ten
+  HUSH: Curve = [
+    [0.15, 0],
+    [0.6, 1],
+  ],
+  PULSE: Curve = [
+    [0.12, 0],
+    [0.3, 0.45],
+    [0.6, 0.8],
+    [1, 1],
+  ],
+  NERVES: Curve = [
+    [0.7, 0],
+    [1, 0.7],
+  ],
+  PACE: Curve = [
+    [0.3, 1.5],
+    [0.6, 3],
+    [1, 6],
+  ]; // steps of the pulse in a second
+// the pulse goes round these: how far up each step is, in half steps, and how loud
+const STEPS = [
+  [0, 1],
+  [0, 0.5],
+  [0, 0.6],
+  [0, 0.85],
+  [0, 0.5],
+  [0, 0.6],
+  [1, 0.9],
+  [0, 0.55],
+];
+
+const at = (points: Curve, x: number) => {
+  const i = points.findIndex((p) => p[0] >= x);
+  if (i < 1) return points.at(i)![1];
+  const [[a, from], [b, to]] = [points[i - 1], points[i]];
+  return from + ((to - from) * (x - a)) / (b - a);
+};
+
 interface Band {
   ctx: AudioContext;
-  out: AudioNode;
-  hit: AudioBuffer;
-  gains: Record<Layer, GainNode>;
+  out: GainNode;
+  calm: GainNode;
+  muffle: BiquadFilterNode;
+  hush: GainNode;
+  low: AudioBuffer;
+  high: AudioBuffer;
 }
 let on = stored('fleet-music').on !== false,
   band: Promise<Band> | undefined; // there is none until the first click or key, since a browser allows no sound before
@@ -30,19 +78,22 @@ export let playing: Band | undefined;
 const tune = async (): Promise<Band> => {
   const ctx = new AudioContext({ sampleRate: 32000 }), // plenty for an orchestra, and a third less memory
     load = async (url: string) => ctx.decodeAudioData(await (await fetch(url)).arrayBuffer()),
-    [bang, ...sounds] = await Promise.all([hit, ...LAYERS.map((k) => FILES[k])].map(load)),
+    [a, b, c, d] = await Promise.all([calm, hush, low, high].map(load)),
     out = new GainNode(ctx, { gain: 0 }),
-    from = ctx.currentTime + 0.1,
-    gains = LAYERS.map((k, i) => {
+    muffle = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 15000, Q: 0.3 }),
+    loop = (buffer: AudioBuffer, length: number) => {
       const gain = new GainNode(ctx, { gain: 0 }),
-        layer = new AudioBufferSourceNode(ctx, { buffer: sounds[i], loop: true, loopStart: LEAD / 2, loopEnd: LEAD / 2 + LOOP });
-      layer.connect(gain).connect(out);
-      layer.start(from, LEAD);
-      return [k, gain];
-    });
-  out.connect(new DynamicsCompressorNode(ctx, { threshold: -8, ratio: 8 })).connect(ctx.destination);
-  out.gain.setTargetAtTime(0.8, from, 1);
-  return { ctx, out, hit: bang, gains: Object.fromEntries(gains) };
+        sound = new AudioBufferSourceNode(ctx, { buffer, loop: true, loopStart: LEAD / 2, loopEnd: LEAD / 2 + length });
+      sound.connect(gain);
+      sound.start(0, LEAD);
+      return gain;
+    },
+    band = { ctx, out, muffle, calm: loop(a, LOOPS.calm), hush: loop(b, LOOPS.hush), low: c, high: d };
+  band.calm.connect(muffle).connect(out);
+  band.hush.connect(out);
+  out.connect(ctx.destination);
+  out.gain.setTargetAtTime(0.8, ctx.currentTime, 1);
+  return band;
 };
 
 // it stops while the page is hidden, like the war does
@@ -53,25 +104,36 @@ const wake = async () => {
   else playing?.ctx.suspend();
 };
 
-const loudness = (points: number[][], x: number) => {
-  const i = points.findIndex((p) => p[0] >= x);
-  if (i < 1) return points.at(i)![1];
-  const [[a, from], [b, to]] = [points[i - 1], points[i]];
-  return from + ((to - from) * (x - a)) / (b - a);
+// the steps of the pulse are planned a little ahead, since the page is not on time enough for a beat
+const AHEAD = 0.4;
+let tension = 0,
+  next = 0, // when the next step is
+  count = 0;
+const strike = (buffer: AudioBuffer, up: number, loud: number, time: number) => {
+  const { ctx, out } = playing!,
+    gain = new GainNode(ctx, { gain: loud }),
+    note = new AudioBufferSourceNode(ctx, { buffer, detune: up * 100 });
+  note.connect(gain).connect(out);
+  note.start(time);
 };
-let tension = 0;
 export const play = (dt: number) => {
   if (!playing || playing.ctx.state !== 'running') return;
-  const { ctx, out, hit, gains } = playing,
+  const { ctx, calm, muffle, hush, low, high } = playing,
+    now = ctx.currentTime,
     to = danger();
-  // a battle can start out of nowhere, and the hit covers the change
-  if (to >= BATTLE && tension < BATTLE * 0.7) {
-    const bang = new AudioBufferSourceNode(ctx, { buffer: hit });
-    bang.connect(out);
-    bang.start();
-  }
   tension += (to - tension) * (1 - Math.exp(-dt / (to > tension ? RISE : FALL)));
-  for (const k of LAYERS) gains[k].gain.setTargetAtTime(loudness(mix[k], tension), ctx.currentTime, 0.1);
+  calm.gain.setTargetAtTime(at(CALM, tension), now, 0.1);
+  muffle.frequency.setTargetAtTime(10 ** at(MUFFLED, tension), now, 0.1);
+  hush.gain.setTargetAtTime(at(HUSH, tension), now, 0.1);
+  const loud = at(PULSE, tension),
+    nerves = at(NERVES, tension);
+  // out of a calm the world falls silent for a moment before the pulse starts
+  if (!loud) next = now + 1.2;
+  for (next = Math.max(next, now); loud && next < now + AHEAD; next += 1 / at(PACE, tension)) {
+    const [up, accent] = STEPS[count++ % STEPS.length];
+    strike(low, up, loud * accent, next);
+    if (nerves) strike(high, up, nerves * accent, next + 0.5 / at(PACE, tension));
+  }
 };
 
 const lights = () => $('music').setAttribute('aria-pressed', String(on));
