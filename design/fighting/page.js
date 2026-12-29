@@ -104,6 +104,15 @@
       for (const f of all) on ? chosen.delete(f) : chosen.add(f);
     };
 
+  // what a drag has hold of, to be picked from: the things you look at, or the camera at the end of a bar that turns round them
+  const GRIPS = [
+    { name: 'Drag turns the map', by: [1, 1] },
+    { name: 'Drag moves the camera', by: [-1, -1] },
+    { name: 'Drag moves the camera, up and down only', by: [1, -1] },
+  ];
+  GRIPS.forEach(({ name }, i) => $('grip').append(new Option(name, i)));
+  $('grip').onchange = () => $('grip').blur();
+
   // ---------- the mouse. Left turns the view and gives orders, right moves it, and the wheel zooms
   const tap = (x, y, more) => {
     const t = view.target(x, y, chosen),
@@ -140,8 +149,9 @@
       press.at = [e.offsetX, e.offsetY];
     } else if (press.moved && press.pan) eye.slide = [press.slide[0] + dx, press.slide[1] + dy];
     else if (press.moved) {
-      eye.yaw = press.yaw + dx * 0.008;
-      eye.tilt = Math.max(-0.2, Math.min(1.5, press.tilt + dy * 0.006));
+      const [across, down] = GRIPS[$('grip').value].by;
+      eye.yaw = press.yaw + across * dx * 0.008;
+      eye.tilt = Math.max(-0.2, Math.min(1.5, press.tilt + down * dy * 0.006));
     }
   });
   canvas.addEventListener('pointerup', (e) => {
