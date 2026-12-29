@@ -92,6 +92,7 @@ const systemView = () => {
     picked = new Set(), // the leads selected, as the page has them
     mustering = false, // whether you are picking who goes along, and not the approach
     failed = '', // why the last target you picked can't be one
+    refused = '', // and which that was
     verb = null, // what you want them to do, before it is clear to what
     step = 'target', // which step of the order you are on, or else 'approach'
     // the order you are making: the `goal`, and the time `at` which to meet it if that is not as soon as possible, the
@@ -269,6 +270,8 @@ const systemView = () => {
       const f = m.fleet,
         on = [m.x, m.y];
       if (m.body) put(m.body, far(...on) - 6, chosen.size ? 38 : 18, on);
+      // an enemy at a planet is no target of its own, only the planet is
+      else if (f.side !== 'us' && f.in !== SYS) put(f.in.planet, far(...on) - 6, 14, onMap(f.in.planet));
       else put(f, far(...on) - 6, f.side === 'us' && chosen.size ? 7 : 14, on);
     }
     if (chosen.size) {
@@ -333,10 +336,11 @@ const systemView = () => {
     return l;
   };
   // the ways for some fleets to get somewhere across the system, all at once. `sides` are the ones already picked
-  const planFor = (list, goal, { sides = new Map(), ways: was, at } = {}) => {
+  const planFor = (list, to, { sides = new Map(), ways: was, at } = {}) => {
     B = SYS;
-    const to = goal.in && goal.in !== SYS ? goal.in.planet : goal,
-      go = list.filter((f) => f.in !== to.field),
+    // it has got to a planet since, and then that is where to go
+    if (to.in && to.in !== SYS) to = to.in.planet;
+    const go = list.filter((f) => f.in !== to.field),
       ghosts = go.map(outside),
       left = to.plan ? Math.floor(to.plan.path.length - 1 - (SYS.t - to.plan.since) / SYS.tick) - 6 : LONGEST;
     if (!go.length) return null;
@@ -350,9 +354,9 @@ const systemView = () => {
         // the same place as others who wait for it there
         spot = SYS.fleets.map((f) => (f.plan ?? f.with)?.to).find((o) => o?.wait?.e === to && Math.abs(o.wait.at - at) < SYS.tick) ?? ambush(to, at),
         early = waysTo(go, spot, picks, was);
-      if (slowest(early) < n - 2) return { goal, to: spot, ways: early, low: slowest(early), at };
+      if (slowest(early) < n - 2) return { goal: to, to: spot, ways: early, low: slowest(early), at };
       const ways = waysTo(go, to, picks.map(({ dir }) => ({ dir })), was);
-      return slowest(ways) <= n ? { goal, to, ways, low: n, at } : planFor(list, goal, { sides });
+      return slowest(ways) <= n ? { goal: to, to, ways, low: n, at } : planFor(list, to, { sides });
     }
     let ways = waysTo(go, to, picks, was);
     // with no time to go round a fleet, they slip to that side of it as they get there
@@ -364,9 +368,9 @@ const systemView = () => {
       const p = !sides.size && planFor(list, end);
       return p ? { ...p, missed: to } : null;
     }
-    return low < Infinity ? { goal, to, ways, low } : null;
+    return low < Infinity ? { goal: to, to, ways, low } : null;
   };
-  const ideasOf = ({ goal, to, ways }, n) => arriveAt(ways, n).map((c, i) => ({ f: ways[i].f, z: SYS, to, dir: c?.dir ?? ways[i].dir, c, next: !to.wait && to !== goal ? { to: goal, dir: ways[i].dir } : null }));
+  const ideasOf = ({ to, ways }, n) => arriveAt(ways, n).map((c, i) => ({ f: ways[i].f, z: SYS, to, dir: c?.dir ?? ways[i].dir, c }));
   // what an order would do: a course for each fleet, in its battlefield or across the system to it
   const offer = (list, t, dir, was) => {
     const old = (f) => was.find((i) => i.f === f && i.c)?.c,
@@ -478,6 +482,7 @@ const systemView = () => {
     if (trip) return turnTo('approach');
     turnTo('target');
     const at = (o) => o && list.every((f) => f === o || f.with?.to === o || (f.in !== SYS && f.in === (o.field ?? o.in)));
+    refused = about(list, { to, ...more });
     failed = at(to) ? 'Already there' : at(to.plan?.to) || list.includes(to.plan?.to) ? `${to.name} is coming to you` : `No way to ${nameOf(to)} in time`;
   };
   const plan = (list, goal, { sides = new Map(), sync = null, ways, at, team, when, manner } = {}) => {
@@ -588,8 +593,8 @@ const systemView = () => {
     ['intercept', 'No enemies on the move'],
     ['cut', 'Nothing to cut'],
     ['defend', 'Nothing left to defend'],
-    ['attack', 'No enemies'],
-    ['join', 'No other fleets'],
+    ['attack', 'No enemies out in space'],
+    ['join', 'No fleets out in space'],
   ];
   // all the places there are to go, which it works out the time to
   const everywhere = (list) => [
@@ -631,24 +636,22 @@ const systemView = () => {
     if (verb === 'cut') return SYS.pairs.filter((l) => inReach(l) && inReach(l, then(l)) && linked(l) !== 'us').sort((l, m) => !!linked(m) - !!linked(l)).map((l) => row(l, chances({ to: l, n: from(l) ?? 0 }).join('. ')));
     if (verb === 'intercept') return meetups(list).filter((o) => o.side !== 'us' && !o.goal.ships && !o.goal.adrift).map((o) => row(o.goal, o.note, true, o));
     if (verb === 'defend') return [...worlds().filter((b) => owner(b) === 'us'), ...SYS.pairs.filter((l) => linked(l, then(l)) === 'us')].map((o) => row(o, threat(o)));
-    if (verb === 'attack') return fleets().filter((f) => f.side !== 'us' && !f.in.planet?.adrift).map((e) => row(e, where(e)));
+    if (verb === 'attack') return SYS.fleets.filter((f) => f.side !== 'us').map((e) => row(e, where(e)));
     const sides = (who) => ['us', 'them'].map((s) => listed(who.filter((f) => f.side === s))).join(' against ');
     return [
       ...clashes()
         .filter(({ to, who }) => !list.includes(to) && !who.every((f) => f.side !== 'us' || list.includes(f)))
         .map(({ to, name, who }) => row(to, sides(who), true, { ...meetups(list).find((o) => o.goal === to), name, note: sides(who) })),
       ...meetups(list).filter((o) => o.side === 'us' && !o.goal.ships && !o.goal.adrift).map((o) => row(o.goal, o.note, true, o)),
-      ...fleets().filter((f) => f.side === 'us' && (f.in !== SYS || !f.plan || f.plan.to.stop) && !f.in.planet?.adrift && !list.includes(f)).map((f) => {
-        const { to, at } = besides(f),
-          x = row(to, where(f), true, { name: f.name, team: f, at });
-        return { ...x, can: x.can || x.here };
+      ...SYS.fleets.filter((f) => f.side === 'us' && (!f.plan || f.plan.to.stop) && !list.includes(f)).map((f) => {
+        const { to, at } = besides(f);
+        return row(to, where(f), true, { name: f.name, team: f, at });
       }),
     ];
   };
-  // the words for a trip, however it was picked
-  const said = () => {
-    const { goal, to, team, sync, when } = trip,
-      with_ = sync && flights().find((o) => o.fleets.includes(sync));
+  // the words for a trip, or for what would be one
+  const said = ({ goal, to, team, sync, when }) => {
+    const with_ = sync && flights().find((o) => o.fleets.includes(sync));
     if (team) return ['join', team.name];
     if (goal.ships) return when || goal.side === 'us' ? ['join', nameOf(goal)] : ['attack', goal.name];
     if (to.adrift) return ['join', to.name];
@@ -699,7 +702,7 @@ const systemView = () => {
     return [
       trip.missed && `Too late to catch ${trip.missed.name} on its way`,
       `There in ${soon(n * SYS.tick)}`,
-      ...(trip.goal.ships && to.field ? [where(trip.goal)] : chances({ ...trip, dirs })),
+      ...chances({ ...trip, dirs }),
       ...timing(to, n),
       trip.stuck && 'No way to that side in time',
       weak.length && own.every((i) => weak.some((w) => between(w, i.dir) < softness(o))) && (o.core ? 'Out of its guns' : 'On its weak side'),
@@ -746,7 +749,7 @@ const systemView = () => {
           name: v,
           note: l.length ? l.map((o) => o.name.replace(' link', '')).join(', ') : ready ? none : '',
           can: l.length > 0,
-          set: () => (verb = v),
+          set: () => ([verb, failed] = [v, '']),
         };
       });
     }
@@ -757,7 +760,7 @@ const systemView = () => {
         point: (on) => (pointed = on && !o.here ? { to: o.to, at: o.at, sync: o.sync, when: o.when, ...(o.sync ? {} : o.to.body ? { body: o.to } : fleetTo(o.to) ? { fleet: o.to } : {}) } : null),
         set: () => {
           pointed = null;
-          o.here ? combine([...list, o.team]) : aimAt(list, o.to, { at: o.at, team: o.team, sync: o.sync, when: o.when });
+          aimAt(list, o.to, { at: o.at, team: o.team, sync: o.sync, when: o.when });
         },
       }));
     if (mustering) return company(list);
@@ -1497,7 +1500,11 @@ const systemView = () => {
       const on = making(),
         last = on && step === 'approach',
         others = crew.filter((f) => !band(crew[0]).includes(f)),
-        [does, what] = on ? said() : [verb, null],
+        // what a click would do is all there is to see while you point at it on the map
+        at = !on && !pointed && over && over.fleet?.side !== 'us' && !crew.every((f) => f.in === over.to.field) ? over : null,
+        [does, what] = on ? said(trip) : at ? said({ ...at, goal: at.to }) : [verb, null],
+        n = at && !at.sync && reach.get(at.to)?.n,
+        no = failed && (!at || refused === about(crew, at)) ? failed : '',
         ask = (text) => ({ text, ask: true }),
         // a word you picked goes back to where you picked it
         word = (text, set) => ({ text, set }),
@@ -1512,8 +1519,8 @@ const systemView = () => {
       return {
         step: mustering ? 'fleets' : on ? step : 'target',
         words,
-        notes: last ? [failed, remarks()].filter(Boolean).join('. ') : !on && failed ? failed : over && !on && !pointed && hint(over) ? hint(over) : !on && trip && !verb ? `Now: ${said().join(' ')}, ${soon(meets(trip) * SYS.tick)}` : '',
-        rows: answers(crew),
+        notes: last ? [failed, remarks()].filter(Boolean).join('. ') : no || (at ? [n && `There in ${soon(n * SYS.tick)}`, hint(at)].filter(Boolean).join('. ') : !on && trip && !verb ? `Now: ${said(trip).join(' ')}, ${soon(meets(trip) * SYS.tick)}` : ''),
+        rows: at ? [] : answers(crew),
         can: last,
         ball: last && faced() && !mustering,
       };
