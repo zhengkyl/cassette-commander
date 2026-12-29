@@ -65,7 +65,7 @@ const openSystem = (size, { own, at }, count = 6) => {
     { planets, reach } = layout(count),
     owners = planets.map((_, i) => own(i, count));
   // the innermost planet goes round in about 75 seconds with everything in view, whatever the size
-  B = SYS = space({ star: true, size, pull: (0.084 / size.pace) ** 2 * (planets[0].R * k) ** 3, inner: 14 * k, outer: (RIM + 90) * k, lane: [22 * k, RIM * k], thrust: 0.47, crews: [], lost: [], swoop: 4 * Math.sqrt(k), tick: 0.6 * Math.sqrt(k), room: 18, due: 0, own: owners, reach: reach * k, crew: (CREW * count) / 6 });
+  B = SYS = space({ star: true, size, pull: (0.084 / size.pace) ** 2 * (planets[0].R * k) ** 3, inner: 14 * k, outer: (RIM + 90) * k, lane: [22 * k, RIM * k], thrust: 0.47, crews: [], lost: [], swoop: 4 * Math.sqrt(k), tick: 0.6 * Math.sqrt(k), room: 18, due: 0, turned: 0, own: owners, reach: reach * k, crew: (CREW * count) / 6 });
   planets.forEach((p, i) => {
     const R = p.R * k,
       planet = { name: p.name, body: true, a: p.a, R, turn: spin(SYS.pull, R), pull: 0 };
@@ -131,7 +131,7 @@ const shift = (f, to) => {
 const enter = (f, body) => {
   const next = f.next;
   f.next = f.clash = null;
-  f.stay = false;
+  f.stay = f.placed = false;
   shift(f, body.field);
   // whatever speed it came with, it pulls up for the fight
   if (len(f.v) > 3) f.v = mul(unit(f.v), 3);
@@ -255,114 +255,16 @@ const dispatch = (f, to, dir, planned = passage(f, to, dir), next = null) => {
   return order(f, planned.to, planned.dir, planned);
 };
 
-// ---------- swinging past a planet. Its pull turns a fleet without costing any push, less the faster it goes by, and
-// throws it on harder than its engines could. That is more than a real planet would do, so that it is worth planning
-const FLING = 2.5; // how hard the throw is, against the engines
-// going by a planet: how fast the planet goes there, how the fleet goes `by` as the planet sees it, and the `most` it can turn
-const passing = (body, pos, speed) => {
-  const v = mul(cross([0, 0, 1], pos), body.turn),
-    by = sub(speed, v),
-    gentle = 2 * Math.sqrt(SYS.thrust * 62 * SYS.size.k);
-  return { body, pos, v, by, most: 2 * Math.asin(1 / (1 + (len(by) / gentle) ** 2)) };
-};
-// how a fleet comes to a planet it swings past, `at` ticks from now or as soon after as it can. `aside` is where it goes by
-const approach = (f, body, at = 0, aside = [0, 0, 0]) => {
+// ---------- several fleets at once
+// how soon each of them can get somewhere, on its side of it
+const waysTo = (list, to, dirs) => {
   B = SYS;
-  const c = course(outside(f), { ...body, field: null, past: body }, aside, { least: at, plain: true, hard: 1 });
-  if (!c) return null;
-  return { ...c, pass: { n: c.n, ...passing(body, c.path[c.n], c.vel[c.n]) } };
+  return list.map((f, i) => ({ f, to, dir: dirs[i], n: course(outside(f), to, dirs[i])?.n ?? Infinity }));
 };
-// the speed it leaves with that is best for getting to a place with a speed, or with any if that is null
-const leaving = ({ pos, v, by, most }, end, T) => {
-  const d = sub(end.p, pos),
-    want = end.v ? sub(mul(d, 2 / T), end.v) : mul(d, 1 / T);
-  return add(v, towards(unit(by), unit(sub(want, v)), most), len(by));
-};
-// the hardest push on the way from one place and speed to another
-const effort = (p, v, end, T) => {
-  const D = sub(sub(end.p, p), mul(v, T));
-  if (!end.v) return (3 * len(D)) / T ** 2;
-  const E = sub(end.v, v),
-    b = mul(sub(mul(E, T / 2), D), 12 / T ** 3),
-    a = add(mul(E, 1 / T), b, -T / 2);
-  return Math.max(len(a), len(add(a, b, T)));
-};
-// a course past a planet to something else, that takes at least so many ticks
-const swing = (f, body, to, dir, { at = 0, least = 0, firm } = {}) => {
-  let first = approach(f, body, at);
-  if (!first) return null;
-  const { n, pass } = first,
-    there = track(to, LONGEST + 1).slice(n),
-    way = unit(sub(there[0], pass.pos));
-  for (let m = Math.max(5, least - n); n + m <= LONGEST; m += m < 20 ? 1 : 3) {
-    const T = m * SYS.tick,
-      side = to.field && !firm ? unit(add(unit(sub(pass.pos, there[m])), [0, 0, f.lift])) : dir,
-      end = meet(f, to, side, way, there, m, firm),
-      v = leaving(pass, end, T);
-    if (effort(pass.pos, v, end, T) > SYS.thrust * FLING) continue;
-    // it goes by on the far side from where it turns to
-    const past = approach(f, body, n, mul(unit(sub(first.vel[n], v)), EDGE));
-    if (past?.n === n) first = past;
-    const next = solve({ p: first.path[n], v }, end, m, [0, 0, 0]);
-    if (!next || !clear(next.path, to, n)) continue;
-    const vel = [...first.vel, ...next.vel.slice(1)];
-    vel[n] = mul(add(first.vel[n], v), 0.5);
-    return { ...first, path: [...first.path, ...next.path.slice(1)], vel, n: n + m, T: (n + m) * SYS.tick, to, dir: side, way, firm };
-  }
-  return null;
-};
-// about how soon a fleet could be somewhere by swinging past a planet, without working out the whole course
-const guess = (f, body, to, dir, firm, most) => {
-  const g = outside(f),
-    { tick, thrust } = SYS,
-    past = track(body, most),
-    there = track(to, LONGEST + 1);
-  let best = null;
-  // passing it later can be better, since it is somewhere else by then and a slower fleet turns more
-  for (let n = 20; n < (best?.n ?? most) - 5; n += 5) {
-    const T = n * tick,
-      p = past[n];
-    if (effort(g.pos, g.v, { p, v: null }, T) > thrust) continue;
-    const pass = passing(body, p, add(mul(sub(p, g.pos), 1.5 / T), g.v, -0.5));
-    for (let m = 5; n + m < (best?.n ?? most); m += 3) {
-      const end = meet(f, to, dir, unit(sub(there[n + m], p)), there, n + m, firm);
-      if (effort(p, leaving(pass, end, m * tick), end, m * tick) > thrust * FLING) continue;
-      best = { body, at: n, n: n + m };
-      break;
-    }
-  }
-  return best;
-};
-// the soonest each of several fleets can get to its side of something: straight there, or past a planet if that saves
-// enough time. A side is a `dir`, and whether you are `firm` about it. `was` is how they went a moment ago, which they
-// keep to unless another way is clearly better, so that it does not swap about while you turn a side
-const waysTo = (list, to, sides, was = []) => {
-  B = SYS;
-  return list.map((f, i) => {
-    const { dir, firm } = sides[i],
-      straight = course(outside(f), to, dir, { firm }),
-      via = was.find((w) => w.f === f)?.past?.body,
-      limit = (b) => (straight ? Math.min(LONGEST, Math.floor(straight.n * (b === via ? 1.07 : 0.93)) - 2) : LONGEST),
-      best = (l) => l.sort((a, b) => a.n * (a.body === via ? 0.93 : 1) - b.n * (b.body === via ? 0.93 : 1)),
-      tries = best(
-        best(
-          SYS.bodies
-            .filter((b) => !b.adrift && b !== to && b !== to.a && b !== to.b && b !== to.plan?.to && b.field !== f.in)
-            .map((b) => guess(f, b, to, dir, firm, limit(b)))
-            .filter(Boolean),
-        )
-          .slice(0, 2)
-          .map(({ body, at }) => ({ body, at, n: swing(f, body, to, dir, { at, firm })?.n }))
-          .filter(({ body, n }) => n < limit(body)),
-      );
-    return { f, to, dir, firm, straight: straight?.n ?? Infinity, past: tries[0], n: tries[0]?.n ?? straight?.n ?? Infinity };
-  });
-};
-// a course for each of them that gets there at tick n, or as soon after as they all can. With time to spare they go straight
+// a course for each of them that gets there at tick n, or as soon after as they all can
 const arriveAt = (ways, n) => {
   B = SYS;
-  const go = (n) =>
-      ways.map(({ f, to, dir, firm, straight, past }) => (past && n < straight && swing(f, past.body, to, dir, { at: past.at, least: n, firm })) || course(outside(f), to, dir, { least: n, firm })),
+  const go = (n) => ways.map(({ f, to, dir }) => course(outside(f), to, dir, { least: n })),
     last = (cs) => Math.max(...cs.map((c) => c?.n ?? 0)),
     cs = go(n);
   return last(cs) > n && ways.length > 1 ? go(last(cs)) : cs;
@@ -387,6 +289,10 @@ const pass = (dt) => {
   }
   fight(dt);
   settleLinks();
+  if ((SYS.turned += dt) > 5) {
+    SYS.turned = 0;
+    for (const side of ['us', 'them']) besiege(side);
+  }
   lurk();
   guard();
   for (const f of SYS.fleets) if (f.clash && !chasers(f).length) f.clash = null;

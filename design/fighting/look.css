@@ -87,12 +87,6 @@ main {
   border: 1px solid var(--orders);
   background: #000;
 }
-#ball {
-  width: 100%;
-  height: 150px;
-  touch-action: none;
-  cursor: grab;
-}
 #notes {
   margin: 0;
   line-height: 1.25;
@@ -182,7 +176,6 @@ main {
 #order[hidden],
 #send[hidden],
 #notes:empty,
-#ball[hidden],
 #over[hidden],
 #field[hidden],
 #sheet[hidden],

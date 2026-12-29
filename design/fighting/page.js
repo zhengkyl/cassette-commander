@@ -33,8 +33,6 @@
   };
 
   // ---------- the window with the order: a sentence, and what the word you are on could be
-  const ball = $('ball'),
-    pen = ball.getContext('2d');
   // the same buttons for as long as there are as many, so that a click is never lost
   const buttons = (el, list, make, each) => {
     if (el.children.length !== list.length || list.some((x, i) => el.children[i].localName !== make(x).localName)) el.replaceChildren(...list.map(make));
@@ -69,7 +67,6 @@
     say($('step'), o.step);
     say($('notes'), o.notes);
     $('send').hidden = !o.can;
-    ball.hidden = !o.ball;
     buttons(
       $('rows'),
       o.rows,
@@ -83,23 +80,7 @@
         b.onclick = (e) => clicked(b, e, r.set);
       },
     );
-    if (!o.ball) return;
-    const d = Math.min(2, devicePixelRatio || 1),
-      [w, h] = [ball.offsetWidth, ball.offsetHeight];
-    if (ball.width !== w * d) [ball.width, ball.height] = [w * d, h * d];
-    pen.setTransform(d, 0, 0, d, 0, 0);
-    pen.clearRect(0, 0, w, h);
-    pen.translate(w / 2, h / 2);
-    pen.font = `700 15px ${FONT}`;
-    drawOn(pen, view.drawSides);
   };
-  const onBall = (e) => [e.offsetX - ball.offsetWidth / 2, e.offsetY - ball.offsetHeight / 2];
-  ball.onpointerdown = (e) => {
-    ball.setPointerCapture(e.pointerId);
-    view.grab(...onBall(e));
-  };
-  ball.onpointermove = (e) => view.twist?.(...onBall(e));
-  ball.onpointerup = ball.onpointercancel = () => view.release();
   const leave = () => {
     if (!view.confirm?.()) return false;
     chosen.clear();

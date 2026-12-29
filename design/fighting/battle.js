@@ -195,8 +195,8 @@ const solve = (from, to, n, bow) => {
   return null;
 };
 // where a course should end, and how fast, if it takes n ticks. `way` is the direction it comes from. A fleet is caught
-// at any speed, unless you are `firm` about the side to come in from
-const meet = (f, to, dir, way, there, n, firm) => {
+// at any speed
+const meet = (f, to, dir, way, there, n) => {
   // where it waits for a fleet or is to stand still it stops, and on a link it goes along with that
   if (to.wait || to.link || to.stop) return { p: add(there[n], dir, gap(to)), v: mul(sub(there[n + 1], there[n]), 1 / B.tick) };
   if (!to.body && !fleetTo(to)) {
@@ -204,33 +204,29 @@ const meet = (f, to, dir, way, there, n, firm) => {
       u = unit(p);
     return { p, v: mul(square(u, way), spin(B.pull, len(p)) * len(p)) };
   }
-  // a planet is swung past at any speed
-  if (to.past) return { p: add(there[n], dir), v: null };
   const v = mul(sub(there[n + 1], there[n]), 1 / B.tick);
   // it falls in with one of its own
   if (to.side === f.side) return { p: add(there[n], dir, gap(to)), v };
-  // across a system it comes in fast from its side, so it has to go round to get there from behind
-  if (B.star) return { p: add(there[n], dir, to.field ? EDGE - 3 : gap(to)), v: to.field || firm ? add(v, dir, -B.swoop) : null };
+  // across a system it comes in fast
+  if (B.star) return { p: add(there[n], dir, to.field ? EDGE - 3 : gap(to)), v: to.field ? add(v, dir, -B.swoop) : null };
   return { p: add(there[n], dir, gap(to)), v };
 };
-// clear of the middle, and of every body but the one it leaves and the one it, or what it is after, is going to.
-// The path begins `after` so many ticks
-const clear = (path, to, after = 0) => {
-  const bodies = B.bodies.filter((q) => q !== to && q !== to.past && q !== to.plan?.to && apart(path[0], bodyAt(q, B.t + after * B.tick)) > B.room * 2.5);
+// clear of the middle, and of every body but the one it leaves and the one it, or what it is after, is going to
+const clear = (path, to) => {
+  const bodies = B.bodies.filter((q) => q !== to && q !== to.plan?.to && apart(path[0], bodyAt(q, B.t)) > B.room * 2.5);
   return path.every((p, i) => {
     const r = len(p);
-    return r > B.inner && r < B.outer && bodies.every((q) => Math.abs(p[2] - q.pos[2]) > B.room || apart(p, bodyAt(q, B.t + (after + i) * B.tick)) > B.room);
+    return r > B.inner && r < B.outer && bodies.every((q) => Math.abs(p[2] - q.pos[2]) > B.room || apart(p, bodyAt(q, B.t + i * B.tick)) > B.room);
   });
 };
 // the quickest course to one side of something that the engines can manage. `was` is the course shown a moment ago,
-// which is kept for as long as it still works, so that a course never swaps for another by itself. `most` is the
-// longest it may take, and `plain` leaves out the ways round things, with engines no harder than `hard`
-const course = (f, to, dir, { was, least = 0, most: longest = LONGEST, plain, hard = 1.5, firm } = {}) => {
+// which is kept for as long as it still works, so that a course never swaps for another by itself
+const course = (f, to, dir, { was, least = 0 } = {}) => {
   const there = track(to, LONGEST + 1),
     way = unit(sub(to.pos, f.pos)),
     attempt = (n, bow) => {
-      const c = solve({ p: f.pos, v: f.v }, meet(f, to, dir, way, there, n, firm), n, bow);
-      return c && clear(c.path, to) ? { ...c, n, T: n * B.tick, tick: B.tick, bow, to, dir, way, firm } : null;
+      const c = solve({ p: f.pos, v: f.v }, meet(f, to, dir, way, there, n), n, bow);
+      return c && clear(c.path, to) ? { ...c, n, T: n * B.tick, tick: B.tick, bow, to, dir, way } : null;
     };
   // one much like it
   if (was)
@@ -243,16 +239,16 @@ const course = (f, to, dir, { was, least = 0, most: longest = LONGEST, plain, ha
     side = cross(way, up),
     bows = [1.2, 2.2].flatMap((k) => Array.from({ length: 8 }, (_, i) => mul(add(mul(up, Math.cos((i * Math.PI) / 4)), side, Math.sin((i * Math.PI) / 4)), k * Math.max(B.inner, B.room))));
   // if there is no way within what the engines like, they push harder
-  for (const most of plain ? [B.thrust * hard] : [B.thrust, B.thrust * 2.2]) {
+  for (const most of [B.thrust, B.thrust * 2.2]) {
     let blocked = 0;
-    for (let n = Math.max(20, least); n <= longest; n += 5) {
+    for (let n = Math.max(20, least); n <= LONGEST; n += 5) {
       const T = n * B.tick;
       // too far to go in that time, before trying to find how
       if ((4 * apart(there[n], add(f.pos, f.v, T / 2))) / T ** 2 > most * 2.7) continue;
       const straight = attempt(n, [0, 0, 0]);
       if (straight && straight.peak <= most) return straight;
       // swinging wide costs more push than going straight, so it is only worth trying when straight is blocked
-      if (straight || plain || n < 50 || n % 10 || blocked++ > 5) continue;
+      if (straight || n < 50 || n % 10 || blocked++ > 5) continue;
       const best = bows.map((b) => attempt(n, b)).filter((c) => c && c.peak <= most).sort((a, b) => a.peak - b.peak)[0];
       if (best) return best;
     }
@@ -277,7 +273,7 @@ const onCourse = ({ path, vel, tick }, at) => {
 };
 // bends what is left of a course to end where its target will be by then
 const amend = (f) => {
-  const { to, dir, way, firm, path, vel, since } = f.plan,
+  const { to, dir, way, path, vel, since } = f.plan,
     n = path.length - 1,
     now = (B.t - since) / B.tick,
     from = Math.ceil(now),
@@ -287,13 +283,13 @@ const amend = (f) => {
   const ticks = Math.floor(n - now),
     part = n - now - ticks,
     [a, b, c] = track(to, ticks + 2).slice(ticks),
-    end = meet(f, to, dir, way, [add(mul(a, 1 - part), b, part), add(mul(b, 1 - part), c, part)], 0, firm),
+    end = meet(f, to, dir, way, [add(mul(a, 1 - part), b, part), add(mul(b, 1 - part), c, part)], 0),
     p = sub(end.p, path[n]),
     v = end.v ? sub(end.v, vel[n]) : [0, 0, 0],
     T = left * B.tick;
   if (left > 12 && (6 * len(p)) / T ** 2 > B.thrust * 1.5) {
     // too far to bend, so it needs a new one
-    const next = course(f, to, dir, { firm });
+    const next = course(f, to, dir);
     if (next) setOff(f, next);
     return;
   }

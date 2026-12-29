@@ -159,6 +159,18 @@ const siegeSides = (list, b, side, own, t) => {
     .sort((x, y) => x.bad - y.bad)[0].dirs;
 };
 
+// fleets that have a planet to themselves go round to the best sides of it, but for those that you `placed`
+const besiege = (side) => {
+  for (const b of worlds()) {
+    const list = fleetsIn(b.field, side).filter((f) => !f.plan && !f.placed);
+    if (!list.length || owner(b) !== other(side) || foesIn(b.field, side).length) continue;
+    const dirs = siegeSides(list, b, side, list.map((f) => unit(f.pos)), SYS.t);
+    B = b.field;
+    list.forEach((f, i) => order(f, B.core, dirs[i]));
+    B = SYS;
+  }
+};
+
 // ---------- where a side sends its fleets by itself. It goes where it can break more than the crews mend, and cuts off
 // what it can't. It looks a trip ahead, since the planets will have moved by then
 const command = (side) => {
@@ -169,15 +181,12 @@ const command = (side) => {
     there = (to) => weight(to.field ? foesIn(to.field, side) : fleetTo(to) ? [to] : SYS.fleets.filter((f) => f.side === foe && apart(f.pos, to.pos) < EDGE * 2)),
     // what it takes to win there: more than the fleets, and to break a planet before its guns do too much
     where = (f, to) => (f.plan ? f.plan.dir : f.in === to.field ? unit(f.pos) : null),
-    sides = (to, go) => {
-      const own = go.map((f) => entry(outside(f), to));
-      return to.field?.core && owner(to) === foe ? siegeSides(go, to, side, own, then) : own;
-    },
+    own = (to, go) => go.map((f) => entry(outside(f), to)),
     enough = (to, list) => {
       const need = there(to) * 1.2;
       if (!to.field?.core || owner(to) !== foe) return weight(list) >= need + 6;
       const go = list.filter((f) => !where(f, to)),
-        dirs = [...list.map((f) => where(f, to)).filter(Boolean), ...(go.length ? sides(to, go) : [])],
+        dirs = [...list.map((f) => where(f, to)).filter(Boolean), ...(go.length ? siegeSides(go, to, side, own(to, go), then) : [])],
         net = breaking(list) - mending(to, foe, then, null, { b: to, dirs }) - there(to);
       return weight(list) >= need + 6 && net > 0 && to.field.core.hp / net < 45;
     },
@@ -194,15 +203,6 @@ const command = (side) => {
     },
     free = mine.filter((f) => !stays(f)),
     jobs = [];
-  // those that have a planet to themselves go to the best sides of it
-  for (const b of worlds()) {
-    const list = fleetsIn(b.field, side);
-    if (!list.length || owner(b) !== foe || foesIn(b.field, side).length) continue;
-    const dirs = siegeSides(list, b, side, list.map((f) => unit(f.pos)), SYS.t);
-    B = b.field;
-    list.forEach((f, i) => order(f, B.core, dirs[i]));
-    B = SYS;
-  }
   if (!free.length) return;
   const job = (to, good) => {
     const has = going(to),
@@ -227,7 +227,7 @@ const command = (side) => {
   if (!best) return;
   B = SYS;
   const ghosts = best.go.map(outside),
-    dirs = sides(best.to, best.go),
+    dirs = own(best.to, best.go),
     cs = courses(ghosts, best.to, dirs);
   best.go.forEach((f, i) => cs[i] && dispatch(f, best.to, dirs[i], cs[i]));
 };
