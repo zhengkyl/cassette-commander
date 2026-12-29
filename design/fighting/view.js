@@ -23,12 +23,16 @@ const turn = (p) => {
     b = x * Math.sin(eye.yaw) + y * Math.cos(eye.yaw);
   return [a, z * Math.cos(eye.tilt) + b * Math.sin(eye.tilt), b * Math.cos(eye.tilt) - z * Math.sin(eye.tilt)];
 };
-const see = (p) => {
-  const [x, y, z] = turn(p),
-    far = off(),
-    k = z > far * -0.85 ? far / (far + z) : NaN, // nothing behind the eye
+// where something turned is on the screen, and how big things are there
+const flatten = ([x, y, z]) => {
+  const k = off() / (off() + z),
     s = eye.size * eye.near;
   return [eye.wide / 2 + eye.slide[0] + x * k * s, eye.high / 2 + eye.slide[1] - y * k * s, k * (eye.deep ? 1 : Math.sqrt(eye.near))];
+};
+const GONE = [NaN, NaN, NaN];
+const see = (p) => {
+  const q = turn(p);
+  return q[2] > off() * -0.85 ? flatten(q) : GONE; // nothing behind the eye
 };
 // from a direction on the screen, [across, up, away], back to one in space
 const unturn = ([a, u, d]) => {
@@ -87,8 +91,44 @@ const spot = (x, y, r) => {
   g.arc(x, y, r, 0, TAU);
   g.fill();
 };
-// a ring lying level round a point
-const hoop = (c, r, n = 72) => trace(Array.from({ length: n }, (_, i) => see([c[0] + Math.cos((i / n) * TAU) * r, c[1] + Math.sin((i / n) * TAU) * r, c[2]])), true);
+// a long line through turned points. Where it goes behind the eye it is cut off right there, and not at the last point before
+const strand = (points) => {
+  const most = off() * -0.95,
+    out = [];
+  points.forEach((q, i) => {
+    const p = points[i - 1] ?? q,
+      [on, was] = [q[2] > most, p[2] > most],
+      cut = on !== was && flatten(mix(p, q, (most - p[2]) / (q[2] - p[2])));
+    if (cut) out.push(...(on ? [GONE, cut] : [cut]));
+    out.push(on ? flatten(q) : GONE);
+  });
+  trace(out);
+};
+// a ring lying level round the middle. It gets as many points as it takes to look round, and to go through what is on it
+const hoop = (r) => {
+  const at = (a) => turn([Math.cos(a) * r, Math.sin(a) * r, 0]),
+    seen = (q) => q[2] > off() * -0.95,
+    points = [at(0)];
+  const split = (a, p, b, q, deep) => {
+    const m = (a + b) / 2,
+      o = at(m),
+      all = [p, o, q];
+    if (deep && all.some(seen)) {
+      const [[px, py], [ox, oy], [qx, qy]] = all.map(flatten),
+        long = Math.hypot(qx - px, qy - py) || 1,
+        room = long * 0.1 + 9,
+        out = [[px, ox, qx], [py, oy, qy]].some((l, i) => Math.max(...l) < -room || Math.min(...l) > [eye.wide, eye.high][i] + room),
+        bent = Math.abs((qx - px) * (oy - py) - (qy - py) * (ox - px)) / long > 0.25;
+      if (!all.every(seen) || (bent && !out)) {
+        split(a, p, m, o, deep - 1);
+        return split(m, o, b, q, deep - 1);
+      }
+    }
+    points.push(q);
+  };
+  for (let i = 0; i < 48; i++) split((i / 48) * TAU, points.at(-1), ((i + 1) / 48) * TAU, at(((i + 1) / 48) * TAU), 12);
+  strand(points);
+};
 
 // names go where nothing else is, and stay on the side they were on for as long as they can
 let taken = [];

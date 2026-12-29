@@ -54,19 +54,29 @@ const sample = (path, n = 60) =>
       j = Math.floor(at);
     return mix(path[j], path[Math.min(j + 1, path.length - 1)], at - j);
   });
-// a round grid whose brighter rings are orbits. It sinks under whatever is in the middle, and a little under each body
-const grid = (rings, orbits, edge, dip, a) => {
-  const at = (R, x, y) => see([x * R, y * R, dip(x * R, y * R)]),
-    ring = (R) => trace(Array.from({ length: 96 }, (_, i) => flat((i / 96) * TAU)).map(([x, y]) => at(R, x, y)), true);
+// a net whose rings are the orbits. Inside the first it sinks to a point under the middle, and past the last its lines
+// die away
+const net = (orbits, edge, a) => {
+  const first = orbits[0] ?? edge * 0.6,
+    last = orbits.at(-1) ?? first,
+    // level from the first orbit on, so that the lines and the rings meet
+    dip = (r) => -0.45 * first * Math.exp((-r / first) * 3.4) * Math.max(0, 1 - (r / first) ** 2) ** 2,
+    spoke = (i, from, to, n = 1) => {
+      const u = flat((i / 32) * TAU);
+      strand(Array.from({ length: n + 1 }, (_, j) => from + (j / n) * (to - from)).map((r) => turn([u[0] * r, u[1] * r, dip(r)])));
+    };
   ink(COL.mesh, 1, 0.24 * a);
-  rings.forEach(ring);
   for (let i = 0; i < 32; i++) {
-    const [x, y] = flat((i / 32) * TAU);
-    trace(Array.from({ length: 21 }, (_, j) => (i % 2 ? 0.3 : 0.05) + (j / 20) * (i % 2 ? 0.7 : 0.95)).map((s) => at(s * edge, x, y)));
+    // half of them begin at the first orbit, since they would get too close together in the middle
+    if (i % 2 === 0) spoke(i, 0, first, 24);
+    if (last > first) spoke(i, first, last);
+  }
+  for (let j = 0; j < 8; j++) {
+    g.globalAlpha = 0.24 * a * (1 - (j + 0.5) / 8);
+    for (let i = 0; i < 32; i++) spoke(i, last + (j / 8) * (edge - last), last + ((j + 1) / 8) * (edge - last));
   }
   ink(COL.mesh, 1.4, 0.5 * a);
-  // these don't sink with the grid, because what goes round on them doesn't
-  orbits.forEach((R) => hoop([0, 0, 0], R));
+  orbits.forEach(hoop);
 };
 const DUST = Array.from({ length: 260 }, () => [unit([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5]), 0.15 + Math.random() * 0.4]);
 
@@ -1002,12 +1012,8 @@ const systemView = () => {
       sending = ideas.filter((i) => i.c && i.z === SYS),
       picks = !!trip && ideas === trip.ideas,
       busy = making() && ideas === trip.ideas,
-      goal = place ?? (sending[0] && after(sending[0].to, sending[0].next?.to)),
-      orbits = worlds().map((b) => b.R),
-      // faint rings where there is nothing else, so that the wide gaps have some too
-      rings = [orbits[0] * 0.2, orbits[0] * 0.57, ...orbits.slice(1).flatMap((R, i) => (R > orbits[i] * 1.5 ? [(R + orbits[i]) / 2] : [])), (LAST + RIM) * 0.5 * k, RIM * k],
-      well = (x, y) => -30 * k * Math.exp(-Math.hypot(x, y) / (16 * k));
-    grid(rings, orbits, RIM * k, well, 0.35 + 0.65 * a);
+      goal = place ?? (sending[0] && after(sending[0].to, sending[0].next?.to));
+    net(worlds().map((b) => b.R), RIM * k, 0.35 + 0.65 * a);
     const [sx, sy, sk] = see([0, 0, 0]);
     ink('#fff');
     spot(sx, sy, Math.max(px(3), Math.min(400, Math.max(px(7), 7 * scale()) * sk)));
@@ -1134,12 +1140,7 @@ const systemView = () => {
     const s = scale(),
       moons = z.bodies,
       shade = (n) => n * a;
-    if (z.core) grid([3.2, 5, 6.5, EDGE], moons.length ? moons.map((m) => m.R) : [9], EDGE, (x, y) => -3 * Math.exp(-Math.hypot(x, y) / 2.4) - moons.reduce((n, m) => n + 0.5 * Math.exp(-Math.hypot(x - m.pos[0], y - m.pos[1])), 0), a);
-    else {
-      ink(COL.mesh, 1, shade(0.4));
-      hoop([0, 0, 0], EDGE);
-      hoop([0, 0, 0], EDGE / 2);
-    }
+    if (z.core) net(moons.map((m) => m.R), EDGE, a);
     for (const m of moons) {
       const [x, y, k] = see(m.pos);
       ink(COL.planet, 1, a);
