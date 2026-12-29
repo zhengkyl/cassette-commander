@@ -3,7 +3,8 @@
 //
 // What things are called:
 //   order     what a fleet is told, in two steps: its target, and who goes along
-//   target    what it is sent to: a planet, a link, another fleet, a clash, a ghost, or a spot in open space
+//   target    what it is sent to: a planet, a link, another fleet, a clash, a ghost, a gate, or a spot in open space
+//   gate      a satellite that stands still in the direction of another system. Fleets come and go through it
 //   clash     a battle away from any planet, from when a fleet sets out to meet another until one side is gone
 //   ghost     where a fleet on its way is going, as it will be when it gets there, at the end of its path. As a target it
 //             is a place and a time: to meet that fleet there
@@ -95,7 +96,7 @@ const systemView = () => {
   let start = STARTS[0],
     count = 6, // of planets
     slant = 0, // the most that an orbit leans
-    spotOn = null, // what the view follows: {body} or {fleet}, or the star
+    spotOn = null, // what the view follows: a planet, a fleet or a gate, or else the star
     apartBy = [0, 0, 0], // how far the middle of the view is from it
     laid = [0, 0, 0], // where two lines of the grid cross. They ride along with what the view follows, or they would race past
     slip = 0, // how far the grid still is from the height it should have
@@ -138,7 +139,7 @@ const systemView = () => {
     // how far in the view is, from 0 where fleets are marks to 1 where they are ships
     close = () => Math.max(0, Math.min(1, Math.log(scale() / 4) / Math.log(9 / 4))),
     // the battlefield you are in
-    here = () => (close() > 0.5 && spotOn?.body && SYS.bodies.includes(spotOn.body) ? spotOn.body.field : null),
+    here = () => (close() > 0.5 && SYS.bodies.includes(spotOn) ? spotOn.field : null),
     mine = () => fields().some((z) => fought(z) && z.fleets.some((f) => f.side === 'us')),
     // time goes faster the further out you are
     pace = () => {
@@ -148,15 +149,12 @@ const systemView = () => {
 
 
   // ---------- the camera
+  // a fleet, or the planet that it is at
+  const host = (o) => (o.ships && o.in !== SYS ? o.in.planet : o);
   const at = () => {
-    if (spotOn?.fleet) {
-      const f = spotOn.fleet;
-      if (f.lead.hp <= 0) spotOn = null;
-      else if (f.in !== SYS) spotOn = { body: f.in.planet };
-      else return f.pos;
-    }
-    if (spotOn?.body && !SYS.bodies.includes(spotOn.body)) spotOn = null;
-    return spotOn?.body?.pos ?? [0, 0, 0];
+    if (spotOn?.ships) spotOn = lost(spotOn) ? null : host(spotOn);
+    if (spotOn?.body && !SYS.bodies.includes(spotOn)) spotOn = null;
+    return spotOn?.pos ?? [0, 0, 0];
   };
   // follow something else. That never moves the view by itself
   const follow = (what) => {
@@ -184,7 +182,7 @@ const systemView = () => {
       // up close it goes along with whatever is there, and far out with the star
       if (close() < 0.1 && spotOn && on && near < was) follow(null);
       const by = close() > 0.15 && !spotOn && SYS.bodies.find((b) => apart(b.pos, add(at(), apartBy)) < EDGE * 2);
-      if (by) follow({ body: by });
+      if (by) follow(by);
     }
     // zooming all the way out brings the star back to the middle. Otherwise the view can go anywhere in the system
     const mid = add(at(), apartBy),
@@ -192,7 +190,7 @@ const systemView = () => {
     if (len(mid) > most && !(zoom && !zoom.on)) apartBy = sub(mul(mid, most / len(mid)), at());
     eye.mid = add(at(), apartBy);
     // the grid goes through the star far out, and through what you look at up close, since that can be far above or below
-    const on = spotOn?.fleet ?? spotOn?.body,
+    const on = spotOn,
       flies = !on || (zoom && !zoom.on),
       z = (flies ? eye.mid : at())[2],
       height = z - (z / eye.near) * Math.max(0, 1 - Math.log(eye.near) / Math.log(30));
@@ -203,7 +201,8 @@ const systemView = () => {
     rode = { on, flies, pos: [...at()], off: laid[2] - eye.mid[2] };
   };
   const fly = (t) => {
-    if (t.body || t.fleet) follow(t.fleet ? { fleet: t.fleet } : { body: t.body });
+    const to = t.fleet ?? t.body ?? t.gate;
+    if (to) follow(to);
     zoom = { near: CLOSE / eye.size };
   };
   const out = () => {
@@ -220,21 +219,21 @@ const systemView = () => {
             const on = (p, r) => Math.hypot(see(p)[0] - x, see(p)[1] - y) < r;
             return z.fleets.find((f) => on(f.pos, 26)) ?? (z.core && on([0, 0, 0], GLOBE * scale() + 24) ? z.planet : null);
           })
-        : m && (m.body ?? (m.fleet.in === SYS ? m.fleet : m.fleet.in.planet));
-    // what is under the pointer: a planet, a fleet, or else open space as high as the middle of the view
+        : m && host(m.body ?? m.gate ?? m.fleet);
+    // what is under the pointer: a planet, a fleet, a gate, or else open space as high as the middle of the view
     if (o) {
-      const last = () => (fleetTo(o) ? (o.lead.hp > 0 ? whole(o) : null) : SYS.bodies.includes(o) ? o.pos : null);
+      const last = () => (fleetTo(o) ? (lost(o) ? null : whole(o)) : o.gate || SYS.bodies.includes(o) ? o.pos : null);
       zoom = { near, on: () => last() ?? eye.mid };
       // going in, it goes along with that from now on
-      if (by > 1) follow(fleetTo(o) && o.in === SYS ? { fleet: o } : { body: fleetTo(o) ? o.in.planet : o });
+      if (by > 1) follow(host(o));
     } else {
       const p = z ? within(z, () => ground(x, y)) : ground(x, y, eye.mid[2]),
         wide = eye.wide / scale(),
         spot = p && (z ? add(p, z.pos) : p),
         flat = [...add(eye.mid, unturn([(x - eye.wide / 2) / scale(), (eye.high / 2 - y) / scale(), 0])).slice(0, 2), eye.mid[2]],
         // it moves along with what the view follows now, whatever it follows later
-        body = spotOn?.body ?? spotOn?.fleet,
-        base = () => body?.pos ?? [0, 0, 0],
+        on = spotOn,
+        base = () => on?.pos ?? [0, 0, 0],
         rel = sub(spot && apart(spot, eye.mid) < wide ? spot : flat, base());
       zoom = { near, on: () => add(base(), rel) };
     }
@@ -290,7 +289,7 @@ const systemView = () => {
       });
     if (close() < 0.5) return farTarget(x, y, chosen);
     const m = nearest(x, y, 24);
-    return m && { ...m, to: m.body ?? m.fleet };
+    return m && { ...m, to: m.body ?? m.gate ?? m.fleet };
   };
   // with the whole system in view it is whatever is nearest of all you could mean, from well around each planet, and
   // empty space only where there is nothing near. A link has room of its own round the ring in its middle
@@ -304,6 +303,7 @@ const systemView = () => {
       const f = m.fleet,
         on = [m.x, m.y];
       if (m.body) put(m.body, far(...on) - 6, chosen.size ? 38 : 18, on);
+      else if (m.gate) put(m.gate, far(...on) - 6, chosen.size ? 30 : 14, on, { gate: m.gate });
       // an enemy at a planet is no target of its own, only the planet is
       else if (f.side !== 'us' && f.in !== SYS) put(f.in.planet, far(...on) - 6, 14, onMap(f.in.planet));
       else put(f, far(...on) - 6, f.side === 'us' && chosen.size ? 7 : 14, on);
@@ -342,10 +342,11 @@ const systemView = () => {
     return Math.hypot(a - x, b - y) < 16 ? { to: trip.to, x: a, y: b } : null;
   };
   // whether something is only a place
-  const open = (to) => !to.body && !to.ships && !to.link && !to.wait;
+  const open = (to) => !to.body && !to.ships && !to.link && !to.wait && !to.gate;
 
   // ---------- orders. Up close the first fleet goes to the side you pick, and the others spread out round the far side
   const spread = (list, to, dir) => {
+    if (to.gate) return list.map(() => [0, 0, 0]);
     if (!fleetTo(to) && !to.core) {
       const u = unit(to.pos),
         far = B.star ? 7 : 2.8;
@@ -578,7 +579,7 @@ const systemView = () => {
   const undo = () => {
     if (!making()) {
       const was = verb;
-      verb = null;
+      verb = pointed = null;
       return !!was;
     }
     turnTo('target');
@@ -601,11 +602,13 @@ const systemView = () => {
     ['defend', 'Nothing left to defend'],
     ['attack', 'No enemies out in space'],
     ['join', 'No fleets out in space'],
+    ['leave for', ''],
   ];
   // all the places there are to go, which it works out the time to
   const everywhere = (list) => [
     ...new Set([
       ...worlds(),
+      ...SYS.gates,
       ...SYS.pairs.filter((l) => inReach(l)),
       ...SYS.bodies.filter((b) => b.adrift),
       ...SYS.fleets.filter((f) => f.side !== 'us'),
@@ -642,6 +645,7 @@ const systemView = () => {
     if (verb === 'cut') return SYS.pairs.filter((l) => inReach(l) && inReach(l, then(l)) && linked(l) !== 'us').sort((l, m) => !!linked(m) - !!linked(l)).map((l) => row(l, chances({ to: l, n: from(l) ?? 0 }).join('. ')));
     if (verb === 'intercept') return meetups(list).filter((o) => o.side !== 'us' && !o.goal.ships && !o.goal.adrift).map((o) => row(o.goal, o.note, true, o));
     if (verb === 'defend') return [...worlds().filter((b) => owner(b) === 'us'), ...SYS.pairs.filter((l) => linked(l, then(l)) === 'us')].map((o) => row(o, threat(o)));
+    if (verb === 'leave for') return SYS.gates.map((d) => row(d, ''));
     if (verb === 'attack') return SYS.fleets.filter((f) => f.side !== 'us').map((e) => row(e, where(e)));
     const sides = (who) => ['us', 'them'].map((s) => listed(who.filter((f) => f.side === s))).join(' against ');
     return [
@@ -663,6 +667,7 @@ const systemView = () => {
     if (to.adrift) return ['join', to.name];
     if (with_) return [with_.side === 'us' ? 'join' : 'intercept', meetup(with_).name];
     if (to.link) return [linked(to) === 'us' ? 'defend' : 'cut', to.name];
+    if (to.gate) return ['leave for', to.name];
     if (!to.field) return ['go to', 'open space'];
     return [owner(to) === 'us' ? 'defend' : 'take', to.name];
   };
@@ -1015,7 +1020,7 @@ const systemView = () => {
       }
     }
   };
-  // the crews on their way, and a puff where one was stopped
+  // the crews on their way, and a puff where one was stopped or a fleet jumped
   const drawCrews = (a) => {
     for (const { side, pos, much } of SYS.crews) {
       if (!pos) continue;
@@ -1024,12 +1029,50 @@ const systemView = () => {
       ink(COL[side], 1.4, a * (much > 0 ? 1 : 0.45));
       stamp('crew', x, y, px(4.5), { a: 0 });
     }
-    for (const { side, pos, t } of SYS.lost) {
+    for (const { side, pos, t } of SYS.puffs) {
       const part = (SYS.t - t) / (0.5 * size.pace),
         [x, y] = see(pos);
       ink(COL[side], 1.2, a * (1 - part));
       circle(x, y, px(6 + part * 12));
     }
+  };
+  // a gate: a ring that fleets fly through, held up by four sails that face the star. It is a mark until you are close
+  const RING = 2.4,
+    SAIL = 9;
+  const drawGate = (d, a, bright, it) => {
+    const [x, y, q] = see(d.pos),
+      up = square(d.way, [0, 0, 1]),
+      side = cross(d.way, up),
+      big = SAIL * scale() * q;
+    if (x !== x) return;
+    marks.push({ gate: d, x, y });
+    // how far above or below the grid it is
+    ink('#fff', 1, 0.3 * a * bright);
+    line([x, y], see([d.pos[0], d.pos[1], laid[2]]));
+    ink('#fff', 1.2, bright);
+    if (big < px(7)) stamp('gate', x, y, px(6), { full: false });
+    else {
+      // the light pushes the sails back at the corners
+      const at = (n, r) => add(add(add(d.pos, up, Math.cos(n) * r), side, Math.sin(n) * r), d.way, 2.5 * Math.max(0, (r - RING) / SAIL) ** 2),
+        rim = (r, by) => Array.from({ length: 37 }, (_, i) => see(add(at((i / 36) * TAU, r), d.way, by)));
+      for (const by of [-0.4, 0.4]) trace(rim(RING, by));
+      for (let i = 0; i < 12; i++) line(...[-0.4, 0.4].map((by) => see(add(at((i / 12) * TAU, RING), d.way, by))));
+      for (let i = 0; i < 4; i++) {
+        const [n, m] = [i, i + 1].map((j) => (j / 4) * TAU + TAU / 8);
+        trace(Array.from({ length: 9 }, (_, j) => see(at(n, RING + ((SAIL * Math.SQRT2 - RING) * j) / 8))));
+        ink('#fff', 1, 0.5 * bright);
+        for (const r of [0.4, 0.55, 0.7, 0.85, 1]) {
+          if (r === 1) ink('#fff', 1.2, bright);
+          line(...[n, m].map((n) => see(at(n + (n === m ? -0.06 : 0.06), r * SAIL * Math.SQRT2))));
+        }
+      }
+    }
+    const r = Math.max(px(9), big);
+    taken.push([x - r, y - r, r * 2, r * 2]);
+    // a ghost says the name as well
+    if (ghosts.some((h) => h.to === d)) return;
+    ink(it ? COL.order : '#fff', 1, bright);
+    label(d, it ? `${d.name}, ${soon(it.n * SYS.tick)}` : d.name, x, y, r, r, 3);
   };
   const drawSystem = (chosen, a, place) => {
     marks = [];
@@ -1040,7 +1083,7 @@ const systemView = () => {
       picks = !!trip && ideas === trip.ideas,
       busy = making() && ideas === trip.ideas,
       goal = place ?? (sending[0] && after(sending[0].to, sending[0].next?.to));
-    if (eye.grid) grid(laid, 0.5);
+    grid(laid, 0.5);
     // up close the orbits would all be at different heights, which tells you nothing. The farthest go first, and the one you
     // are at goes last
     const far = Math.min(1, Math.log(30 / eye.near) / Math.log(3));
@@ -1081,6 +1124,7 @@ const systemView = () => {
       label(f, `${f.name}, ${soon(able.get(f).n * SYS.tick)}`, x, y, px(10), px(10), 3);
     }
 
+    for (const d of SYS.gates) drawGate(d, a, pale(d), able?.get(d));
     for (const b of SYS.bodies) {
       const [x, y, q] = see(b.pos),
         z = b.field;
@@ -1201,17 +1245,15 @@ const systemView = () => {
         { belt } = GUNS[p.level];
       ink('#000', 1, a);
       spot(x, y, R);
-      if (eye.grid) {
-        // the grid goes through its middle, so in front it is over it, up to where it goes in
-        const under = eye.tilt >= 0;
-        g.save();
-        g.beginPath();
-        g.arc(x, y, R, 0, Math.PI, !under);
-        g.ellipse(x, y, R, R * Math.abs(Math.sin(eye.tilt)), 0, Math.PI, 0, under);
-        g.clip();
-        grid(sub(laid, z.pos), 0.5 * a);
-        g.restore();
-      }
+      // the grid goes through its middle, so in front it is over it, up to where it goes in
+      const under = eye.tilt >= 0;
+      g.save();
+      g.beginPath();
+      g.arc(x, y, R, 0, Math.PI, !under);
+      g.ellipse(x, y, R, R * Math.abs(Math.sin(eye.tilt)), 0, Math.PI, 0, under);
+      g.clip();
+      grid(sub(laid, z.pos), 0.5 * a);
+      g.restore();
       ink(COL.planet, 1.4, a);
       circle(x, y, R);
       line(see(mul(p.axis, GLOBE)), see(mul(p.axis, GLOBE + 0.9)));

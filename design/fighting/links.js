@@ -140,7 +140,7 @@ const sendCrews = (dt) => {
     const was = c.at,
       stop = () => {
         c.done = true;
-        SYS.lost.push({ side: c.side, pos: c.pos, t: SYS.t });
+        SYS.puffs.push({ side: c.side, pos: c.pos, t: SYS.t });
       };
     c.at += (dt * SYS.reach) / longestHop() / apart(hop.from.pos, hop.to.pos);
     c.pos = mix(hop.from.pos, hop.to.pos, Math.min(1, c.at));
@@ -154,7 +154,7 @@ const sendCrews = (dt) => {
     }
   }
   SYS.crews = SYS.crews.filter((c) => !c.done);
-  SYS.lost = SYS.lost.filter((x) => SYS.t - x.t < 0.5 * SYS.size.pace);
+  SYS.puffs = SYS.puffs.filter((x) => SYS.t - x.t < 0.5 * SYS.size.pace);
 };
 // how much a second a side can mend at a planet, and how much some fleets can break
 const mending = (b, side, t, cut, siege) => (helpers(b, side, t, cut, siege).length * MEND) / SYS.crew,

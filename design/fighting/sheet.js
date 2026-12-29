@@ -31,6 +31,7 @@ const sheet = (() => {
       ['Crew', 'on its way to mend or join', () => pair('crew', 5)],
       ['Link', 'crews go along it, and you stop them in the middle', () => (ink(you(), 1.1), line([-34, 0], [34, 0]), gate(0, 0))],
       ['Blocked', 'crews are stopped', () => (ink(foe(1), 1.1, 1, [3, 5]), [-1, 1].forEach((s) => line([s * 34, 0], [s * 11, 0])), ink(you()), stamp('fleet', 0, 0, 6, { a: UP }))],
+      ['Jump gate', 'fleets come and go through it', () => (ink('#fff', 1.3), stamp('gate', 0, 0, 6, { full: false }))],
       ['Clash', 'a battle in the open', () => (ink('#fff', 1.3), stamp('clash', 0, 0, 6), ink(you(), 1.6), circle(0, 0, 13, 0.6), ink(foe(1), 1.6), g.scale(-1, 1), circle(0, 0, 13, 0.4))],
       ['Selected', '', () => (ink(you()), stamp('fleet', 0, 0, 7, { a: UP }), ink(col(COL.order), 1.4), frameRound(0, 0, 14))],
       ['Ghost', 'where it will be', () => (ink(col(COL.order), 1.3, 1, [3, 3]), stamp('fleet', 0, 0, 7.5, { a: UP, full: false }))],

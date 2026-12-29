@@ -23,7 +23,7 @@
     view.draw(chosen, hover);
     // where the next click would send the leads selected
     const t = hover && view.target(...hover, chosen);
-    canvas.style.cursor = t && (t.fleet?.side === 'us' || (chosen.size && (t.fleet || t.body || t.star || t.sync || t.to?.link))) ? 'pointer' : '';
+    canvas.style.cursor = t && (t.fleet?.side === 'us' || (chosen.size && (t.fleet || t.body || t.star || t.gate || t.sync || t.to?.link))) ? 'pointer' : '';
     if (t && chosen.size && !view.hold && t.fleet?.side !== 'us') {
       ink(COL.order, 1.5, 0.9);
       circle(t.x, t.y, t.r ?? (t.star || t.fleet ? 27 : 8));
@@ -220,7 +220,7 @@
     $('sheet').hidden = !!page.view;
     $('field').hidden = !page.view;
     $('jump').value = page.id;
-    $('count').hidden = $('slant').hidden = $('grid').hidden = !page.start;
+    $('count').hidden = $('slant').hidden = !page.start;
     for (const a of $('list').querySelectorAll('a')) a.toggleAttribute('aria-current', a.hash === '#' + page.id);
     Object.assign(eye, { mark: 1, word: 1 });
     if (!page.view) return sheet.show();
@@ -238,10 +238,6 @@
   $('count').onchange = $('slant').onchange = (e) => {
     e.target.blur();
     restart();
-  };
-  $('grid').onclick = () => {
-    eye.grid = !eye.grid;
-    $('grid').setAttribute('aria-pressed', String(eye.grid));
   };
   $('jump').onchange = () => (location.hash = $('jump').value);
   $('again').onclick = $('again2').onclick = restart;

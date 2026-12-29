@@ -13,7 +13,7 @@ const drawOn = (pen, act) => {
   g = was;
 };
 // `mark` and `word` are how big marks and names are, against the most they can be
-const eye = { yaw: 0, tilt: 0.42, near: 1, slide: [0, 0], size: 12, mid: [0, 0, 0], wide: 0, high: 0, far: 70, deep: false, mark: 1, word: 1, grid: true },
+const eye = { yaw: 0, tilt: 0.42, near: 1, slide: [0, 0], size: 12, mid: [0, 0, 0], wide: 0, high: 0, far: 70, deep: false, mark: 1, word: 1 },
   // how far off the eye is. In a deep view it goes closer as it zooms in, so that near things stand out from far ones
   off = () => (eye.deep ? eye.far / eye.near : eye.far);
 

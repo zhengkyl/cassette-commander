@@ -208,11 +208,13 @@ const solve = (from, to, n, bow) => {
 const meet = (f, to, dir, way, there, n) => {
   // where it waits for a fleet or is to stand still it stops, and on a link it goes along with that
   if (to.wait || to.link || to.stop) return { p: add(there[n], dir, gap(to)), v: mul(sub(there[n + 1], there[n]), 1 / B.tick) };
-  if (!to.body && !fleetTo(to)) {
+  if (!to.body && !fleetTo(to) && !to.gate) {
     const p = add(to.pos, dir),
       u = unit(p);
     return { p, v: mul(square(u, way), spin(B.pull, len(p)) * len(p)) };
   }
+  // it flies through a gate
+  if (to.gate) return { p: to.pos, v: to.out };
   const v = mul(sub(there[n + 1], there[n]), 1 / B.tick);
   // it falls in with one of its own
   if (to.side === f.side) return { p: add(there[n], dir, gap(to)), v };
