@@ -65,7 +65,7 @@ const FADES = [
   [1, 0.18],
 ]; // fainter towards the edge of the window
 // `size` is how wide the window is, and `far` how far it goes towards the spot, both against how far off the eye is
-const grid = (from, a, { spot, size = 0.36, far = 0.18 } = {}) => {
+const grid = (from, a, { col = COL.mesh, spot, size = 0.36, far = 0.18 } = {}) => {
   // the middle of the view can be far above or below it
   const way = unturn([0, 0, 1]),
     on = Math.min(eye.far - off(), (from[2] - eye.mid[2]) / (way[2] || 1e-9)),
@@ -96,7 +96,7 @@ const grid = (from, a, { spot, size = 0.36, far = 0.18 } = {}) => {
   }
   lines.forEach((sets, odd) =>
     sets.forEach((set, i) => {
-      ink(COL.mesh, 1, a * FADES[i][1] * (odd ? between : 1));
+      ink(col, 1, a * FADES[i][1] * (odd ? between : 1));
       strands(set);
     }),
   );
@@ -163,8 +163,8 @@ const systemView = () => {
 
 
   // the grid at a thing is only a small patch round it, for as long as the one at the star is there too. On its own it fills
-  // the view
-  const patch = () => ({ size: 0.36 - 0.2 * floor, far: 0.18 + 2 * floor });
+  // the view. It has a color of its own, to tell it from the one at the star
+  const patch = () => ({ col: COL.patch, size: 0.36 - 0.2 * floor, far: 0.18 + 2 * floor });
 
   // ---------- the camera
   // a fleet, or the planet that it is at

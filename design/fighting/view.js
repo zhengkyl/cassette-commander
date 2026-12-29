@@ -3,7 +3,7 @@ const canvas = document.getElementById('map'),
   // the sides in order: you, and up to five enemies. They are picked to stay apart from each other, and from the colors that
   // mean something else, for the common kinds of color blindness too. With more than three enemies that gets tight
   HUES = ['#6EC8FF', '#E758C0', '#9980FE', '#8FF3BF', '#F693A3', '#C46668'],
-  COL = { us: HUES[0], them: HUES[1], '': '#FFFFFF', order: '#FFD92E', planet: '#FF5A00', mesh: '#2443FF' };
+  COL = { us: HUES[0], them: HUES[1], '': '#FFFFFF', order: '#FFD92E', planet: '#FF5A00', mesh: '#2443FF', patch: '#00B39B' };
 let g = canvas.getContext('2d');
 // draws something on another canvas with the same pens
 const drawOn = (pen, act) => {
