@@ -1,5 +1,5 @@
 // ---------- one loop. Nothing is redrawn while time is paused and nothing moves
-import { pace, speed, SPEED } from './ui/clock.ts';
+import { flowing, pace } from './ui/clock.ts';
 import './ui/colors.ts';
 import { ended, hud } from './ui/hud.ts';
 import './ui/keys.ts';
@@ -10,8 +10,8 @@ import { cam, type Camera, coast, detach, EDGE, fly, frame, gone, lookAt, settle
 import { flying } from './view/flight.ts';
 import { draw } from './view/scene.ts';
 import { cv, dirty, drawn, redraw, size } from './view/stage.ts';
-import { G, newWar, setWar, type War } from './war/fleets.ts';
 import { step } from './war/time.ts';
+import { G, newWar, pack, setWar, unpack } from './war/war.ts';
 
 let prev = 0,
   beat = 0;
@@ -19,14 +19,11 @@ const tick = (now: number) => {
   requestAnimationFrame(tick);
   const dt = Math.min(0.1, (now - prev) / 1000 || 0);
   prev = now;
-  const over = G.over;
-  for (let h = (SPEED[pace()][1] / 3600) * dt; h > 0 && G.over === over; h -= 0.5) {
-    step(Math.min(h, 0.5));
+  const hours = pace() * flowing(dt) * dt;
+  if (hours) {
+    step(hours);
     if (cam.d < EDGE) redraw(); // the war does not show from out in the galaxy
-  }
-  if (G.over !== over) {
-    speed(0);
-    ended();
+    if (G.over) ended();
   }
   if (gone(cam.at)) detach();
   if (!fly) lookAt(spotOf(cam.at));
@@ -45,7 +42,7 @@ const tick = (now: number) => {
 
 // when the page runs as a Claude artifact, the war carries over to a new version of it
 interface Saved {
-  G: War;
+  G: unknown[];
   cam: Camera;
 }
 
@@ -61,21 +58,20 @@ declare global {
 }
 
 const start = (saved?: Partial<Saved>) => {
-  if (saved?.G?.v === 3) {
-    setWar(saved.G);
+  if (Array.isArray(saved?.G)) {
+    setWar(unpack(saved.G));
     if (saved.cam?.V) Object.assign(cam, saved.cam);
     ended();
   } else newWar();
   lookAt(spotOf(cam.at));
   size();
   frame();
-  speed(G.sp);
   hud();
   cv.focus({ preventScroll: true });
   requestAnimationFrame(tick);
 };
 
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ G, cam }));
+hot?.snapshot?.(() => ({ G: pack(G), cam }));
 if (hot?.ready) hot.ready(start);
 else start(hot?.data);

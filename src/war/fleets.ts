@@ -233,7 +233,7 @@ export const settleShips = (f: Fleet, dt: number) => {
 };
 
 // the sides worth attacking from: where a shape is weak, or over a planet's poles
-const weakSides = (o: Fleet | Core): Vec[] =>
+export const weakSides = (o: Fleet | Core): Vec[] =>
   o.kind === 'core' ? (o.own ? [o.axis, mul(o.axis, -1)] : []) : SHAPES[o.shape].weak.map((k) => mul(o.axis, k));
 export const firstWeak = (o: Fleet | Core): Vec | undefined => weakSides(o)[0];
 export const sideFor = (f: Fleet, to: Fleet | Core) => {

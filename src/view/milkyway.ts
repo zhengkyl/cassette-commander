@@ -6,8 +6,8 @@ import { cam, EDGE, eye, mapped, see, type Seen } from './camera.ts';
 import { ink, long } from './draw.ts';
 import { bodies, tag } from './marks.ts';
 import { g, H, W } from './stage.ts';
-import { G } from '../war/fleets.ts';
 import { ARMS, jumps, LINKS, nearestSector, type Sector, sectorOf, SECTORS, WIDE } from '../war/milkyway.ts';
+import { G } from '../war/war.ts';
 
 // ---------- how much shows. The map and the view from the side are opposites: on the map the network is bright and the stars are
 // faint, and from the side it is the other way round. From furthest out there are only stars. What is a few jumps from the pointer,

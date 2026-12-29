@@ -7,28 +7,7 @@ import { besiege, inReach, sendCrews } from './crews.ts';
 import { command } from './enemy.ts';
 import { circleRound, GUNS, hold, order } from './fleets.ts';
 import { type Gate, gatesOf, orbit, type Planet, PLANETS, PULL, rate, REACH, RIM, type Side, STARS } from './galaxy.ts';
-import {
-  bodies,
-  type Core,
-  type Course,
-  EDGE,
-  type Field,
-  type Fleet,
-  foesIn,
-  isField,
-  isSystem,
-  isWorld,
-  lost,
-  owner,
-  type Place,
-  settle,
-  settleLink,
-  type Space,
-  type System,
-  type Target,
-  whole,
-  type World,
-} from './space.ts';
+import { bodies, type Core, type Course, EDGE, type Field, type Fleet, fleetsIn, foesIn, isField, isSystem, isWorld, lost, owner, type Place, settle, settleLink, type Space, type System, type Target, weight, whole, type World } from './space.ts';
 import { G } from './war.ts';
 
 const space = (): Omit<Space, 'of' | 'world'> => ({
@@ -97,6 +76,8 @@ export const openSystem = (star: number, t: number): System => {
   return sys;
 };
 
+// how strong a side is there, with a planet's own guns
+export const strength = (z: Field, side: Side) => weight(fleetsIn(z, side)) + (z.core?.own === side && z.core.hp > 0 ? 6 : 0);
 export const fought = (z: Field) =>
   (z.fleets.length > 1 && z.fleets.some((f) => f.side !== z.fleets[0].side)) || (!!z.core?.own && z.core.hp > 0 && foesIn(z, z.core.own).length > 0);
 // whether a system has no more of a fleet: it was lost, or it left

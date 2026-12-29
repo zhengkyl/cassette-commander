@@ -1,20 +1,20 @@
-import { add, clamp, cross, dot, len, mix, mul, ramp, spin, sub, unit, type Vec, Z } from '../maths.ts';
+import { add, apart, clamp, cross, dot, len, mix, mul, ramp, spin, sub, unit, type Vec, Z } from '../maths.ts';
 import { still } from '../page.ts';
-import { ordering } from '../ui/drag.ts';
-import { groups, under } from './marks.ts';
+import { choosing } from '../ui/orders.ts';
+import { bodies as marked, under } from './marks.ts';
 import { cx, cy, F, H, redraw, W } from './stage.ts';
-import { alive, centre, G, place } from '../war/fleets.ts';
-import { BODY, nearest, type Planet, PLANETS, type Star, STARS, where } from '../war/galaxy.ts';
+import { nearest, type Star, STARS, UNIT } from '../war/galaxy.ts';
 import { MIDDLE, nearestSector, type Sector } from '../war/milkyway.ts';
-import { chosen } from '../war/names.ts';
+import { bodies, type World } from '../war/space.ts';
+import { fleetBy, G, place, systemAt } from '../war/war.ts';
 
-export const FAR = 62, // where the whole cluster shows, and the whole galaxy
+export const FAR = 62, // where the whole cluster shows, a whole system, and the whole galaxy
+  WHOLE = 3.4,
   OUT = 36000;
 
-// a place the view can hold on to: beside a body, on some ships, or a spot in space. With `fix` the view follows it
+// a place the view can hold on to: beside something with an id, or a spot in space. With `fix` the view follows it
 export interface Anchor {
-  b?: string | null;
-  ships?: number[];
+  b: string | null;
   p: Vec;
   fix?: boolean;
 }
@@ -71,46 +71,57 @@ export const see = (p: Vec): Seen | null => {
 export interface Here {
   g: Sector | null;
   s: Star | null;
-  p: Planet | null;
+  p: World | null;
 }
 
 // from here out you see the galaxy, and its sectors stand for the stars in them
 export const EDGE = 230;
 
-// the sector, star and planet you are at, if you are close enough to be at one
+// pixels to a length in a system, and how far in that is: 0 where fleets are marks, and 1 where they are ships
+export const scale = () => (UNIT * F) / cam.d;
+export const close = () => clamp(Math.log(scale() / 4) / Math.log(9 / 4), 0, 1);
+
+// the sector, star and planet or fight you are at, if you are close enough to be at one
 export const home = (): Here => {
   const [s, a] = nearest(STARS, eye, G.t),
-    [p, b] = nearest(PLANETS, eye, G.t);
-  return { g: cam.d < EDGE ? nearestSector(eye) : null, s: cam.d < 9 && a < 2.6 ? s : null, p: cam.d < 0.6 && b < 0.16 ? p : null };
+    at = cam.d < 9 && a < 2.6 ? s : null;
+  return {
+    g: cam.d < EDGE ? nearestSector(eye) : null,
+    s: at,
+    p: (at && cam.d < 0.05 && bodies(systemAt(at.star)).find((b) => apart(place(b.id)!, eye) < 40 * UNIT)) || null,
+  };
 };
 
 // the galaxy is flat, so from straight above it works as a map. 1 there, and 0 once you tilt it or go into a sector
 export const mapped = () => ramp(80, EDGE * 1.6, cam.d) * ramp(0.93, 0.985, -cam.V[2]);
 
 // ---------- following
-export const onBody = (id: string): Anchor => ({ b: id, p: [0, 0, 0], fix: true });
-export const onShips = (ids: number[]): Anchor => ({ ships: ids, p: [0, 0, 0], fix: true });
+export const onBody = (b: string): Anchor => ({ b, p: [0, 0, 0], fix: true });
+const beside = (b: string, p: Vec): Anchor => ({ b, p: sub(p, place(b)!) });
 
-// a loose spot. Right beside a planet it is carried along, so the planet does not slide out of view
+// a loose spot. Right beside a planet it is carried along, so the planet does not slide out of view, and so it is by whatever the view went
+// along with already
 export const loose = (p: Vec): Anchor => {
-  const b = home().p;
-  return b ? { b: b.id, p: sub(p, where(b.id, G.t)) } : { b: null, p };
+  const near = home().p,
+    { b } = cam.at;
+  if (near) return beside(near.id, p);
+  return home().s && b && moves(b) && place(b) ? beside(b, p) : { b: null, p };
 };
-
-export const crew = (at: Anchor) => (at.ships || []).map((i) => G.ships[i]).filter(alive);
-export const gone = (at: Anchor) => !!at.ships && !crew(at).length;
-export const spotOf = (at: Anchor) => (at.ships ? centre(crew(at), G.t) : place(at, G.t));
+// whether something in a system moves, or at least is not its middle
+const moves = (id: string) => 'pfcj'.includes(id[0]);
+export const gone = (at: Anchor) => !!at.b && !place(at.b);
+let last: Vec = [0, 0, 0]; // where the view was, for when what it follows is gone
+export const spotOf = (at: Anchor): Vec => (last = at.b ? add(place(at.b) ?? sub(last, at.p), at.p) : at.p);
 export const detach = () => {
   cam.at = loose(eye);
   fly = null;
 };
 
 // ---------- the origin: what the view turns around
-// what is selected. With several dots selected, the last one clicked
+// what is selected. With several fleets selected, the last one clicked
 export const selected = (): Anchor | null => {
-  const last = chosen().at(-1);
-  if (last) return onShips(groups.find((q) => q.ids.includes(last.id))?.ids || [last.id]);
-  return G.look ? onBody(G.look) : null;
+  const last = G.sel.at(-1);
+  return last !== undefined && place('f' + last) ? onBody('f' + last) : G.look && place(G.look) ? onBody(G.look) : null;
 };
 
 export const onScreen = (q: Seen | null): q is Seen => !!q && q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < H;
@@ -121,22 +132,45 @@ const inReach = (at: Anchor) => {
   return onScreen(q) && q[3] < cam.d * 3;
 };
 
-// What you follow, or else the first of these that is in reach: the selection, the middle of the planet, system, cluster or
-// galaxy you are in, and the middle of the screen
+// a fleet at a planet stands for the planet
+export const host = (id: string) => {
+  const f = fleetBy(id);
+  return f?.in.world ? f.in.world.id : id;
+};
+// what the view goes along with in a system, if that is not its star
+export const along = () => (cam.at.b && moves(cam.at.b) && place(cam.at.b) ? cam.at.b : null);
+
+// where a ray through a place on the screen meets the level of something in a system
+export const levelSpot = (s: Star, base: Vec, x = cx, y = cy): Vec | null => {
+  const from = add(eye, V, -cam.d),
+    ray = unit(add(add(V, R, (x - cx) / F), U, (cy - y) / F)),
+    k = dot(sub(base, from), s.n) / dot(ray, s.n);
+  return k > 0 ? add(from, ray, k) : null;
+};
+
+// In a system the view turns round what it goes along with, for as long as you can see it, or else the star if that is about in the middle.
+// With neither, it is the place in the middle of the screen on that thing's level, or straight above or below the middle if the level is
+// too far off there. The grid is round it too
+const pivot = (s: Star): Anchor => {
+  const b = along(),
+    q = see(b ? place(b)! : s.at);
+  if (b ? onScreen(q) : q && Math.hypot(q[0] - cx, q[1] - cy) < H / 4) return { b: b ?? s.id, p: [0, 0, 0] };
+  const base = b ? place(b)! : s.at,
+    spot = levelSpot(s, base);
+  return loose(spot && apart(spot, eye) < cam.d / 2 ? spot : add(eye, s.n, dot(sub(base, eye), s.n)));
+};
+
+// Elsewhere it is what you follow, or else the first of these that is in reach: the selection, the middle of the cluster or galaxy you are in,
+// and the middle of the screen
 export const origin = (): Anchor => {
   if (cam.at.fix || fly) return cam.at;
-  const { g, s, p } = home(),
-    here = p || s || g,
-    list = [selected(), here ? onBody(here.id) : { b: null, p: MIDDLE }];
-  return list.find((at) => at && inReach(at)) || loose(eye);
+  const { g, s } = home();
+  if (s) return pivot(s);
+  return [selected(), g ? onBody(g.id) : { b: null, p: MIDDLE }].find((at) => at && inReach(at)) || loose(eye);
 };
 
 // ---------- the horizon
-export const LEVELS: Record<Level, string> = {
-  Auto: 'levels to each system',
-  Cluster: 'level with the cluster',
-  Free: 'stays as you leave it',
-};
+export const LEVELS: Level[] = ['Auto', 'Cluster', 'Free'];
 
 // Auto leans from the cluster's level to a system's as you come in, so it only ever moves when you do
 const levelAt = (): Vec => {
@@ -206,36 +240,83 @@ export const turn = (dx: number, dy: number, about = origin()) => {
   cam.at = loose(eye);
 };
 
+// In a system the view stays at the same height, or the grid would come along, and it can go anywhere in there
 export const pan = (dx: number, dy: number) => {
-  const m = cam.d / F;
-  eye = add(add(eye, R, -dx * m), U, dy * m);
+  const m = cam.d / F,
+    { s } = home();
+  if (s) {
+    const down = dot(V, cam.n),
+      away = unit(cross(cam.n, R)),
+      to = add(add(eye, R, -dx * m), away, ((down > 0 ? -dy : dy) * m) / Math.max(0.35, Math.abs(down))),
+      out = sub(to, s.at),
+      most = Math.max(1.6, apart(eye, s.at));
+    eye = len(out) > most ? add(s.at, unit(out), most) : to;
+  } else eye = add(add(eye, R, -dx * m), U, dy * m);
   detach();
   redraw();
 };
 
-const closest = (at: Anchor) => (at.fix && at.b && BODY[at.b] ? BODY[at.b].r * 4 : 0.02);
-// ships cannot leave the cluster, so while you aim an order the view does not either
-const farthest = () => (ordering() ? Math.max(cam.d, FAR * 1.3) : OUT * 1.1);
+// as close as the view gets, and as far. Fleets cannot leave the cluster, so while you choose where they go the view does not either
+const CLOSEST = 0.004;
+const farthest = () => (choosing() ? Math.max(cam.d, FAR * 1.3) : OUT * 1.1);
+// how far off a planet or a fleet is seen from when you go to it
+export const besideIt = () => (UNIT * F) / 30;
+
+// the thing nearest to a place on the screen, from well around it, since there is only empty space between things
+const around = (x: number, y: number) => {
+  const far = (q: { x: number; y: number }) => Math.hypot(q.x - x, q.y - y),
+    [best] = marked.filter((q) => far(q) < H / 4).sort((a, b) => far(a) - far(b));
+  return best?.b;
+};
+const underneath = (x: number, y: number) => loose(add(add(eye, R, ((x - cx) * cam.d) / F), U, ((cy - y) * cam.d) / F));
 
 // What keeps its place on screen as you zoom: what you follow, or else what is under the pointer, the selection if it is in
-// reach, and the spot the pointer is on, as deep as the view. The keys have no pointer, so they zoom on the origin
+// reach, and the spot the pointer is on, as deep as the view. The keys have no pointer, so they zoom on the origin.
+// Coming closer in a system it is what is under the pointer or nearest to it, and up close the spot on the level there
 const aimed = (x?: number, y?: number): Anchor => {
-  if (cam.at.fix || x === undefined || y === undefined) return origin();
-  const h = under(x, y, 22);
-  if (h) return 'ids' in h ? onShips(h.ids) : onBody(h.b);
-  const pick = selected(),
-    m = cam.d / F;
-  return pick && inReach(pick) ? pick : loose(add(add(eye, R, (x - cx) * m), U, (cy - y) * m));
+  if (x === undefined || y === undefined) return origin();
+  const h = under(x, y, 22),
+    { s } = home();
+  if (s) {
+    const near = close() > 0.5 ? null : around(x, y),
+      id = h ? (close() > 0.5 ? h.b : host(h.b)) : near;
+    if (id && id === cam.at.b && cam.at.fix) return cam.at;
+    if (id) return { b: id, p: [0, 0, 0] };
+    const spot = levelSpot(s, along() ? place(along()!)! : s.at, x, y);
+    return spot && apart(spot, eye) < cam.d ? loose(spot) : underneath(x, y);
+  }
+  if (cam.at.fix) return cam.at;
+  if (h) return onBody(h.b);
+  const pick = selected();
+  return pick && inReach(pick) ? pick : underneath(x, y);
+};
+
+// Going out in a system, the view goes back to all of it with the star in the middle, wherever the pointer is. What it goes along with moves
+// from where it is on the screen to where it will be then
+const goOut = (s: Star, d: number) => {
+  const [was, next] = [WHOLE / cam.d, WHOLE / d],
+    now = sub(eye, s.at),
+    b = along(),
+    from = b ? sub(place(b)!, s.at) : mul(now, 1 / (1 - 1 / was)),
+    middle = mul(from, 1 - 1 / next),
+    still = add(from, sub(now, from), was / next);
+  cam.d = d;
+  eye = add(s.at, mix(middle, still, ((next - 1) / (was - 1)) ** 0.4));
+  cam.at = b && next > 1.02 ? { b, p: sub(eye, place(b)!) } : next > 1 ? { b: null, p: eye } : { b: s.id, p: [0, 0, 0] };
+  if (next <= 1) eye = s.at;
+  frame();
 };
 
 export const zoom = (k: number, x?: number, y?: number) => {
   redraw();
   if (fly) {
-    fly.l1 = clamp(fly.l1 + Math.log(k), Math.log(closest(cam.at)), Math.log(farthest()));
+    fly.l1 = clamp(fly.l1 + Math.log(k), Math.log(CLOSEST), Math.log(farthest()));
     return;
   }
+  const { s: star } = home();
+  if (star && k > 1 && cam.d < WHOLE / 1.02) return goOut(star, Math.min(WHOLE, cam.d * k));
   const held = hold(x, y),
-    d = clamp(cam.d * k, Math.min(cam.d, closest(held.at)), farthest()),
+    d = clamp(cam.d * k, Math.min(cam.d, CLOSEST), farthest()),
     q = d / cam.d;
   if (held.at === cam.at || q === 1) {
     cam.d = d;
@@ -254,7 +335,9 @@ export const zoom = (k: number, x?: number, y?: number) => {
   eye = add(p, sub(eye, p), q);
   frame();
   eye = add(add(add(p, V, cam.d - w), R, ((cx - s[0]) * w) / F), U, ((s[1] - cy) * w) / F);
-  cam.at = loose(eye);
+  // coming closer in a system, the view goes along with that from then on
+  const { b } = held.at;
+  cam.at = star && b && moves(b) ? { b, p: sub(eye, place(b)!) } : loose(eye);
 };
 
 interface Grip {

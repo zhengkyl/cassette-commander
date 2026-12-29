@@ -1,44 +1,29 @@
-// ---------- how fast time runs
+// ---------- how fast time runs. The further out you are the faster it goes, and it stops while you choose where fleets go
 import { $ } from '../page.ts';
-import { G } from '../war/fleets.ts';
+import { choosing } from './orders.ts';
+import { cam, scale, WHOLE } from '../view/camera.ts';
+import { battles, G } from '../war/war.ts';
 
-export const SPEED: [string, number][] = [
-    ['Pause', 0],
-    ['100×', 100],
-    ['1k×', 1e3],
-    ['10k×', 1e4],
-    ['100k×', 1e5],
-    ['1M×', 1e6],
-  ],
-  SLOW = 2;
-const TURTLE =
-  '<svg viewBox="0 0 22 14" aria-hidden="true"><path d="M3 10C3 5 6 2 10 2s7 3 7 8zM17 8l2-2h2v3l-4 1M5 10v3M14 10v3M3 10H1M7 10l1-4h4l1 4M8 6L7 3M12 6l1-3"/></svg>';
-$('spd').innerHTML =
-  SPEED.map(([n], i) => `<button type="button" data-i="${i}">${n}</button>`).join('') +
-  `<button type="button" id="turtle" aria-label="Slow down for battles" title="Slow down for battles">${TURTLE}</button>`;
+const CLOSE = 12.5, // pixels to a length, from where on in it does not get slower: an hour takes a second
+  SYSTEM = 7, // and how many hours it takes with a whole system in view
+  CLUSTER = 28, // or the cluster
+  DEEP = Math.log(CLOSE);
 
-// turtle mode caps the speed while a battle is on, then lets it go again. Picking a speed mid-battle overrides it for that battle
-export const pace = () => (G.turtle && G.sp > SLOW && Object.keys(G.fights).some((id) => !G.skip[id]) ? SLOW : G.sp);
-export const lights = () => {
-  const p = pace();
-  $('spd')
-    .querySelectorAll('[data-i]')
-    .forEach((b, i) => b.setAttribute('aria-pressed', String(i === p)));
-  $('turtle').setAttribute('aria-pressed', String(G.turtle));
+let flow = 1; // it takes a moment to stop and to go on
+export const flowing = (dt: number) => {
+  flow = choosing() ? Math.max(0, flow - dt * 6) : Math.min(1, flow + dt * 3);
+  return G.paused || G.over ? 0 : flow;
 };
-
-export const speed = (i: number) => {
-  if (i) G.keep = i;
-  G.sp = i;
-  if (i > SLOW) for (const id in G.fights) G.skip[id] = 1;
+// hours in a second. A battle of yours slows it down
+export const pace = () => {
+  const whole = Math.log((scale() * cam.d) / WHOLE),
+    near = Math.min(1, Math.max(0, (DEEP - Math.log(scale())) / (DEEP - whole))),
+    hours = SYSTEM ** near * (CLUSTER / SYSTEM) ** (Math.log(Math.max(1, cam.d / WHOLE)) / Math.log(30 / WHOLE));
+  return Math.min(CLUSTER, hours) ** (battles().length ? 0.6 : 1);
+};
+export const pause = (on: boolean) => {
+  G.paused = on;
   lights();
 };
-$('spd').onclick = (e) => {
-  const b = (e.target as Element).closest('button');
-  if (!b) return;
-  if (b.id === 'turtle') {
-    G.turtle = !G.turtle;
-    G.skip = {};
-    lights();
-  } else speed(Number(b.dataset.i));
-};
+export const lights = () => $('pause').setAttribute('aria-pressed', String(G.paused));
+$('pause').onclick = () => pause(!G.paused);

@@ -1,30 +1,29 @@
 // ---------- flying: pull back, cross, and drop in. The ground covered at each moment is in proportion to how far out you are
-import { clamp, len, mix, ramp, sub, unit, type Vec } from '../maths.ts';
+import { len, mix, ramp, sub, unit, type Vec } from '../maths.ts';
 import { still } from '../page.ts';
 import {
   type Anchor,
+  besideIt,
   cam,
   eye,
   FAR,
   fly,
   home,
+  host,
   lookAt,
-  loose,
   mapped,
   onBody,
-  onShips,
   OUT,
   setFlight,
   spotOf,
   stopPush,
+  WHOLE,
 } from './camera.ts';
 import { redraw } from './stage.ts';
-import { centre, G, posOf, type Ship } from '../war/fleets.ts';
-import { BODY, isStar } from '../war/galaxy.ts';
 import { MIDDLE, sectorOf } from '../war/milkyway.ts';
 
 export const goTo = (at: Anchor, d: number, quick?: boolean, facing?: Vec) => {
-  const from = loose(eye),
+  const from: Anchor = { b: null, p: eye },
     far = len(sub(eye, spotOf(at))),
     l0 = Math.log(cam.d),
     l1 = Math.log(d);
@@ -75,15 +74,10 @@ const tilted = (down: number) => {
 };
 
 // go to a place, or go there and follow it. Stars stand still, so there is nothing to follow
-const beside = (id: string) => (sectorOf(id) ? FAR : isStar(BODY[id]) ? 4.3 : 0.2);
+const beside = (id: string) => (sectorOf(id) ? FAR : id[0] === 's' ? WHOLE : besideIt());
 // off the map, a place is seen from the side again
 export const visit = (id: string) => goTo({ b: id, p: [0, 0, 0] }, beside(id), false, mapped() ? tilted(0.45) : undefined);
-export const flyBody = (id: string) => (sectorOf(id) || isStar(BODY[id]) ? visit(id) : goTo(onBody(id), beside(id)));
-export const flyShips = (list: Ship[]) => {
-  const c = centre(list, G.t),
-    wide = Math.max(...list.map((s) => len(sub(posOf(s, G.t), c))));
-  goTo(onShips(list.map((s) => s.id)), clamp(wide * 9, 0.05, FAR));
-};
+export const flyTo = (id: string) => (sectorOf(id) || id[0] === 's' ? visit(id) : goTo(onBody(host(id)), beside(id)));
 
 // the galaxy is flat, so it is shown from well above
 export const flyOut = () => goTo({ b: null, p: MIDDLE }, OUT, false, tilted(1.15));
@@ -93,7 +87,7 @@ export const flyMap = () => (mapped() ? flyOut() : goTo({ b: null, p: MIDDLE }, 
 // from a planet or a fleet to its system, from a system to the cluster, and from the cluster to the galaxy
 export const back = () => {
   const { g, s } = home();
-  if (s && cam.d < 2) visit(s.id);
+  if (s && cam.d < WHOLE * 0.9) visit(s.id);
   else if (g && cam.d < FAR * 0.9) visit(g.id);
   else flyOut();
 };

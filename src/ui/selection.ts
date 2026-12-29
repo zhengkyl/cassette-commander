@@ -1,51 +1,52 @@
-import { panel } from './hud.ts';
-import { cam, detach, home } from '../view/camera.ts';
-import { flyBody, flyOut, flyShips, visit } from '../view/flight.ts';
+import { hud } from './hud.ts';
+import { cam, detach, home, host } from '../view/camera.ts';
+import { flyOut, flyTo, visit } from '../view/flight.ts';
 import { redraw } from '../view/stage.ts';
-import { alive, FLEETS, G } from '../war/fleets.ts';
-import { chosen } from '../war/names.ts';
+import { type Fleet } from '../war/space.ts';
+import { band } from '../war/systems.ts';
+import { chosen, G, living } from '../war/war.ts';
 
-// the view only follows what is selected
-const letGo = () => {
-  const { b, ships, fix } = cam.at;
-  if (fix && !(ships ? ships.some((i) => G.sel.includes(i)) : b === G.look)) detach();
-};
-
-export const pick = (ids: number[], more?: boolean) => {
-  const side = (i: number) => G.ships[i].side,
-    kept = G.sel.filter((i) => side(i) === side(ids[0]));
-  G.sel = !more ? ids : ids.every((i) => kept.includes(i)) ? kept.filter((i) => !ids.includes(i)) : [...new Set([...kept, ...ids])];
-  G.look = null;
-  letGo();
-  panel();
+const changed = () => {
+  // the view only follows what is selected
+  const { b, fix } = cam.at;
+  if (fix && b !== G.look && !G.sel.some((i) => host('f' + i) === b)) detach();
+  hud();
   redraw();
 };
-
+// fleets that stay together are picked together. A click on one that is selected alone lets go of it
+export const pick = (f: Fleet, more?: boolean) => {
+  const ids = band(f).map((o) => o.id),
+    on = ids.every((i) => G.sel.includes(i));
+  if (more) G.sel = on ? G.sel.filter((i) => !ids.includes(i)) : [...new Set([...G.sel, ...ids])];
+  else G.sel = on && G.sel.length === ids.length ? [] : ids;
+  G.look = null;
+  changed();
+};
 export const look = (id: string | null) => {
   G.sel = [];
   G.look = id;
-  letGo();
-  panel();
-  redraw();
+  changed();
 };
 
+// your fleets, with those that stay together as one
+export const groups = () => living('us').filter((f) => band(f)[0] === f);
 export const nextFleet = () => {
-  const list = FLEETS.filter((f) => f.side === 'us')
-    .map((f) => G.ships.filter((s) => s.fleet === f.id && alive(s)))
-    .filter((l) => l.length);
-  if (!list.length) return;
-  const now = list.findIndex((l) => l.some((s) => G.sel.includes(s.id))),
-    l = list[(now + 1) % list.length];
-  pick(l.map((s) => s.id));
-  flyShips(l);
+  const list = groups(),
+    f = list[(list.findIndex((f) => G.sel.includes(f.id)) + 1) % list.length];
+  if (!f) return;
+  G.sel = band(f).map((o) => o.id);
+  G.look = null;
+  changed();
+  flyTo('f' + f.id);
 };
 
 // with nothing selected, back to the middle of the planet, system, cluster or galaxy you are in
 export const flyChosen = () => {
   const { g, s, p } = home(),
-    here = p || s || g;
-  if (G.look) flyBody(G.look);
-  else if (chosen().length) flyShips(chosen());
+    here = p || s || g,
+    [f] = chosen();
+  if (G.look) flyTo(G.look);
+  else if (f) flyTo('f' + f.id);
   else if (here) visit(here.id);
   else flyOut();
 };

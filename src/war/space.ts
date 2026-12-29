@@ -181,8 +181,8 @@ export interface System extends Space {
 
 export const isSystem = (z: Space): z is System => z === (z.of as Space);
 export const isField = (z: Space): z is Field => !!z.world;
-export const adrift = (o: Target) => o.kind === 'clash';
-export const isWorld = (o: Target): o is World => o.kind === 'planet' || o.kind === 'clash';
+export const adrift = (o: { kind: string }) => o.kind === 'clash';
+export const isWorld = (o: { kind: string }): o is World => o.kind === 'planet' || o.kind === 'clash';
 export const bodies = (sys: System) => [...sys.worlds, ...sys.clashes];
 export const fields = (sys: System) => bodies(sys).map((b) => b.field);
 export const fleetsIn = (z: Space, side: Side) => z.fleets.filter((f) => f.side === side);

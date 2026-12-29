@@ -1,18 +1,24 @@
 // ---------- keys
 import { nextLevel } from './ball.ts';
-import { speed } from './clock.ts';
+import { pause } from './clock.ts';
 import { setDrag } from './drag.ts';
+import { hud } from './hud.ts';
 import { show } from './menus.ts';
-import { flyChosen, look, nextFleet } from './selection.ts';
+import { send, undo } from './orders.ts';
+import { flyChosen, groups, look, nextFleet, pick } from './selection.ts';
 import { roll, turn, zoom } from '../view/camera.ts';
 import { back, flyMap } from '../view/flight.ts';
 import { remeasure } from '../view/labels.ts';
 import { cv, size } from '../view/stage.ts';
-import { G } from '../war/fleets.ts';
+import { G } from '../war/war.ts';
 
 const KEYS: Record<string, () => void> = {
-  ' ': () => speed(G.sp ? 0 : G.keep),
+  ' ': () => pause(!G.paused),
   Tab: nextFleet,
+  Enter: () => {
+    send();
+    hud();
+  },
   f: flyChosen,
   Backspace: back,
   h: nextLevel,
@@ -33,8 +39,13 @@ addEventListener('keydown', (e) => {
   if (k === 'Escape') {
     setDrag(null);
     show();
-    look(null);
-  } else if (/^[1-5]$/.test(k)) speed(Number(k));
+    // one step back in the order, or else out of it
+    if (undo()) hud();
+    else look(null);
+  } else if (/^[1-9]$/.test(k)) {
+    const f = groups()[Number(k) - 1];
+    if (f) pick(f, e.shiftKey);
+  }
   else if (k === 'l') show('layers');
   else if (k === 'c') show('colors');
   // the rest belong to the map, so that buttons and Shift+Tab still work as they do everywhere

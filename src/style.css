@@ -3,7 +3,8 @@
   --ui: #ff5a00;
   --names: #fff;
   --bg: #000;
-  --them: #ff1230;
+  --them: #e758c0;
+  --orders: #ffd92e;
   --dim: color-mix(in srgb, var(--names) 60%, var(--bg));
 }
 * {
@@ -74,7 +75,7 @@ canvas:focus-visible {
   cursor: grab;
 }
 #time,
-#spd button {
+#pause {
   background: var(--bg);
 }
 #top {
@@ -89,25 +90,13 @@ canvas:focus-visible {
   font-weight: 700;
   padding: 0 8px;
 }
-#spd {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+#pause {
   color: var(--dim);
   font-size: 14px;
 }
-#spd [aria-pressed='true'] {
+#pause:hover,
+#pause[aria-pressed='true'] {
   color: var(--ui);
-  font-weight: 700;
-}
-#spd svg {
-  display: block;
-  width: 22px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
 }
 #fight {
   color: var(--them);
@@ -152,6 +141,115 @@ canvas:focus-visible {
   width: 26px;
   height: 4px;
   background: linear-gradient(90deg, currentColor var(--h), #3a3a3a var(--h));
+}
+#acts {
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+  pointer-events: auto;
+}
+#acts:empty {
+  display: none;
+}
+#acts button {
+  color: var(--dim);
+  padding: 6px 0;
+}
+#acts button:hover,
+#acts [aria-pressed='true'] {
+  color: var(--ui);
+}
+#order {
+  position: absolute;
+  top: 44px;
+  left: 16px;
+  width: 262px;
+  max-height: calc(100% - 330px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  border: 1.5px solid var(--orders);
+  background: var(--bg);
+}
+#order p {
+  margin: 0;
+}
+#step {
+  font-size: 13px;
+  line-height: 1;
+}
+/* an underlined word goes back to where you picked it, and the one you are on is filled */
+#words {
+  font-size: 20px;
+  line-height: 1.5;
+}
+#words > * {
+  display: inline-block;
+  margin-right: 0.4em;
+}
+#words button {
+  padding: 0 1px;
+  border-bottom: 1.5px solid var(--orders);
+  color: var(--orders);
+  line-height: 1.2;
+  text-align: left;
+}
+#words button:hover,
+#words .ask {
+  background: var(--orders);
+  color: var(--bg);
+}
+#words .ask {
+  padding: 0 3px;
+}
+#notes {
+  line-height: 1.25;
+}
+#notes:empty {
+  display: none;
+}
+/* what the word you are on could be */
+#rows button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  color: var(--names);
+  text-align: left;
+}
+#rows span,
+#rows [aria-pressed='true'] b {
+  color: var(--orders);
+}
+#rows small {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+#rows button:hover:enabled,
+#rows button:focus-visible {
+  border-color: var(--orders);
+}
+#rows button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#sends {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px;
+}
+#sends button {
+  padding: 6px 12px;
+  border: 1.5px solid var(--orders);
+  color: var(--orders);
+}
+#sends #send {
+  background: var(--orders);
+  color: var(--bg);
+  font-weight: 700;
 }
 #end {
   position: absolute;
@@ -340,9 +438,6 @@ canvas:focus-visible {
   .cr input {
     height: 26px;
     width: 40px;
-  }
-  #spd button {
-    padding: 6px 4px;
   }
 }
 
