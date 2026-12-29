@@ -1,10 +1,10 @@
-// ---------- the grids in a system. One is at the level of the star, and another at the level of what the view goes along with, in a color of
-// its own. That one only shows once the two are apart. Both are flat, fixed in space, and only a round window onto them moves, right above
+// ---------- the grids in a system. One is at the level of the star, and another at the level of what the view is about, in a color of its
+// own. That one only shows once the two are apart. Both are flat, fixed in space, and only a round window onto them moves, right above
 // or below what the view turns round
 import { clamp, dot, sub, type Vec } from '../maths.ts';
 import { still } from '../page.ts';
 import { C } from '../settings.ts';
-import { along, cam, eye, origin, scale, spotOf, V } from './camera.ts';
+import { cam, eye, origin, scale, spotOf, subject, V } from './camera.ts';
 import { ink, long } from './draw.ts';
 import { at, within } from './local.ts';
 import { g, redraw } from './stage.ts';
@@ -52,7 +52,7 @@ const grid = (from: Vec, spot: Vec, a: number, col: string, size: number) => {
 
 let floor = 1, // how bright the grid at the star is
   last = 0;
-const layers = new Map<string, number>(); // and the ones at what the view goes along with, or did a moment ago
+const layers = new Map<string, number>(); // and the ones at what the view is about, or was a moment ago
 const localOf = (s: Star, id: string): Vec | null => {
   const p = place(id);
   return p && into(s, p);
@@ -60,12 +60,13 @@ const localOf = (s: Star, id: string): Vec | null => {
 // the grid at a thing is only a small patch round it, for as long as the one at the star is there too. On its own it fills the view
 const patch = (s: Star, id: string, focus: Vec, a: number) => {
   const p = localOf(s, id);
-  if (p) grid(p, id === along() ? focus : p, a, C.patch, 0.36 - 0.2 * floor);
+  if (p) grid(p, id === subject(s) ? focus : p, a, C.patch, 0.36 - 0.2 * floor);
 };
 const focusOf = (s: Star) => into(s, spotOf(origin()));
 
 export const drawGrids = (s: Star, a: number) => {
-  const id = along(),
+  const here = subject(s),
+    id = here === s.id ? null : here,
     p = id && localOf(s, id),
     focus = focusOf(s),
     now = performance.now(),
@@ -74,7 +75,7 @@ export const drawGrids = (s: Star, a: number) => {
     lean = Math.abs(dot(V, s.n)),
     // the first one fades out up close, when it is far off, or when its lines would race past something that moves
     away = 1 + ((Math.abs(focus[2]) / Math.max(0.2, lean)) * UNIT) / cam.d,
-    keep = !p ? 1 : Math.min(part(Math.log(7 / away) / Math.log(3)), id[0] === 'j' ? 1 : part(1 - Math.log(scale()) / Math.log(4))),
+    keep = !id || !p ? 1 : Math.min(part(Math.log(7 / away) / Math.log(3)), id[0] === 'j' ? 1 : part(1 - Math.log(scale()) / Math.log(4))),
     ease = (was: number, to: number) => {
       if (still.matches || Math.abs(was - to) < 0.004) return to;
       redraw();

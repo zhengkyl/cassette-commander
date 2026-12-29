@@ -32,11 +32,13 @@ export interface Tag extends Mark {
 }
 
 export let balls: Seen[] = [], // globes, which hide what is behind them
+  suns: Mark[] = [], // stars big enough for a name to be over one
   bodies: Spot[] = [],
   tags: Tag[] = [],
   taken: Box[] = []; // where no names go
 export const clearMarks = () => {
   balls = [];
+  suns = [];
   bodies = [];
   tags = [];
   taken = [];

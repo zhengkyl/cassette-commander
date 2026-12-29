@@ -1,10 +1,11 @@
 // ---------- names. One keeps its side of what it is about. If something more important gets in the way it fades out where it is, and only
 // comes back, perhaps on another side, once it has been out of sight
+import { TAU } from '../maths.ts';
 import { still } from '../page.ts';
 import { C, LAY } from '../settings.ts';
 import { hover } from '../ui/drag.ts';
 import { cam } from './camera.ts';
-import { type Box, type Tag, taken } from './marks.ts';
+import { type Box, suns, type Tag, taken } from './marks.ts';
 import { g, H, redraw, W } from './stage.ts';
 
 interface Memory {
@@ -98,6 +99,18 @@ export const labels = (all: Tag[]) => {
     }
     g.fillStyle = l.on ? C.bg : col;
     g.fillText(l.text, x + side, y + 1);
+    // the part of it over a star is dark
+    if (!l.button)
+      for (const s of suns) {
+        if (b[0] > s.x + s.r || b[2] < s.x - s.r || b[1] > s.y + s.r || b[3] < s.y - s.r) continue;
+        g.save();
+        g.beginPath();
+        g.arc(s.x, s.y, s.r, 0, TAU);
+        g.clip();
+        g.fillStyle = C.bg;
+        g.fillText(l.text, x + side, y + 1);
+        g.restore();
+      }
   }
   for (const k of memo.keys()) if (!seen.has(k)) memo.delete(k);
   g.globalAlpha = 1;

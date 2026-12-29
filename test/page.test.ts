@@ -15,6 +15,7 @@ type Game = typeof import('../src/view/camera.ts') &
   typeof import('../src/ui/clock.ts') &
   typeof import('../src/ui/drag.ts') &
   typeof import('../src/ui/orders.ts') &
+  typeof import('../src/ui/selection.ts') &
   typeof import('../src/war/war.ts');
 declare const game: Game;
 const MODULES = [
@@ -29,6 +30,7 @@ const MODULES = [
   'war/war',
   'settings',
   'ui/clock',
+  'ui/selection',
 ].map((m) => `/src/${m}.ts`);
 
 let browser: Browser, server: ViteDevServer, site: PreviewServer;
@@ -117,6 +119,31 @@ test('going out in a system ends with all of it in view, and its star in the mid
   }
   near(await spotAt(page, 's0'), await page.evaluate(() => [game.cx, game.cy]), 1, 'the star');
   assert.ok(!(await page.evaluate(() => game.cam.at.fix)));
+});
+
+test('in a system a drag turns around the selection too, and the grid is there', async () => {
+  const { page, frames } = await open();
+  const turn = async (id: string) => {
+    await frames();
+    assert.equal(await page.evaluate(() => game.origin().b), id);
+    const start = await spotAt(page, id);
+    await page.evaluate(() => game.turn(70, 40));
+    await frames();
+    near(await spotAt(page, id), start, 0.5, `${id} after turning`);
+  };
+  await page.evaluate(() => game.goTo({ b: 's0', p: [0, 0, 0] }, game.WHOLE, true));
+  await frames();
+  for (const id of await page.evaluate(() => ['p0-0', 'p0-2', game.bodies.find((q) => q.b[0] === 'j')!.b, 's0'])) {
+    await page.evaluate((id) => game.look(id), id);
+    await turn(id);
+  }
+  // up close a fleet is apart from its planet
+  await page.evaluate(() => {
+    const f = game.living('us').find((f) => f.in.world)!;
+    game.goTo({ b: f.in.world!.id, p: [0, 0, 0] }, 0.012, true);
+    game.pick(f);
+  });
+  await turn(await page.evaluate(() => 'f' + game.G.sel.at(-1)));
 });
 
 test('coming closer in a system never leaves it, whatever is behind the pointer', async () => {
@@ -528,6 +555,7 @@ test('the built site runs from the folder GitHub Pages serves it in', async () =
   await frames();
   await page.keyboard.press(' ');
   assert.match((await page.textContent('#time'))!, /^Day \d+, \d\d:\d\d$/);
+  assert.match((await page.textContent('#speed'))!, /^\d+(\.\d)?×$/);
   assert.deepEqual(errors, []);
 });
 

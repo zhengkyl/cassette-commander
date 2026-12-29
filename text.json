@@ -130,6 +130,7 @@
   },
   "time": {
     "pause": "Pause",
+    "speed": "{n}×",
     "date": "Day {day}, {hour}:{minute}",
     "days": "{d} d {h} h",
     "hours": "{h} h",

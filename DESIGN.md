@@ -27,10 +27,10 @@ The defaults live in `ROLES` in `src/settings.ts`. Players can change them in th
 
 ## The screen
 
-The whole game happens inside the 3D view, so the interface stays minimal: the date and Pause at the top middle, a breadcrumb at the top left, details and the order only while something is selected, and the horizon ball. The busy panels on the design boards are for separate screens inside the game's world.
+The whole game happens inside the 3D view, so the interface stays minimal: the date, how fast time runs and Pause at the top middle, a breadcrumb at the top left, details and the order only while something is selected, and the horizon ball. The busy panels on the design boards are for separate screens inside the game's world.
 
 - **Every kind of thing has a mark of its own**, in one weight of line: an arrow is a fleet, a small arrow a ship, a plus a crew, a diamond a gate, and a cross a fight in the open. They are in `src/view/draw.ts`.
-- More important things get more lines, never thicker ones. Solid color is only for small marks, and for the button or word that is on.
+- More important things get more lines, never thicker ones. Solid color is only for small marks, for stars, which are solid white at every zoom level, and for the button or word that is on.
 - Text has no background, except in a window with an outline and in the names you can click.
 - What you can't pick is greyed out, and says why.
 - A name is shown for planets, gates, and what you point at or select. The fleets on their way have a ghost where they will arrive, which says when.
@@ -47,7 +47,7 @@ The whole game happens inside the 3D view, so the interface stays minimal: the d
 
 - **A click selects and never moves the view.** A double-click goes there, and follows anything that moves. Following ends when something else is selected, the view is panned away, or you zoom out in a system. F does the same as a double-click, and with nothing selected it centers the planet, system, cluster or galaxy you are in.
 - **The view turns around the origin.** That is what you follow, or else the first of these that is on screen and no more than three times as deep as the view: the selection, the middle of the cluster or galaxy you are in, and the middle of the screen. The origin never jumps: changing it does not move the view.
-- **In a system the origin is always on a grid.** It is what you go along with for as long as you can see it, or else the spot on that thing's level in the middle of the screen. Turning around empty space beside the grid was confusing.
+- **In a system the origin is always on a grid.** It is the selection if it is in reach, or else what you go along with for as long as you can see it, or else the spot on that thing's level in the middle of the screen. The teal grid moves to the selection with it. Turning around empty space beside the grid was confusing.
 - **Three marks.** Brackets are the selection, a broken circle is what you follow, and a ball is the origin, shown while turning or while the button is held, but not for a click, which may be about to change it. The ball is always the same small size, enough to find the origin from far out without covering what is there up close, and its bright point is what you hold: the side facing you, wherever the pointer is. An arrow near the edge of the screen points to a selection that is out of sight.
 - **Zooming never slides the view.** What you follow keeps its place on screen. Otherwise what is under the pointer does, or over nothing, the selection if it is on screen, or else the spot the pointer is on. So pointing just beside something still goes there. Zooming in and out follow the same rule, so one undoes the other. The keys have no pointer, so they zoom on the origin.
 - **The right button is for the camera, never for orders:** a drag moves the view and a click deselects.

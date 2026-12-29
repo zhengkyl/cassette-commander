@@ -148,15 +148,29 @@ export const levelSpot = (s: Star, base: Vec, x = cx, y = cy): Vec | null => {
   return k > 0 ? add(from, ray, k) : null;
 };
 
-// In a system the view turns round what it goes along with, for as long as you can see it, or else the star if that is about in the middle.
-// With neither, it is the place in the middle of the screen on that thing's level, or straight above or below the middle if the level is
+const ROOM = 1.6; // how far from its star the view can go in a system, just past the gates
+// the stars behind a system are no part of it, and neither is what goes on there
+const partOf = (s: Star, id: string) => {
+  const p = place(id);
+  return !!p && apart(p, s.at) < ROOM;
+};
+// what the view is about in a system: the selection if it is in reach there, or else what the view goes along with, or the star. From far
+// off a fleet at a planet is one mark with it
+export const subject = (s: Star): string => {
+  const pick = selected(),
+    id = pick?.b && (close() > 0.5 ? pick.b : host(pick.b));
+  return id && partOf(s, id) && inReach(onBody(id)) ? id : (along() ?? s.id);
+};
+
+// In a system the view turns round what it is about, for as long as you can see it. A star that is not selected has to be about in the middle.
+// Otherwise it is the place in the middle of the screen on that thing's level, or straight above or below the middle if the level is
 // too far off there. The grid is round it too
 const pivot = (s: Star): Anchor => {
-  const b = along(),
-    q = see(b ? place(b)! : s.at);
-  if (b ? onScreen(q) : q && Math.hypot(q[0] - cx, q[1] - cy) < H / 4) return { b: b ?? s.id, p: [0, 0, 0] };
-  const base = b ? place(b)! : s.at,
-    spot = levelSpot(s, base);
+  const b = subject(s),
+    base = place(b)!,
+    q = see(base);
+  if (b !== s.id || G.look === b ? onScreen(q) : q && Math.hypot(q[0] - cx, q[1] - cy) < H / 4) return { b, p: [0, 0, 0] };
+  const spot = levelSpot(s, base);
   return loose(spot && apart(spot, eye) < cam.d / 2 ? spot : add(eye, s.n, dot(sub(base, eye), s.n)));
 };
 
@@ -240,7 +254,6 @@ export const turn = (dx: number, dy: number, about = origin()) => {
   cam.at = loose(eye);
 };
 
-const ROOM = 1.6; // how far from its star the view can go in a system, just past the gates
 const within = (s: Star, p: Vec, most = ROOM) => (apart(p, s.at) > most ? add(s.at, unit(sub(p, s.at)), most) : p);
 // In a system the view stays at the same height, or the grid would come along, and it can go anywhere in there
 export const pan = (dx: number, dy: number) => {
@@ -263,11 +276,6 @@ const farthest = () => (choosing() ? Math.max(cam.d, FAR * 1.3) : OUT * 1.1);
 // how far off a planet or a fleet is seen from when you go to it
 export const besideIt = () => (UNIT * F) / 30;
 
-// the stars behind a system are no part of it, and neither is what goes on there
-const partOf = (s: Star, id: string) => {
-  const p = place(id);
-  return !!p && apart(p, s.at) < ROOM;
-};
 // the thing in a system nearest to a place on the screen
 const around = (s: Star, x: number, y: number, most = Infinity) => {
   const far = (q: { x: number; y: number }) => Math.hypot(q.x - x, q.y - y),
@@ -290,7 +298,7 @@ const aimed = (x?: number, y?: number): Anchor => {
       id = h ? (close() > 0.5 ? h.b : host(h.b)) : near;
     if (id && id === cam.at.b && cam.at.fix) return cam.at;
     if (id) return { b: id, p: [0, 0, 0] };
-    const spot = levelSpot(s, along() ? place(along()!)! : s.at, x, y);
+    const spot = levelSpot(s, place(subject(s))!, x, y);
     if (spot && apart(spot, eye) < cam.d) return loose(within(s, spot));
     const seen = around(s, x, y); // the pointer is on the sky, where there is nothing to come closer to
     return seen ? { b: seen, p: [0, 0, 0] } : loose(within(s, underneath(x, y)));

@@ -6,7 +6,7 @@ import { setOver, think } from '../ui/orders.ts';
 import { covered } from '../ui/sentence.ts';
 import { targetAt } from '../ui/target.ts';
 import { type Anchor, cam, close, EDGE, eye, gone, home, mapped, onScreen, scale, see, type Seen, selected, spotOf, V } from './camera.ts';
-import { brackets, globe, ink, line, loop, pen, pieces, pointTo, ring, spot } from './draw.ts';
+import { brackets, ink, line, loop, pen, pieces, pointTo, ring, spot } from './draw.ts';
 import { drawDust } from './dust.ts';
 import { drawField, drawLoose } from './field.ts';
 import { drawRoutes, rowOf, shares } from './fleets.ts';
@@ -15,7 +15,7 @@ import { drawHorizon } from './horizon.ts';
 import { influence } from './influence.ts';
 import { labels } from './labels.ts';
 import { within } from './local.ts';
-import { bodies, clearMarks, tag, tags, taken } from './marks.ts';
+import { balls, bodies, clearMarks, suns, tag, tags, taken } from './marks.ts';
 import { drawGalaxy } from './milkyway.ts';
 import { clearGhosts, drawFar } from './plans.ts';
 import { g, H, W } from './stage.ts';
@@ -212,8 +212,11 @@ const starTag = (s: Star, q: Seen, a = 1) => {
 };
 const drawSun = (s: Star, q: Seen, far: number) => {
   const px = s.r * q[2];
-  if (px > 5) globe(s.at, s.r, s, C.stars);
-  else spot(q[0], q[1], (2.6 + ramp(0, 5, px) * 2.4) * (1 + far * (clamp(cam.d / q[3], 0.7, 1.5) - 1)), C.stars);
+  spot(q[0], q[1], Math.max(px, (2.6 + ramp(0, 5, px) * 2.4) * (1 + far * (clamp(cam.d / q[3], 0.7, 1.5) - 1))), C.stars);
+  if (px > 5) {
+    balls.push([q[0], q[1], px, q[3]]);
+    suns.push({ x: q[0], y: q[1], r: px });
+  }
   bodies.push({ b: s.id, x: q[0], y: q[1], r: Math.max(6, px) });
 };
 // from out there the fleets in a system stand in rows under its star, and a ring round it says that they fight

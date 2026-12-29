@@ -75,6 +75,7 @@ canvas:focus-visible {
   cursor: grab;
 }
 #time,
+#speed,
 #pause {
   background: var(--bg);
 }
@@ -92,6 +93,9 @@ canvas:focus-visible {
 }
 #pause {
   color: var(--dim);
+  font-size: 14px;
+}
+#speed {
   font-size: 14px;
 }
 #pause:hover,
