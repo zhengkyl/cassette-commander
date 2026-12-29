@@ -1,15 +1,12 @@
 import { hud } from './hud.ts';
-import { cam, detach, home, host } from '../view/camera.ts';
-import { flyOut, flyTo, visit } from '../view/flight.ts';
+import { home } from '../view/camera.ts';
+import { flyOut, visit } from '../view/flight.ts';
 import { redraw } from '../view/stage.ts';
 import { type Fleet } from '../war/space.ts';
 import { band } from '../war/systems.ts';
 import { chosen, G, living } from '../war/war.ts';
 
 const changed = () => {
-  // the view only follows what is selected
-  const { b, fix } = cam.at;
-  if (fix && b !== G.look && !G.sel.some((i) => host('f' + i) === b)) detach();
   hud();
   redraw();
 };
@@ -37,7 +34,7 @@ export const nextFleet = () => {
   G.sel = band(f).map((o) => o.id);
   G.look = null;
   changed();
-  flyTo('f' + f.id);
+  visit('f' + f.id);
 };
 
 // with nothing selected, back to the middle of the planet, system, cluster or galaxy you are in
@@ -45,8 +42,8 @@ export const flyChosen = () => {
   const { g, s, p } = home(),
     here = p || s || g,
     [f] = chosen();
-  if (G.look) flyTo(G.look);
-  else if (f) flyTo('f' + f.id);
+  if (G.look) visit(G.look);
+  else if (f) visit('f' + f.id);
   else if (here) visit(here.id);
   else flyOut();
 };

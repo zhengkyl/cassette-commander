@@ -95,7 +95,7 @@ const empty = (page: Page) =>
 
 test('following a planet, turning and coming closer never move it on screen', async () => {
   const { page, frames } = await open();
-  await page.evaluate(() => game.goTo(game.onBody('p0-1'), 1));
+  await page.evaluate(() => game.goTo({ b: 'p0-1', p: [0, 0, 0] }, 1));
   await frames();
   const start = await spotAt(page, 'p0-1');
   await page.mouse.move(start[0], start[1]);
@@ -107,12 +107,12 @@ test('following a planet, turning and coming closer never move it on screen', as
   await page.evaluate(() => game.turn(140, 60));
   await frames();
   near(await spotAt(page, 'p0-1'), start, 0.01, 'after turning');
-  assert.ok(await page.evaluate(() => game.cam.at.fix));
+  assert.equal(await page.evaluate(() => game.followed()), 'p0-1');
 });
 
-test('going out in a system ends with all of it in view, and its star in the middle', async () => {
+test('going out ends with all of the system in view, then the cluster, then the galaxy, each in the middle', async () => {
   const { page, frames } = await open();
-  await page.evaluate(() => game.goTo(game.onBody('p0-3'), 0.3));
+  await page.evaluate(() => game.goTo({ b: 'p0-3', p: [0, 0, 0] }, 0.3));
   await frames();
   await page.mouse.move(300, 300);
   for (let i = 0; i < 12 && (await page.evaluate(() => game.cam.d < game.WHOLE)); i++) {
@@ -120,7 +120,15 @@ test('going out in a system ends with all of it in view, and its star in the mid
     await frames();
   }
   near(await spotAt(page, 's0'), await page.evaluate(() => [game.cx, game.cy]), 1, 'the star');
-  assert.ok(!(await page.evaluate(() => game.cam.at.fix)));
+  assert.equal(await page.evaluate(() => game.followed()), null);
+  // and then the cluster, and the galaxy
+  for (const [whole, middle] of [[62, 'g0'], [36000, null]] as const) {
+    for (let i = 0; i < 40 && (await page.evaluate((d) => game.cam.d < d, whole)); i++) {
+      await page.mouse.wheel(0, 240);
+      await frames();
+    }
+    near(await page.evaluate((b) => game.see(b ? game.place(b)! : game.MIDDLE)!.slice(0, 2), middle), await page.evaluate(() => [game.cx, game.cy]), 1, String(middle));
+  }
 });
 
 test('in a system a drag turns around the selection too, and the grid is there', async () => {
@@ -205,7 +213,7 @@ test('coming closer in a system never leaves it, whatever is behind the pointer'
   }
 });
 
-test('a drag turns around the selection, wherever it is on screen, and so does the wheel over nothing', async () => {
+test('a drag turns around the selection, wherever it is on screen', async () => {
   const { page, frames } = await open();
   const star = await page.evaluate(
     () =>
@@ -232,10 +240,85 @@ test('a drag turns around the selection, wherever it is on screen, and so does t
   await page.mouse.up();
   await frames();
   near(await spotAt(page, star.b), start, 0.5, 'after a drag');
-  await page.mouse.move(...((await empty(page)) as [number, number]));
-  await page.mouse.wheel(0, -300);
+});
+
+test('the wheel goes to the star nearest to the pointer, whatever is selected', async () => {
+  const { page, frames } = await open();
+  for (const look of ['s1', null]) {
+    await page.evaluate((id) => {
+      game.look(id);
+      game.goTo({ b: 'g0', p: [0, 0, 0] }, game.FAR, true);
+    }, look);
+    await frames();
+    const [x, y] = await spotAt(page, 's5');
+    await page.mouse.move(x - 30, y + 25);
+    for (let i = 0; i < 12; i++) {
+      await page.mouse.wheel(0, -100);
+      await frames();
+    }
+    assert.equal(await page.evaluate(() => game.home().s?.id), 's5');
+    near(await spotAt(page, 's5'), [x - 30, y + 25], 4, 's5');
+    // all the way in, the star does not fill the screen
+    for (let i = 0; i < 30; i++) {
+      await page.mouse.wheel(0, -100);
+      await frames();
+    }
+    const r = await page.evaluate(() => game.bodies.find((q) => q.b === 's5')!.r);
+    assert.ok(r > 100 && r < 170, `${r} pixels`);
+  }
+});
+
+test('zooming in on a planet follows it, and panning away or going out ends that', async () => {
+  const { page, frames } = await open();
+  const start = async () => {
+    await page.evaluate(() => game.goTo({ b: 's4', p: [0, 0, 0] }, game.WHOLE, true));
+    await frames();
+    assert.equal(await page.evaluate(() => game.followed()), null);
+    const [x, y] = await spotAt(page, 'p4-7');
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, -240);
+    await frames();
+    assert.equal(await page.evaluate(() => game.followed()), 'p4-7');
+  };
+  await start();
+  await page.evaluate(() => game.look('p4-1'));
+  assert.equal(await page.evaluate(() => game.followed()), 'p4-7');
+  await page.evaluate(() => game.pan(50, 0));
+  assert.equal(await page.evaluate(() => game.followed()), null);
+  await start();
+  for (let i = 0; i < 3; i++) {
+    await page.mouse.wheel(0, 240);
+    await frames();
+  }
+  assert.equal(await page.evaluate(() => game.followed()), null);
+});
+
+test('with a fleet selected clicks only give orders, and a double-click goes nowhere but to your own', async () => {
+  const { page, frames } = await open();
+  await page.evaluate(() => {
+    game.goTo({ b: 's0', p: [0, 0, 0] }, game.WHOLE, true);
+    game.pick(game.living('us').find((f) => f.in.world?.id.startsWith('p0'))!);
+  });
   await frames();
-  near(await spotAt(page, star.b), start, 0.5, 'after the wheel');
+  const d = await page.evaluate(() => game.cam.d),
+    [x, y] = await spotAt(page, 'p0-8');
+  await page.mouse.dblclick(x, y);
+  await frames();
+  assert.equal(await page.evaluate(() => game.cam.d), d);
+  assert.equal(await page.evaluate(() => game.followed()), null);
+  assert.ok(await page.evaluate(() => game.making()));
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await frames();
+  const [id, fx, fy] = await page.evaluate(() => {
+    const q = game.bodies.find((q) => q.f?.side === 'us')!;
+    return [q.b, q.x, q.y] as const;
+  });
+  await page.mouse.dblclick(fx, fy);
+  await frames();
+  assert.equal(await page.evaluate(() => game.followed()), id);
+  assert.ok(await page.evaluate((id) => game.G.sel.includes(Number(id.slice(1))), id));
 });
 
 test('with nothing selected the origin is the middle of where you are, or of the screen', async () => {
@@ -244,11 +327,13 @@ test('with nothing selected the origin is the middle of where you are, or of the
   assert.deepEqual((await origin()).p, [0, 0, 0]);
   await page.evaluate(() => game.visit('s0'));
   await frames();
-  assert.equal((await origin()).b, 's0');
+  const middle = await page.evaluate(() => [game.cx, game.cy]),
+    seen = () => page.evaluate(() => game.see(game.spotOf(game.origin()))!);
+  near(await seen(), middle, 1, 'the origin at a star');
   // something selected out of sight counts as nothing selected
   await page.evaluate(() => (game.G.look = 's9'));
   assert.ok(!(await page.evaluate(() => game.onScreen(game.see(game.STARS[9].at)))));
-  assert.equal((await origin()).b, 's0');
+  near(await seen(), middle, 1, 'the origin with the selection out of sight');
   await page.evaluate(() => {
     game.G.look = null;
     game.visit('p0-1');
@@ -266,8 +351,7 @@ test('with nothing selected the origin is the middle of where you are, or of the
       const { at, n } = game.STARS[0];
       return { q: game.see(p)!, high: p.reduce((sum, x, i) => sum + (x - at[i]) * n[i], 0) };
     }, spot);
-  const spot = await page.evaluate(() => game.spotOf(game.origin())),
-    middle = await page.evaluate(() => [game.cx, game.cy]);
+  const spot = await page.evaluate(() => game.spotOf(game.origin()));
   near((await at()).q, middle, 1, 'the origin');
   assert.ok(Math.abs((await at()).high) < 1e-6, 'it is off the grid');
   await page.evaluate(() => game.turn(80, 30));
@@ -275,7 +359,7 @@ test('with nothing selected the origin is the middle of where you are, or of the
   near((await at()).q, middle, 1, 'the origin after turning');
 });
 
-test('the wheel keeps what is under the pointer there', async () => {
+test('coming closer keeps what is under the pointer there', async () => {
   const { page, frames } = await open();
   await page.evaluate(() => game.pan(30, 10));
   await frames();
@@ -287,7 +371,7 @@ test('the wheel keeps what is under the pointer there', async () => {
     return all.sort((a, b) => a.q[3] - b.q[3])[0];
   });
   await page.mouse.move(star.q[0], star.q[1]);
-  for (const wheel of [-200, -200, -200, 300, 300]) {
+  for (const wheel of [-200, -200, -200]) {
     await page.mouse.wheel(0, wheel);
     await frames();
     const now = await page.evaluate((id) => game.see((game.BODY[id] as import('../src/war/galaxy.ts').Star).at)!.slice(0, 2), star.id);
@@ -316,31 +400,10 @@ test('the ball shows for a drag or a hold, but not for a click', async () => {
   await page.mouse.up();
 });
 
-test('with nothing selected, the wheel over nothing zooms on the spot the pointer is on', async () => {
-  const { page, frames } = await open();
-  const [x, y] = await empty(page);
-  const spot = () =>
-    page.evaluate(([x, y]) => {
-      const { cx, cy, F } = game,
-        m = game.cam.d / F;
-      return [0, 1, 2].map((i) => game.eye[i] + game.R[i] * (x - cx) * m + game.U[i] * (cy - y) * m);
-    }, [x, y]);
-  const start = await spot(),
-    d = await page.evaluate(() => game.cam.d);
-  await page.mouse.move(x, y);
-  for (const wheel of [-240, 240]) {
-    await page.mouse.wheel(0, wheel);
-    await frames();
-    const at = await page.evaluate((p) => game.see(p as [number, number, number])!, start);
-    near(at, [x, y], 0.5, 'the spot under the pointer');
-  }
-  assert.ok(Math.abs((await page.evaluate(() => game.cam.d)) - d) < 1e-6);
-});
-
 test('the horizon levels to a system, or stays with the cluster', async () => {
   const { page, frames } = await open();
   const up = () => page.evaluate(() => game.cam.n);
-  await page.evaluate(() => game.goTo(game.onBody('s0'), 2));
+  await page.evaluate(() => game.goTo({ b: 's0', p: [0, 0, 0] }, 2));
   await frames();
   const star = await page.evaluate(() => game.STARS[0].n);
   (await up()).forEach((x, i) => assert.ok(Math.abs(x - star[i]) < 1e-3));
@@ -426,22 +489,22 @@ test('F with nothing selected centers the planet, system, cluster or galaxy you 
   }
 });
 
-test('a click never moves the view, but selecting something else ends following', async () => {
+test('a click never moves the view, and deselecting goes on following', async () => {
   const { page, frames } = await open();
   for (const button of ['left', 'right'] as const) {
     await page.evaluate(() => {
-      game.goTo(game.onBody('p1-3'), 0.05);
+      game.goTo({ b: 'p1-3', p: [0, 0, 0] }, 0.05);
       [game.G.look, game.G.sel] = ['p1-3', []];
     });
     await frames();
-    const look = () => page.evaluate(() => ({ eye: game.eye, d: game.cam.d, fix: !!game.cam.at.fix, look: game.G.look })),
+    const look = () => page.evaluate(() => ({ eye: game.eye, d: game.cam.d, b: game.followed(), look: game.G.look })),
       before = await look();
-    assert.ok(before.fix);
+    assert.equal(before.b, 'p1-3');
     const at = button === 'right' ? await spotAt(page, 'p1-3') : await empty(page);
     await page.mouse.click(at[0], at[1], { button });
     await frames();
     const now = await look();
-    assert.deepEqual([now.fix, now.look, now.d], [false, null, before.d]);
+    assert.deepEqual([now.b, now.look, now.d], ['p1-3', null, before.d]);
     near(now.eye, before.eye, 1e-9, 'the view');
   }
 });
