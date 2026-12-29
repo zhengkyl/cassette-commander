@@ -1093,19 +1093,21 @@ const systemView = () => {
     ink('#fff', 1.2, bright);
     if (big < px(7)) stamp('gate', x, y, px(6), { full: false });
     else {
-      // the light pushes the sails back at the corners
-      const at = (n, r) => add(add(add(d.pos, up, Math.cos(n) * r), side, Math.sin(n) * r), d.way, 2.5 * Math.max(0, (r - RING) / SAIL) ** 2),
-        rim = (r, by) => Array.from({ length: 37 }, (_, i) => see(add(at((i / 36) * TAU, r), d.way, by)));
-      for (const by of [-0.4, 0.4]) trace(rim(RING, by));
+      // four straight spars hold the sails, and between them the light pushes the cloth away from the star
+      const at = (n, r) => add(add(d.pos, up, Math.cos(n) * r), side, Math.sin(n) * r),
+        corner = SAIL * Math.SQRT2,
+        many = (n, point) => Array.from({ length: n + 1 }, (_, i) => see(point(i / n)));
+      for (const by of [-0.4, 0.4]) trace(many(36, (s) => add(at(s * TAU, RING), d.way, by)));
       for (let i = 0; i < 12; i++) line(...[-0.4, 0.4].map((by) => see(add(at((i / 12) * TAU, RING), d.way, by))));
       for (let i = 0; i < 4; i++) {
-        const [n, m] = [i, i + 1].map((j) => (j / 4) * TAU + TAU / 8);
-        trace(Array.from({ length: 9 }, (_, j) => see(at(n, RING + ((SAIL * Math.SQRT2 - RING) * j) / 8))));
+        const [n, m] = [i, i + 1].map((j) => (j / 4) * TAU + TAU / 8),
+          cloth = (r, s) => add(mix(at(n, r * corner), at(m, r * corner), s), d.way, 14 * r * s * (1 - s));
+        ink('#fff', 1.2, bright);
+        line(see(at(n, RING)), see(at(n, corner)));
+        trace(many(12, (s) => cloth(1, s)));
         ink('#fff', 1, 0.5 * bright);
-        for (const r of [0.4, 0.55, 0.7, 0.85, 1]) {
-          if (r === 1) ink('#fff', 1.2, bright);
-          line(...[n, m].map((n) => see(at(n + (n === m ? -0.06 : 0.06), r * SAIL * Math.SQRT2))));
-        }
+        for (const r of [0.4, 0.55, 0.7, 0.85]) trace(many(12, (s) => cloth(r, s)));
+        for (const s of [0.25, 0.5, 0.75]) trace(many(2, (r) => cloth(0.4 + 0.6 * r, s)));
       }
     }
     const r = Math.max(px(9), big);
