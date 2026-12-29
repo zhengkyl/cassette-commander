@@ -5,7 +5,7 @@ import test from 'node:test';
 import { apart, len } from '../src/maths.ts';
 import { CREATURES, linksOf, starsOf } from '../src/war/creatures.ts';
 import { linked, senders } from '../src/war/crews.ts';
-import { GATE, PLANETS, STARS, type Side, wayTo } from '../src/war/galaxy.ts';
+import { GATE, outOf, PLANETS, STARS, type Side, wayTo } from '../src/war/galaxy.ts';
 import { jumps, SECTORS } from '../src/war/milkyway.ts';
 import { type Fleet, isField, lost, owner, type World } from '../src/war/space.ts';
 import { dispatch, fought, passage, travel } from '../src/war/systems.ts';
@@ -229,6 +229,21 @@ test('holding two thirds of the planets ends the war', () => {
     step(0.01);
     assert.equal(G.over, over);
   }
+});
+
+test('planets go round in every system, also where nothing goes on', () => {
+  war();
+  run(24 * 5);
+  for (const sys of G.systems)
+    for (const b of sys.worlds) assert.ok(apart(outOf(STARS[sys.star], b.pos), place(b.id)!) < 1e-9, b.id);
+});
+
+test('every hour of the war is passed once', () => {
+  war();
+  const [sys] = G.systems,
+    { due } = sys;
+  run(24);
+  assert.ok(Math.abs(sys.due - due - 24) < 1e-6, `${sys.due - due} hours`);
 });
 
 test('a war can be saved, and goes on the same way', () => {

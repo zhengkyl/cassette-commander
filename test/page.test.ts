@@ -16,6 +16,7 @@ type Game = typeof import('../src/view/camera.ts') &
   typeof import('../src/ui/drag.ts') &
   typeof import('../src/ui/orders.ts') &
   typeof import('../src/ui/selection.ts') &
+  typeof import('../src/war/time.ts') &
   typeof import('../src/war/war.ts');
 declare const game: Game;
 const MODULES = [
@@ -31,6 +32,7 @@ const MODULES = [
   'settings',
   'ui/clock',
   'ui/selection',
+  'war/time',
 ].map((m) => `/src/${m}.ts`);
 
 let browser: Browser, server: ViteDevServer, site: PreviewServer;
@@ -161,6 +163,23 @@ test('time runs in one step for each zoom level, and does not flicker between tw
   });
   assert.deepEqual(seen.steps, [1, 8, 32, 8, 1]);
   assert.deepEqual(seen.edge, [32, 32, 32, 8, 8, 8]);
+});
+
+test('coming closer to a planet ends up at it, whoever holds it', async () => {
+  const { page, frames } = await open();
+  await page.evaluate(() => game.step(200));
+  for (const [star, planet] of [['s1', 'p1-4'], ['s5', 'p5-0'], ['s6', 'p6-2'], ['s12', 'p12-2']]) {
+    await page.evaluate((id) => game.goTo({ b: id, p: [0, 0, 0] }, game.WHOLE, true), star);
+    await frames();
+    const [x, y] = await spotAt(page, planet);
+    await page.mouse.move(x, y);
+    for (let i = 0; i < 24; i++) {
+      await page.mouse.wheel(0, -100);
+      await frames();
+    }
+    near(await spotAt(page, planet), [x, y], 5, planet);
+    assert.ok(await page.evaluate(() => game.close() > 0.5), `${planet} up close`);
+  }
 });
 
 test('coming closer in a system never leaves it, whatever is behind the pointer', async () => {

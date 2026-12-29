@@ -108,9 +108,8 @@ const plot = (z: Field, side: Side) => {
   }
 };
 
-// a moment for the fleets of a space. Whoever is being followed moves first
+// a moment for the fleets of a space, which ends at its time. Whoever is being followed moves first
 export const fly = (z: Space, dt: number) => {
-  z.t += dt;
   const depth = (f: Fleet, n = 0): number => (f.with?.to.kind === 'fleet' && n < 6 ? depth(f.with.to, n + 1) + 1 : 0);
   for (const f of [...z.fleets].sort((a, b) => depth(a) - depth(b))) move(f, dt);
   for (const f of z.fleets) settleShips(f, dt);
@@ -122,7 +121,7 @@ export const fight = (z: Field, dt: number) => {
     z.plotted[side] = 0;
     plot(z, side);
   }
-  for (const m of z.moons) m.pos = bodyAt(m, z.t + dt);
+  for (const m of z.moons) m.pos = bodyAt(m, z.t);
   fly(z, dt);
   for (const f of [...z.fleets]) shoot(z, f, dt);
   if (z.core) guns(z, z.core, dt);
