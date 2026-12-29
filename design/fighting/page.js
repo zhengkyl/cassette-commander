@@ -208,7 +208,7 @@
   };
 
   const restart = () => {
-    view.begin(on.start, +$('count').value);
+    view.begin(on.start, +$('count').value, +$('slant').value);
     chosen = new Set(view.deep ? [] : view.leads().slice(0, 1));
     frame();
     bars();
@@ -220,7 +220,7 @@
     $('sheet').hidden = !!page.view;
     $('field').hidden = !page.view;
     $('jump').value = page.id;
-    $('count').hidden = !page.start;
+    $('count').hidden = $('slant').hidden = !page.start;
     for (const a of $('list').querySelectorAll('a')) a.toggleAttribute('aria-current', a.hash === '#' + page.id);
     Object.assign(eye, { mark: 1, word: 1 });
     if (!page.view) return sheet.show();
@@ -234,8 +234,9 @@
     $('jump').append(new Option(i.name, i.id));
   }
   for (let n = FEWEST; n <= NAMES.length; n++) $('count').append(new Option(`${n} planets`, n, n === 6, n === 6));
-  $('count').onchange = () => {
-    $('count').blur();
+  for (const by of SLANTS) $('slant').append(new Option(by ? `Orbits tilt up to ${by}°` : 'Flat orbits', by, by === 7, by === 7));
+  $('count').onchange = $('slant').onchange = (e) => {
+    e.target.blur();
     restart();
   };
   $('jump').onchange = () => (location.hash = $('jump').value);

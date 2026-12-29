@@ -51,15 +51,24 @@ const fleetTo = (to) => !!to.ships,
   friendly = (f, to) => !!to.core && to.own === f.side,
   gone = (to) => fleetTo(to) && !B.fleets.includes(to),
   spin = (pull, R) => Math.sqrt(pull / Math.max(R, 1) ** 3);
+// the plane of an orbit. It crosses the level at the angle `node` and leans by an angle, so that the half of it from there on
+// is above the level, and the other half below
+const orbit = (node, by) => {
+    const u = flat(node),
+      v = add(mul(flat(node + TAU / 4), Math.cos(by)), [0, 0, Math.sin(by)]);
+    return { u, v, n: cross(u, v) };
+  },
+  EVEN = orbit(0, 0),
+  along = ({ u, v }, a) => add(mul(u, Math.cos(a)), v, Math.sin(a));
 const bodyAt = (p, t) => {
   if (p.core) return [0, 0, 0];
-  if (!p.adrift) return mul(flat(p.a + p.turn * t), p.R);
+  if (!p.adrift) return mul(along(p.on, p.a + p.turn * t), p.R);
   const R = len(p.pos),
     u = unit(p.pos),
     a = spin(B.pull, R) * (t - B.t);
   return add(mul(u, Math.cos(a) * R), square(u, p.v), Math.sin(a) * R);
 };
-const bodySpeed = (p) => (p.core ? [0, 0, 0] : p.adrift ? p.v : mul(cross([0, 0, 1], p.pos), p.turn));
+const bodySpeed = (p) => (p.core ? [0, 0, 0] : p.adrift ? p.v : mul(cross(p.on.n, p.pos), p.turn));
 
 // ---------- circling the middle, on a ring that can lean any way
 const ringFor = (rel, v) => {
@@ -85,7 +94,7 @@ const track = (o, n, deep = 0) => {
   if (o.link) return every((i) => middle(o, B.t + i * B.tick));
   if (!fleetTo(o)) return every(() => o.pos);
   // round a ring, from where it is on it after `from` ticks
-  const along = (ring, rel, from = 0) => {
+  const round = (ring, rel, from = 0) => {
     const u = square(ring.n, rel),
       side = cross(ring.n, u);
     return (i) => {
@@ -93,7 +102,7 @@ const track = (o, n, deep = 0) => {
       return add(mul(u, Math.cos(a) * ring.R), side, Math.sin(a) * ring.R);
     };
   };
-  if (o.ring) return every(along(o.ring, o.pos));
+  if (o.ring) return every(round(o.ring, o.pos));
   if (deep > 6) return every(() => o.pos);
   if (o.with) return track(o.with.to, n, deep + 1).map((p) => add(p, o.with.d, gap(o.with.to)));
   const { plan } = o,
@@ -104,7 +113,7 @@ const track = (o, n, deep = 0) => {
     const then = track(plan.to, n, deep + 1);
     return every((i) => (i <= left ? onCourse(plan, now + i).p : add(then[i], plan.dir, gap(plan.to))));
   }
-  const then = along(ringFor(plan.path[last], plan.vel[last]), plan.path[last], left);
+  const then = round(ringFor(plan.path[last], plan.vel[last]), plan.path[last], left);
   return every((i) => (i <= left ? onCourse(plan, now + i).p : then(i)));
 };
 
@@ -216,7 +225,7 @@ const clear = (path, to) => {
   const bodies = B.bodies.filter((q) => q !== to && q !== to.plan?.to && apart(path[0], bodyAt(q, B.t)) > B.room * 2.5);
   return path.every((p, i) => {
     const r = len(p);
-    return r > B.inner && r < B.outer && bodies.every((q) => Math.abs(p[2] - q.pos[2]) > B.room || apart(p, bodyAt(q, B.t + i * B.tick)) > B.room);
+    return r > B.inner && r < B.outer && bodies.every((q) => apart(p, bodyAt(q, B.t + i * B.tick)) > B.room);
   });
 };
 // the quickest course to one side of something that the engines can manage. `was` is the course shown a moment ago,

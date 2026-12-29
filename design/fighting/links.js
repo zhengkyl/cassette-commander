@@ -33,19 +33,32 @@ const worlds = () => SYS.bodies.filter((b) => !b.adrift),
     const way = unit(sub(bodyAt(q, t), bodyAt(b, t)));
     return [...foesIn(b.field, side).map((f) => unit(f.pos)), ...(siege?.b === b ? siege.dirs : [])].some((d) => between(d, way) < COVER);
   };
-// when two planets get near enough to each other or too far apart, in seconds from now. Seen from the slower one, the other
-// goes round it evenly, and they are near each other for the same part of every round
+// when two planets get near enough to each other or too far apart, in seconds from now. That goes by the angle between them,
+// which is looked at every so often, and then closely between two looks where it is near once and not the other time
 const flips = (l, most) => {
   const { a, b } = l,
     near = (a.R ** 2 + b.R ** 2 - SYS.reach ** 2) / (2 * a.R * b.R);
   if (Math.abs(near) >= 1) return [];
-  const part = Math.acos(near),
-    turn = a.turn - b.turn,
-    now = (a.a - b.a + turn * SYS.t) * Math.sign(turn),
-    round = (x) => ((x % TAU) + TAU) % TAU,
+  const [uu, uv, vu, vv] = ['u', 'v'].flatMap((x) => ['u', 'v'].map((y) => dot(a.on[x], b.on[y]))),
+    close = (t) => {
+      const [p, q] = [a, b].map((o) => o.a + o.turn * (SYS.t + t));
+      return Math.cos(p) * (uu * Math.cos(q) + uv * Math.sin(q)) + Math.sin(p) * (vu * Math.cos(q) + vv * Math.sin(q)) > near;
+    },
+    step = TAU / 24 / (Math.abs(a.turn) + Math.abs(b.turn)),
     at = [];
-  for (const side of [part, -part]) for (let x = round(side - now) / Math.abs(turn); x < most; x += TAU / Math.abs(turn)) at.push(x);
-  return at.sort((x, y) => x - y);
+  for (let t = 0, was = close(0); t < most; t += step) {
+    const now = close(t + step);
+    if (now !== was) {
+      let [from, end] = [t, t + step];
+      for (let i = 0; i < 24; i++) {
+        const half = (from + end) / 2;
+        close(half) === was ? (from = half) : (end = half);
+      }
+      if (end < most) at.push(end);
+    }
+    was = now;
+  }
+  return at;
 };
 // the stretches of time that two planets are near each other, in the seconds to come: [from, to] each
 const spans = (l, most) => {

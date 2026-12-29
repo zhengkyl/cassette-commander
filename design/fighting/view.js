@@ -40,12 +40,12 @@ const unturn = ([a, u, d]) => {
     [c, s] = [Math.cos(eye.yaw), Math.sin(eye.yaw)];
   return [a * c + b * s, b * c - a * s, u * Math.cos(eye.tilt) - d * Math.sin(eye.tilt)];
 };
-// the point of the level ground under a place on the screen, or null above the horizon
-const ground = (x, y) => {
+// the point of the ground at a height that is under a place on the screen, or null above the horizon
+const ground = (x, y, level = 0) => {
   const s = eye.size * eye.near,
     from = unturn([0, 0, -off()]),
     to = unturn([(x - eye.wide / 2 - eye.slide[0]) / s, (eye.high / 2 + eye.slide[1] - y) / s, 0]),
-    k = (-eye.mid[2] - from[2]) / (to[2] - from[2]);
+    k = (level - eye.mid[2] - from[2]) / (to[2] - from[2]);
   return k > 0 ? add(add(from, sub(to, from), k), eye.mid) : null;
 };
 const fit = (points) => {
@@ -107,11 +107,12 @@ const strands = (lines) => {
   }
   trace(out);
 };
-// a ring lying level round the middle. It gets as many points as it takes to look round, and to go through what is on it
-const hoop = (r) => {
-  const at = (a) => turn([Math.cos(a) * r, Math.sin(a) * r, 0]),
+// a part of an orbit round the middle, from one angle to another. It gets as many points as it takes to look round, and to go through what is on it
+const hoop = ({ R, on }, start = 0, end = TAU) => {
+  const at = (a) => turn(mul(along(on, a), R)),
+    part = (i) => start + ((end - start) * i) / 48,
     seen = (q) => q[2] > off() * -0.95,
-    points = [at(0)];
+    points = [at(start)];
   const split = (a, p, b, q, deep) => {
     const m = (a + b) / 2,
       o = at(m),
@@ -129,7 +130,7 @@ const hoop = (r) => {
     }
     points.push(q);
   };
-  for (let i = 0; i < 48; i++) split((i / 48) * TAU, points.at(-1), ((i + 1) / 48) * TAU, at(((i + 1) / 48) * TAU), 12);
+  for (let i = 0; i < 48; i++) split(part(i), points.at(-1), part(i + 1), at(part(i + 1)), 12);
   strands([points]);
 };
 

@@ -11,6 +11,9 @@ const RIM = 620, // how far out the map goes
   // where they start, but the last one is always near where a fleet comes in
   ANGLES = [2.6, 4.1, 2.2, 5.5, 0.1, 3.4, 1.4, 4.8, 2.9, 6, 4.4],
   MOONS = [[], [[9, 1]], [], [[7.5, 2], [11, 4]], [[8, 5]]],
+  // the most that an orbit leans, in degrees, and how much of that each planet has
+  SLANTS = [0, 7, 15, 30],
+  LEANS = [1, 0.5, 0.8, 0.6, 0.9, 0.7],
   // the planets of a system. Each is so many times as far out as the one before, with a wide gap in the middle if there
   // are enough of them. Crews get a bit further than the first two are ever apart, and the last planet is just too far out for them
   layout = (count) => {
@@ -24,7 +27,7 @@ const RIM = 620, // how far out the map goes
       reach: reach(times),
       planets: NAMES.slice(0, count).map((name, i) => {
         const last = i === count - 1;
-        return { name, R: last ? LAST : out(times, i), a: last ? 0.55 : ANGLES[i], level: i ? (i % 4 === 3 && !last ? 2 : 1) : 0, moons: last ? [] : MOONS[i % 5], axis: tilted(1 + i * 1.6, 0.5 + ((i * 3) % 5) * 0.16) };
+        return { name, node: last ? ARRIVE - 0.2 : i * 2.4, lean: LEANS[i % LEANS.length], R: last ? LAST : out(times, i), a: last ? 0.55 : ANGLES[i], level: i ? (i % 4 === 3 && !last ? 2 : 1) : 0, moons: last ? [] : MOONS[i % 5], axis: tilted(1 + i * 1.6, 0.5 + ((i * 3) % 5) * 0.16) };
       }),
     };
   },
@@ -60,7 +63,7 @@ const RIM = 620, // how far out the map goes
 const TEMPO = 6;
 let SYS; // the space of the whole system. Its bodies are the planets, and any fight in the open
 
-const openSystem = (size, { own, at }, count = 6) => {
+const openSystem = (size, { own, at }, count = 6, slant = 0) => {
   const { k } = size,
     { planets, reach } = layout(count),
     owners = planets.map((_, i) => own(i, count));
@@ -68,12 +71,12 @@ const openSystem = (size, { own, at }, count = 6) => {
   B = SYS = space({ star: true, size, pull: (0.084 / size.pace) ** 2 * (planets[0].R * k) ** 3, inner: 14 * k, outer: (RIM + 90) * k, lane: [22 * k, RIM * k], thrust: 0.47, crews: [], lost: [], swoop: 4 * Math.sqrt(k), tick: 0.6 * Math.sqrt(k), room: 18, due: 0, turned: 0, own: owners, reach: reach * k, crew: (CREW * count) / 6 });
   planets.forEach((p, i) => {
     const R = p.R * k,
-      planet = { name: p.name, body: true, a: p.a, R, turn: spin(SYS.pull, R), pull: 0 };
+      planet = { name: p.name, body: true, a: p.a - p.node, on: orbit(p.node, (p.lean * slant * TAU) / 360), R, turn: spin(SYS.pull, R), pull: 0 };
     planet.pos = bodyAt(planet, 0);
     planet.field = battlefield({
       planet,
       core: { core: true, body: true, name: p.name, pos: [0, 0, 0], v: [0, 0, 0], own: owners[i], level: p.level, axis: p.axis, hp: owners[i] ? GUNS[p.level].hp : 0, hold: 0, cd: 0 },
-      bodies: p.moons.map(([R, a]) => ({ body: true, moon: true, R, a, turn: spin(14, R), pull: 1.5, pos: mul(flat(a), R) })),
+      bodies: p.moons.map(([R, a]) => ({ body: true, moon: true, R, a, on: EVEN, turn: spin(14, R), pull: 1.5, pos: mul(flat(a), R) })),
       due: 0,
       turn: 0,
     });
