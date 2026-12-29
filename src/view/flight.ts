@@ -12,6 +12,7 @@ import {
   lookAt,
   mapped,
   OUT,
+  selected,
   setFlight,
   spotOf,
   stopPush,
@@ -25,6 +26,7 @@ export const goTo = (at: Anchor, d: number, quick?: boolean, facing?: Vec) => {
     far = len(sub(eye, spotOf(at))),
     l0 = Math.log(cam.d),
     l1 = Math.log(d);
+  if (at.b !== selected()?.b) cam.centered = false;
   cam.at = at;
   stopPush();
   redraw();
@@ -71,7 +73,7 @@ const tilted = (down: number) => {
   return unit([x, y, -down]);
 };
 
-// go to a place, and follow it if it moves. Off the map, a place is seen from the side again
+// go to a place, and go along with it if it moves. Off the map, a place is seen from the side again
 const beside = (id: string) => (sectorOf(id) ? FAR : id[0] === 's' ? WHOLE : besideIt());
 export const visit = (id: string) => goTo({ b: id, p: [0, 0, 0] }, beside(id), false, mapped() ? tilted(0.45) : undefined);
 

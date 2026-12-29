@@ -4,8 +4,9 @@ import { fill, TEXT } from '../text.ts';
 import { ball, showLevel } from './ball.ts';
 import { lights, showSpeed } from './clock.ts';
 import { doing } from './orders.ts';
+import { center } from './selection.ts';
 import { showOrder } from './sentence.ts';
-import { close, home, mapped } from '../view/camera.ts';
+import { cam, close, home, mapped } from '../view/camera.ts';
 import { flyMap, flyOut, visit } from '../view/flight.ts';
 import { cv, redraw } from '../view/stage.ts';
 import { SHAPES } from '../war/fleets.ts';
@@ -59,7 +60,7 @@ const panel = () => {
   rows.flatMap((r) => r[1]).forEach((h, i) => bars[i].style.setProperty('--h', Math.round(h * 100) + '%'));
   acts(foe ? [] : l);
 };
-// what you can do with the fleets selected, apart from sending them
+// what you can do with what is selected, apart from sending it
 interface Act {
   name: string;
   on?: boolean;
@@ -68,6 +69,7 @@ interface Act {
 const acts = (l: Fleet[]) => {
   const z = close() > 0.5 && home().p?.field,
     list: Act[] = [
+      { name: T.center, on: !!cam.centered, set: () => center(!cam.centered) },
       ...(l.length && l.every((f) => isField(f.in) && f.in === z)
         ? (Object.keys(SHAPES) as Shape[]).map((k) => ({
             name: TEXT.fleets.shapes[k],
@@ -127,6 +129,9 @@ export const hud = () => {
     $('c' + i).hidden = !at;
     if (at) put($('c' + i), '/ ' + at.name);
   });
+  // and what there is to say about it, unless that is selected and says so already
+  const here = p ?? s;
+  put($('here'), here && here.id !== G.look ? about(here.id)[1] : '');
   $('fight').hidden = !fight;
   if (fight) put($('fight'), fill(TEXT.places.battle, { place: fullName(fight) }));
   $('flat').hidden = !!g;

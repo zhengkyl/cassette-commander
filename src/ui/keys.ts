@@ -5,21 +5,21 @@ import { setDrag } from './drag.ts';
 import { hud } from './hud.ts';
 import { show } from './menus.ts';
 import { send, undo } from './orders.ts';
-import { flyChosen, groups, look, nextFleet, pick } from './selection.ts';
+import { goThere, groups, look, nextFleet, pick, switchCenter } from './selection.ts';
 import { roll, turn, zoom } from '../view/camera.ts';
 import { back, flyMap } from '../view/flight.ts';
 import { remeasure } from '../view/labels.ts';
 import { cv, size } from '../view/stage.ts';
 import { G } from '../war/war.ts';
 
-const KEYS: Record<string, () => void> = {
+const KEYS: Record<string, (shift: boolean) => void> = {
   ' ': () => pause(!G.paused),
   Tab: nextFleet,
   Enter: () => {
     send();
     hud();
   },
-  f: flyChosen,
+  f: (shift) => (shift ? switchCenter() : goThere()),
   Backspace: back,
   h: nextLevel,
   m: flyMap,
@@ -51,7 +51,7 @@ addEventListener('keydown', (e) => {
   // the rest belong to the map, so that buttons and Shift+Tab still work as they do everywhere
   else if (KEYS[k] && !(k === 'Tab' && e.shiftKey) && (e.target === cv || e.target === document.body)) {
     e.preventDefault();
-    KEYS[k]();
+    KEYS[k](e.shiftKey);
   }
 });
 

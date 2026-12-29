@@ -115,6 +115,12 @@ canvas:focus-visible {
 #crumbs button.on {
   color: var(--names);
 }
+#here {
+  position: absolute;
+  top: 31px;
+  left: 16px;
+  margin: 0;
+}
 #sel {
   position: absolute;
   left: 16px;
@@ -165,10 +171,10 @@ canvas:focus-visible {
 }
 #order {
   position: absolute;
-  top: 44px;
+  top: 60px;
   left: 16px;
   width: 262px;
-  max-height: calc(100% - 330px);
+  max-height: calc(100% - 346px);
   overflow-y: auto;
   scrollbar-width: thin;
   display: grid;

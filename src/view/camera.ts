@@ -25,6 +25,7 @@ export interface Camera {
   V: Vec;
   n: Vec;
   level: Level;
+  centered?: boolean; // the selection stays in the middle, until you switch that off or move away
 }
 
 export const cam: Camera = { at: { b: null, p: [0, 0, 0] }, d: FAR, V: unit([0.53, 0.743, -0.408]), n: Z, level: 'Auto' };
@@ -94,19 +95,20 @@ export const home = (): Here => {
 // the galaxy is flat, so from straight above it works as a map. 1 there, and 0 once you tilt it or go into a sector
 export const mapped = () => ramp(80, EDGE * 1.6, cam.d) * ramp(0.93, 0.985, -cam.V[2]);
 
-// ---------- following. The view goes along with what it holds on to, and keeps its place beside it
+// ---------- what the view goes along with: whatever moves that you went to or zoomed in on, or it would slide off the screen
 const on = (b: string): Anchor => ({ b, p: [0, 0, 0] });
 const beside = (b: string, p: Vec): Anchor => ({ b, p: sub(p, place(b)!) });
-export const followed = () => (cam.at.b && 'pfc'.includes(cam.at.b[0]) && place(cam.at.b) ? cam.at.b : null);
-// a spot beside what the view follows. Right beside a planet that is always the planet, which would race away otherwise
+export const along = () => (cam.at.b && 'pfc'.includes(cam.at.b[0]) && place(cam.at.b) ? cam.at.b : null);
+// a spot beside that. Right beside a planet that is always the planet, which would race away otherwise
 const loose = (p: Vec): Anchor => {
-  const b = followed() ?? home().p?.id;
+  const b = along() ?? home().p?.id;
   return b ? beside(b, p) : { b: null, p };
 };
 export const gone = (at: Anchor) => !!at.b && !place(at.b);
-let last: Vec = [0, 0, 0]; // where the view was, for when what it follows is gone
+let last: Vec = [0, 0, 0]; // where the view was, for when what it goes along with is gone
 export const spotOf = (at: Anchor): Vec => (last = at.b ? add(place(at.b) ?? sub(last, at.p), at.p) : at.p);
 export const detach = () => {
+  cam.centered = false;
   cam.at = { b: null, p: eye };
   cam.at = loose(eye);
   fly = null;
@@ -144,20 +146,20 @@ const partOf = (s: Star, id: string) => {
   const p = place(id);
   return !!p && apart(p, s.at) < ROOM;
 };
-// what the view is about in a system: the selection if it is in reach there, or else what the view follows, or the star
+// what the view is about in a system: the selection if it is in reach there, or else what the view goes along with, or the star
 export const subject = (s: Star): string => {
   const pick = selected(),
     id = pick && markOf(pick.b!);
-  return id && partOf(s, id) && inReach(on(id)) ? id : (followed() ?? s.id);
+  return id && partOf(s, id) && inReach(on(id)) ? id : (along() ?? s.id);
 };
 
-// The selection if it is in reach, or else what the view follows, or else the middle of the screen. In a system that is always on a grid: it
+// The selection if it is in reach, or else what the view goes along with, or else the middle of the screen. In a system that is always on a grid: it
 // is the spot there on the level of what the view is about, or straight above or below the middle if the level is too far off there
 export const origin = (): Anchor => {
   if (fly) return cam.at;
   const { s } = home(),
     pick = selected(),
-    b = s ? subject(s) : pick && inReach(pick) ? pick.b : followed();
+    b = s ? subject(s) : pick && inReach(pick) ? pick.b : along();
   if (b && (b !== s?.id || G.look === b) && onScreen(see(place(b)!))) return on(b);
   if (!s) return loose(eye);
   const base = place(b!)!,
@@ -227,7 +229,7 @@ export const turn = (dx: number, dy: number, about = origin()) => {
   cam.V = unit(spin(spin(cam.V, R, pitch - to), cam.n, -dx * TURN));
   frame();
   redraw();
-  if (fly) return;
+  if (fly || cam.centered) return;
   // the origin keeps its place on screen. The horizon can lean with every step, so close in on it
   for (let i = 0; i < 3; i++) {
     eye = add(add(add(p, R, -x), U, -y), V, -z);
@@ -281,13 +283,13 @@ const aimed = (x?: number, y?: number): Anchor => {
   return near() ?? loose(underneath(x, y));
 };
 
-// Going out, the view goes back to all of the system, cluster or galaxy with its middle in the middle, wherever the pointer is. What it
-// follows moves from where it is on the screen to where it will be then
+// Going out, the view goes back to all of the system, cluster or galaxy with its middle in the middle, wherever the pointer is. What it goes
+// along with moves from where it is on the screen to where it will be then
 const goOut = (mid: Anchor, whole: number, d: number) => {
   const [was, next] = [whole / cam.d, whole / d],
     c = spotOf(mid),
     now = sub(eye, c),
-    b = followed(),
+    b = along(),
     from = b ? sub(place(b)!, c) : mul(now, 1 / (1 - 1 / was)),
     middle = mul(from, 1 - 1 / next),
     still = add(from, sub(now, from), was / next);
@@ -306,6 +308,10 @@ export const zoom = (k: number, x?: number, y?: number) => {
   redraw();
   if (fly) {
     fly.l1 = clamp(fly.l1 + Math.log(k), Math.log(CLOSEST), Math.log(farthest()));
+    return;
+  }
+  if (cam.centered) {
+    cam.d = clamp(cam.d * k, Math.min(cam.d, closest(cam.at)), farthest());
     return;
   }
   if (k > 1) {
@@ -332,7 +338,7 @@ export const zoom = (k: number, x?: number, y?: number) => {
   eye = add(p, sub(eye, p), q);
   frame();
   eye = add(add(add(p, V, cam.d - w), R, ((cx - tx) * w) / F), U, ((ty - cy) * w) / F);
-  // whatever moves is followed from then on
+  // the view goes along with whatever moves from then on
   cam.at = held.at;
   cam.at = loose(eye);
 };

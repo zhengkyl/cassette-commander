@@ -5,7 +5,7 @@ import { drag, hover, turning } from '../ui/drag.ts';
 import { setOver, think } from '../ui/orders.ts';
 import { covered } from '../ui/sentence.ts';
 import { targetAt } from '../ui/target.ts';
-import { type Anchor, cam, close, EDGE, eye, followed, gone, home, mapped, markOf, onScreen, scale, see, type Seen, selected, spotOf, V } from './camera.ts';
+import { type Anchor, cam, close, EDGE, eye, gone, home, mapped, onScreen, scale, see, type Seen, selected, spotOf, V } from './camera.ts';
 import { brackets, ink, line, loop, pen, pieces, pointTo, ring, spot } from './draw.ts';
 import { drawDust } from './dust.ts';
 import { drawField, drawLoose } from './field.ts';
@@ -55,8 +55,6 @@ export const draw = () => {
     turned = turning();
   if (G.look) drawPicked(G.look);
   if (pick && !onScreen(see(spotOf(pick)))) pointTo(spotOf(pick));
-  const goes = followed();
-  if (goes) drawFollowed(markOf(goes));
   if (turned?.about && turned.held) drawBall(turned.about, turned.held);
   labels(tags);
   if (LAY.horizon) drawHorizon();
@@ -74,21 +72,6 @@ const drawPicked = (id: string) => {
   pen(C.names, 1, 1.5);
   brackets(q[0], q[1], sizeOf(id, q[2]) + 7);
 };
-// a broken circle around whatever the view follows
-const drawFollowed = (id: string) => {
-  const q = place(id) && see(place(id)!);
-  if (!q) return;
-  const r = sizeOf(id, q[2]) + 13;
-  ink(C.ui, 1, 1.5);
-  g.beginPath();
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * TAU;
-    g.moveTo(q[0] + r * Math.cos(a - 0.45), q[1] + r * Math.sin(a - 0.45));
-    g.arc(q[0], q[1], r, a - 0.45, a + 0.45);
-  }
-  g.stroke();
-};
-
 const BALL = 40; // its radius in pixels, at every zoom level
 
 // The ball a drag rolls: its outline and axis, and the point you hold with the lines through it. They keep their place in space,
