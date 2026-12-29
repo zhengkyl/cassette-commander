@@ -55,8 +55,7 @@ const sample = (path, n = 60) =>
       j = Math.floor(at);
     return mix(path[j], path[Math.min(j + 1, path.length - 1)], at - j);
   });
-// ---------- a grid: a flat plane with two lines that cross at `from`, and only a round window onto it. That is where you look
-// at the plane, or towards `spot`.
+// ---------- a grid: a flat plane with two lines that cross at `from`, and only a round window onto it, right above or below `spot`
 const FADES = [
   [0.3, 0.95],
   [0.5, 0.72],
@@ -64,15 +63,9 @@ const FADES = [
   [0.86, 0.32],
   [1, 0.18],
 ]; // fainter towards the edge of the window
-// `size` is how wide the window is, and `far` how far it goes towards the spot, both against how far off the eye is
-const grid = (from, a, { col = COL.mesh, spot, size = 0.36, far = 0.18 } = {}) => {
-  // the middle of the view can be far above or below it
-  const way = unturn([0, 0, 1]),
-    on = Math.min(eye.far - off(), (from[2] - eye.mid[2]) / (way[2] || 1e-9)),
-    here = add(eye.mid, way, Math.max(on, -off() * 0.9)),
-    [x, y] = spot ? sub(spot, here) : [0, 0],
-    part = Math.min(1, (off() * far) / (Math.hypot(x, y) || 1)),
-    mid = [here[0] + x * part, here[1] + y * part, from[2]],
+// `size` is how wide the window is, against how far off it is
+const grid = (from, spot, a, { col = COL.mesh, size = 0.36 } = {}) => {
+  const mid = [spot[0], spot[1], from[2]],
     wide = off() + turn(mid)[2];
   if (wide <= 0) return;
   const R = wide * size,
@@ -112,6 +105,7 @@ const systemView = () => {
     slant = 0, // the most that an orbit leans
     spotOn = null, // what the view follows: a planet, a fleet, a gate or the star, or else nothing, with the star in the middle
     apartBy = [0, 0, 0], // how far the middle of the view is from it
+    focus = [0, 0, 0], // the place that the view turns round, which the grids are round too
     floor = 1, // how bright the grid at the star is, and then the ones at what the view follows or did a moment ago, by thing
     layers = new Map(),
     // {near, on, to, back, slow} the zoom it is going to. On the way in, the place `on` stays still on the screen, and `to` is what is
@@ -164,14 +158,18 @@ const systemView = () => {
 
   // the grid at a thing is only a small patch round it, for as long as the one at the star is there too. On its own it fills
   // the view. It has a color of its own, to tell it from the one at the star
-  const patch = () => ({ col: COL.patch, size: 0.36 - 0.2 * floor, far: 0.18 + 2 * floor });
+  const patch = () => ({ col: COL.patch, size: 0.36 - 0.2 * floor });
 
   // ---------- the camera
   // a fleet, or the planet that it is at
   const host = (o) => (o.ships && o.in !== SYS ? o.in.planet : o);
   const at = () => {
-    if (spotOn?.ships) spotOn = lost(spotOn) ? null : host(spotOn);
-    if (spotOn?.body && !SYS.bodies.includes(spotOn)) spotOn = null;
+    const was = spotOn;
+    if (was && (was.ships ? lost(was) : was.body && !SYS.bodies.includes(was))) {
+      // it is gone, and the view stays where that was
+      apartBy = add(was.pos, apartBy);
+      spotOn = null;
+    } else if (was?.ships) spotOn = host(was);
     return spotOn?.pos ?? [0, 0, 0];
   };
   // follow something else. That never moves the view by itself
@@ -179,6 +177,26 @@ const systemView = () => {
     const was = add(at(), apartBy);
     spotOn = what;
     apartBy = sub(was, at());
+  };
+  // What the view turns round: the thing it follows, for as long as you can see it, or else the star if that is about in the
+  // middle. With neither, it is the place in the middle of the screen on that thing's grid, or straight above or below the
+  // middle if the grid is too far off there
+  const pivot = () => {
+    const [x, y] = see(at()),
+      [across, up] = [Math.abs(x - eye.wide / 2), Math.abs(y - eye.high / 2)];
+    if (spotOn ? across < eye.wide / 2 && up < eye.high / 2 : Math.hypot(across, up) < eye.high / 4) return at();
+    const rise = at()[2] - eye.mid[2],
+      way = unturn([0, 0, 1]),
+      far = rise / (way[2] || 1e-9);
+    return Math.abs(far) < off() / 2 ? add(eye.mid, way, far) : add(eye.mid, [0, 0, rise]);
+  };
+  // that stays where it is on the screen, and is the same for as long as you hold the button
+  const turnBy = (press, yaw, tilt) => {
+    const round = add(at(), (press.round ??= sub(pivot(), at()))),
+      seen = turn(round);
+    Object.assign(eye, { yaw, tilt });
+    eye.mid = sub(round, unturn(seen));
+    apartBy = sub(eye.mid, at());
   };
   // all of it is drawn at a size that goes with the zoom, so moving the middle towards a point as much as the zoom
   // grows keeps that point exactly where it is on the screen
@@ -219,15 +237,13 @@ const systemView = () => {
       const by = close() > 0.15 && (!spotOn || spotOn === SUN) && SYS.bodies.find((b) => apart(b.pos, add(at(), apartBy)) < EDGE * 2);
       if (by) follow(by);
     }
-    // the view can go anywhere in the system
-    const mid = add(at(), apartBy);
-    if (len(mid) > SYS.outer) apartBy = sub(mul(mid, SYS.outer / len(mid)), at());
     eye.mid = add(at(), apartBy);
+    focus = pivot();
     // One grid is fixed to the star, and another goes along with what the view follows. That one only shows once the two are
     // apart. The first one fades out up close, when it is far off, or when its lines would race past something that moves
     const on = spotOn === SUN ? null : spotOn,
       part = (x) => Math.max(0, Math.min(1, x)),
-      away = 1 + Math.abs(eye.mid[2]) / Math.max(0.2, Math.abs(Math.sin(eye.tilt))) / off(),
+      away = 1 + Math.abs(focus[2]) / Math.max(0.2, Math.abs(Math.sin(eye.tilt))) / off(),
       still = !on ? 1 : Math.min(part(Math.log(7 / away) / Math.log(3)), on.gate ? 1 : part(1 - Math.log(scale()) / Math.log(4))),
       ease = (was, to) => to + (was - to) * Math.exp(-dt * 6);
     floor = ease(floor, still);
@@ -284,12 +300,15 @@ const systemView = () => {
       zoom = { near, on: () => add(base(), rel) };
     }
   };
-  // it stays at the same height, or the grid would come along
+  // it stays at the same height, or the grid would come along, and can go anywhere in the system
   const pan = (dx, dy) => {
     const s = Math.sin(eye.tilt),
       far = dy / Math.max(0.35, Math.abs(s)) / (s < 0 ? -1 : 1);
     zoom = null;
     apartBy = add(apartBy, [far * Math.sin(eye.yaw) - dx * Math.cos(eye.yaw), far * Math.cos(eye.yaw) + dx * Math.sin(eye.yaw), 0], 1 / scale());
+    const mid = add(at(), apartBy),
+      most = Math.max(SYS.outer, len(eye.mid));
+    if (len(mid) > most) apartBy = sub(mul(mid, most / len(mid)), at());
   };
   // draws, or works something out, with a battlefield's own middle as the middle
   const within = (z, act) => {
@@ -1131,8 +1150,8 @@ const systemView = () => {
       picks = !!trip && ideas === trip.ideas,
       busy = making() && ideas === trip.ideas,
       goal = place ?? (sending[0] && after(sending[0].to, sending[0].next?.to));
-    grid(SUN.pos, 0.5 * floor * (1 - 0.5 * Math.max(0, ...layers.values())));
-    for (const [o, bright] of layers) grid(o.pos, (0.5 + 0.3 * floor) * bright, { spot: o.pos, ...patch() });
+    grid(SUN.pos, focus, 0.5 * floor * (1 - 0.5 * Math.max(0, ...layers.values())));
+    for (const [o, bright] of layers) grid(o.pos, o === spotOn ? focus : o.pos, (0.5 + 0.3 * floor) * bright, patch());
     // up close the orbits would all be at different heights, which tells you nothing. The farthest go first, and the one you
     // are at goes last
     const far = Math.min(1, Math.log(30 / eye.near) / Math.log(3));
@@ -1301,7 +1320,7 @@ const systemView = () => {
       g.arc(x, y, R, 0, Math.PI, !under);
       g.ellipse(x, y, R, R * Math.abs(Math.sin(eye.tilt)), 0, Math.PI, 0, under);
       g.clip();
-      grid([0, 0, 0], 0.5 * a * (layers.get(z.planet) ?? 0), { spot: [0, 0, 0], ...patch() });
+      grid([0, 0, 0], sub(focus, z.pos), 0.5 * a * (layers.get(z.planet) ?? 0), patch());
       g.restore();
       ink(COL.planet, 1.4, a);
       circle(x, y, R);
@@ -1457,6 +1476,7 @@ const systemView = () => {
     fly,
     out,
     wheel: wheelTo,
+    turn: turnBy,
     pan,
     // far out a click answers the step you are on
     send: (list, t) => {
