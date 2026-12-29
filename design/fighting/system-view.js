@@ -1030,10 +1030,14 @@ const systemView = () => {
       picks = !!trip && ideas === trip.ideas,
       busy = making() && ideas === trip.ideas,
       goal = place ?? (sending[0] && after(sending[0].to, sending[0].next?.to));
-    const all = worlds();
     if (eye.grid && gridded()) grid(0.5 * gridded());
-    ink(COL.planet, 1, 0.35 + 0.3 * a);
-    all.forEach(hoop);
+    // each orbit goes away once it does not fit in the view. Up close they would all be at different heights, which tells you nothing
+    for (const b of worlds()) {
+      const fits = Math.min(1, (0.9 - (b.R * scale()) / eye.wide) / 0.4);
+      if (fits <= 0) continue;
+      ink(COL.planet, 1, 0.65 * fits);
+      hoop(b);
+    }
     const [sx, sy, sk] = see([0, 0, 0]);
     ink('#fff');
     spot(sx, sy, Math.max(px(3), Math.min(400, Math.max(px(7), 7 * scale()) * sk)));
