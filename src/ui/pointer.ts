@@ -6,16 +6,15 @@ import { hud } from './hud.ts';
 import { act, type Aim, aimAt, making, raise } from './orders.ts';
 import { look, pick } from './selection.ts';
 import { overPlace, targetAt } from './target.ts';
-import { cam, close, facing, home, origin, pan, push, roll, scale, turn, U, zoom } from '../view/camera.ts';
-import { flyTo } from '../view/flight.ts';
+import { cam, facing, followed, home, origin, pan, push, roll, scale, turn, U, zoom } from '../view/camera.ts';
+import { visit } from '../view/flight.ts';
 import { under } from '../view/marks.ts';
 import { cv, redraw } from '../view/stage.ts';
 import { dot } from '../maths.ts';
 import { chosen } from '../war/war.ts';
 
 const TWICE = 380; // how long a double-click takes at most, in ms
-let last: { t: number; x: number; y: number } | null = null,
-  waiting = 0;
+let last: { t: number; x: number; y: number } | null = null;
 const fingers = new Map<number, [number, number]>();
 
 const pinch = () => {
@@ -28,7 +27,7 @@ const pinched = (drag: Pinch) => {
   const p = pinch(),
     from = drag.from,
     twist = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-  drag.moves ||= Math.hypot(p.x - from.x, p.y - from.y) > 24 || !cam.at.fix;
+  drag.moves ||= Math.hypot(p.x - from.x, p.y - from.y) > 24 || !followed();
   drag.twists ||= Math.abs(twist(p.a - from.a)) > 0.35;
   if (drag.moves) pan(p.x - drag.p.x, p.y - drag.p.y);
   zoom(drag.p.d / p.d, p.x, p.y);
@@ -86,18 +85,19 @@ const order = (aim: Aim) => {
   redraw();
 };
 const click = (x: number, y: number, more: boolean, twice: boolean) => {
-  const h = under(x, y, 20);
-  clearTimeout(waiting);
-  if (twice) return h && flyTo(h.b);
+  const h = under(x, y, 20),
+    mine = h?.f?.side === 'us' && h.f;
+  // with fleets of yours selected a click is only ever an order, so a double-click goes nowhere, except to one of your own
+  if (twice && h && (mine || !chosen().length)) {
+    if (mine && !chosen().includes(mine)) pick(mine);
+    return visit(h.b);
+  }
   // once there is a target, a click on the map changes nothing
   if (making()) return;
-  if (h?.f?.side === 'us') return pick(h.f, more);
+  if (mine) return pick(mine, more);
   const aim = targetAt(x, y);
-  if (aim) {
-    // it waits a moment to be sure that it is no double-click
-    if (h && close() < 0.5) waiting = window.setTimeout(() => chosen().length && order(aim), 230);
-    else order(aim);
-  } else if (h || !more) look(h && !chosen().length ? h.b : null);
+  if (aim) order(aim);
+  else if (h || !more) look(h && !chosen().length ? h.b : null);
 };
 const lift = (e: PointerEvent) => {
   const d = drag,

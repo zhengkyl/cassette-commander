@@ -9,10 +9,8 @@ import {
   FAR,
   fly,
   home,
-  host,
   lookAt,
   mapped,
-  onBody,
   OUT,
   setFlight,
   spotOf,
@@ -73,11 +71,9 @@ const tilted = (down: number) => {
   return unit([x, y, -down]);
 };
 
-// go to a place, or go there and follow it. Stars stand still, so there is nothing to follow
+// go to a place, and follow it if it moves. Off the map, a place is seen from the side again
 const beside = (id: string) => (sectorOf(id) ? FAR : id[0] === 's' ? WHOLE : besideIt());
-// off the map, a place is seen from the side again
 export const visit = (id: string) => goTo({ b: id, p: [0, 0, 0] }, beside(id), false, mapped() ? tilted(0.45) : undefined);
-export const flyTo = (id: string) => (sectorOf(id) || id[0] === 's' ? visit(id) : goTo(onBody(host(id)), beside(id)));
 
 // the galaxy is flat, so it is shown from well above
 export const flyOut = () => goTo({ b: null, p: MIDDLE }, OUT, false, tilted(1.15));

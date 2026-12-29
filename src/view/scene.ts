@@ -5,7 +5,7 @@ import { drag, hover, turning } from '../ui/drag.ts';
 import { setOver, think } from '../ui/orders.ts';
 import { covered } from '../ui/sentence.ts';
 import { targetAt } from '../ui/target.ts';
-import { type Anchor, cam, close, EDGE, eye, gone, home, mapped, onScreen, scale, see, type Seen, selected, spotOf, V } from './camera.ts';
+import { type Anchor, cam, close, EDGE, eye, followed, gone, home, mapped, markOf, onScreen, scale, see, type Seen, selected, spotOf, V } from './camera.ts';
 import { brackets, ink, line, loop, pen, pieces, pointTo, ring, spot } from './draw.ts';
 import { drawDust } from './dust.ts';
 import { drawField, drawLoose } from './field.ts';
@@ -54,8 +54,9 @@ export const draw = () => {
   const pick = selected(),
     turned = turning();
   if (G.look) drawPicked(G.look);
-  if (pick && !cam.at.fix && !onScreen(see(spotOf(pick)))) pointTo(spotOf(pick));
-  if (cam.at.fix && cam.at.b) drawFollowed(cam.at.b);
+  if (pick && !onScreen(see(spotOf(pick)))) pointTo(spotOf(pick));
+  const goes = followed();
+  if (goes) drawFollowed(markOf(goes));
   if (turned?.about && turned.held) drawBall(turned.about, turned.held);
   labels(tags);
   if (LAY.horizon) drawHorizon();

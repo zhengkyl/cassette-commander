@@ -52,12 +52,12 @@ export const tag = (x: number, y: number, r: number, text: string, pri: number, 
 export const take = (x: number, y: number, r: number) => taken.push([x - r, y - r, x + r, y + r]);
 
 // the thing nearest to a point on screen, within reach of it. A fleet comes before what it is at
-export const under = (x: number, y: number, reach: number): Spot | null => {
+export const under = (x: number, y: number, reach: number, fits: (id: string) => boolean = () => true): Spot | null => {
   let best: Spot | null = null,
     d = reach;
   for (const q of bodies) {
     const e = Math.max(q.f ? -1 : 0, Math.hypot(q.x - x, q.y - y) - q.r - (q.f ? 3 : 0));
-    if (e < d) {
+    if (e < d && fits(q.b)) {
       d = e;
       best = q;
     }
