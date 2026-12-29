@@ -1,23 +1,23 @@
 // ---------- a whole system: planets far apart, each with a battlefield round it, and fleets that take time between them
 const SIZES = [
   { name: 'Small', k: 1, pace: 2 },
-  { name: 'Big', k: 10, pace: 5 },
+  { name: 'Big', k: 20, pace: 7 },
   { name: 'Vast', k: 25, pace: 11 },
 ]; // still to be picked from. `pace` is how fast time goes with the whole system in view, against a battle up close
 const RIM = 620, // how far out the map goes
-  LAST = 480, // and the last planet
+  LAST = 500, // and the last planet
   NAMES = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'],
   FEWEST = 3,
   // where they start, but the last one is always near where a fleet comes in
   ANGLES = [2.6, 4.1, 2.2, 5.5, 0.1, 3.4, 1.4, 4.8, 2.9, 6, 4.4],
   MOONS = [[], [[9, 1]], [], [[7.5, 2], [11, 4]], [[8, 5]]],
   // the planets of a system. Each is so many times as far out as the one before, with a wide gap in the middle if there
-  // are enough of them. Crews get as far as the first two are ever apart, and the last planet is just too far out for them
+  // are enough of them. Crews get a bit further than the first two are ever apart, and the last planet is just too far out for them
   layout = (count) => {
-    const first = 80 - Math.max(0, count - 6) * 4,
+    const first = 55 - Math.max(0, count - 6) * 2.9,
       gap = count > 4 ? Math.ceil((count - 1) / 2) : count,
       out = (times, i) => first * times ** (i < gap ? i : i + 1),
-      reach = (times) => 1.01 * (first + out(times, 1));
+      reach = (times) => 1.2 * (first + out(times, 1));
     let times = 1;
     while (out(times, count - 2) + reach(times) * 1.02 < LAST) times += 0.001;
     return {
@@ -65,7 +65,7 @@ const openSystem = (size, { own, at }, count = 6) => {
     { planets, reach } = layout(count),
     owners = planets.map((_, i) => own(i, count));
   // the innermost planet goes round in about 75 seconds with everything in view, whatever the size
-  B = SYS = space({ star: true, size, pull: (0.084 / size.pace) ** 2 * (planets[0].R * k) ** 3, inner: 20 * k, outer: (RIM + 90) * k, lane: [32 * k, RIM * k], thrust: 0.47, crews: [], lost: [], swoop: 4 * Math.sqrt(k), tick: 0.6 * Math.sqrt(k), room: 18, due: 0, own: owners, reach: reach * k, crew: (CREW * count) / 6 });
+  B = SYS = space({ star: true, size, pull: (0.084 / size.pace) ** 2 * (planets[0].R * k) ** 3, inner: 14 * k, outer: (RIM + 90) * k, lane: [22 * k, RIM * k], thrust: 0.47, crews: [], lost: [], swoop: 4 * Math.sqrt(k), tick: 0.6 * Math.sqrt(k), room: 18, due: 0, own: owners, reach: reach * k, crew: (CREW * count) / 6 });
   planets.forEach((p, i) => {
     const R = p.R * k,
       planet = { name: p.name, body: true, a: p.a, R, turn: spin(SYS.pull, R), pull: 0 };

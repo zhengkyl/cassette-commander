@@ -732,16 +732,19 @@ const systemView = () => {
   };
   // what there is to pick from at the step you are on
   const answers = (list) => {
-    if (!making() && !verb)
+    if (!making() && !verb) {
+      // it takes a moment to work out how far everything is, and before that there is nothing to say about what it can't do
+      const ready = everywhere(list).every((to) => reach.has(to));
       return VERBS.map(([v, none]) => {
         const l = objects(v, list).filter((o) => o.can);
         return {
           name: v,
-          note: l.length ? l.map((o) => o.name.replace(' link', '')).join(', ') : none,
+          note: l.length ? l.map((o) => o.name.replace(' link', '')).join(', ') : ready ? none : '',
           can: l.length > 0,
           set: () => (verb = v),
         };
       });
+    }
     if (!making())
       return objects(verb, list).map((o) => ({
         ...o,
@@ -1076,7 +1079,7 @@ const systemView = () => {
       orbits = worlds().map((b) => b.R),
       // faint rings where there is nothing else, so that the wide gaps have some too
       rings = [orbits[0] * 0.2, orbits[0] * 0.57, ...orbits.slice(1).flatMap((R, i) => (R > orbits[i] * 1.5 ? [(R + orbits[i]) / 2] : [])), (LAST + RIM) * 0.5 * k, RIM * k],
-      well = (x, y) => -45 * k * Math.exp(-Math.hypot(x, y) / (24 * k));
+      well = (x, y) => -30 * k * Math.exp(-Math.hypot(x, y) / (16 * k));
     grid(rings, orbits, RIM * k, well, 0.35 + 0.65 * a);
     const [sx, sy, sk] = see([0, 0, 0]);
     ink('#fff');
