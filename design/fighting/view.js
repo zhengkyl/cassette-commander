@@ -91,17 +91,20 @@ const spot = (x, y, r) => {
   g.arc(x, y, r, 0, TAU);
   g.fill();
 };
-// a long line through turned points. Where it goes behind the eye it is cut off right there, and not at the last point before
-const strand = (points) => {
+// long lines through turned points. Where one goes behind the eye it is cut off right there, and not at the last point before
+const strands = (lines) => {
   const most = off() * -0.95,
     out = [];
-  points.forEach((q, i) => {
-    const p = points[i - 1] ?? q,
-      [on, was] = [q[2] > most, p[2] > most],
-      cut = on !== was && flatten(mix(p, q, (most - p[2]) / (q[2] - p[2])));
-    if (cut) out.push(...(on ? [GONE, cut] : [cut]));
-    out.push(on ? flatten(q) : GONE);
-  });
+  for (const points of lines) {
+    out.push(GONE);
+    points.forEach((q, i) => {
+      const p = points[i - 1] ?? q,
+        [on, was] = [q[2] > most, p[2] > most],
+        cut = on !== was && flatten(mix(p, q, (most - p[2]) / (q[2] - p[2])));
+      if (cut) out.push(...(on ? [GONE, cut] : [cut]));
+      out.push(on ? flatten(q) : GONE);
+    });
+  }
   trace(out);
 };
 // a ring lying level round the middle. It gets as many points as it takes to look round, and to go through what is on it
@@ -127,7 +130,7 @@ const hoop = (r) => {
     points.push(q);
   };
   for (let i = 0; i < 48; i++) split((i / 48) * TAU, points.at(-1), ((i + 1) / 48) * TAU, at(((i + 1) / 48) * TAU), 12);
-  strand(points);
+  strands([points]);
 };
 
 // names go where nothing else is, and stay on the side they were on for as long as they can

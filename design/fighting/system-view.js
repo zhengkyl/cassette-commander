@@ -54,24 +54,65 @@ const sample = (path, n = 60) =>
       j = Math.floor(at);
     return mix(path[j], path[Math.min(j + 1, path.length - 1)], at - j);
   });
-// a flat net whose rings are the orbits. It begins at `start`, the edge of what is in the middle, and past the last orbit
-// its lines die away
-const net = (orbits, start, edge, a) => {
-  const first = orbits[0] ?? edge * 0.6,
-    last = orbits.at(-1) ?? first,
-    spoke = (i, from, to) => {
-      const u = flat((i / 32) * TAU);
-      strand([from, to].map((r) => turn(mul(u, r))));
-    };
-  ink(COL.mesh, 1, 0.24 * a);
-  // half of them begin at the first orbit, since they would get too close together in the middle
-  for (let i = 0; i < 32; i++) spoke(i, i % 2 ? first : start, last);
-  for (let j = 0; j < 8; j++) {
-    g.globalAlpha = 0.24 * a * (1 - (j + 0.5) / 8);
-    for (let i = 0; i < 32; i++) spoke(i, last + (j / 8) * (edge - last), last + ((j + 1) / 8) * (edge - last));
+// ---------- the gravity mesh: a square grid a little below the level the planets are on, with a well under the star and under
+// each planet. Every size in it is a fixed distance in space, and only the round window onto it follows the view
+const SAG = 3,
+  WELL = { deep: 7, wide: 20 },
+  FADES = [
+    [0.3, 0.95],
+    [0.5, 0.72],
+    [0.7, 0.5],
+    [0.86, 0.32],
+    [1, 0.18],
+  ]; // fainter towards the edge of the window
+// `wells` are {at, deep, wide}, and one of the lines goes through `from`
+const mesh = (wells, from, a) => {
+  const R = off() * 0.36,
+    near = wells.filter((w) => Math.hypot(w.at[0] - eye.mid[0], w.at[1] - eye.mid[1]) < R + w.wide),
+    sunk = (p) =>
+      near.reduce((h, w) => {
+        const r = ((p[0] - w.at[0]) ** 2 + (p[1] - w.at[1]) ** 2) / w.wide ** 2;
+        return r < 1 ? h - (w.deep * (1 - r) ** 2) / (1 + r * 16) : h;
+      }, -SAG),
+    // coming closer, a new line fades in halfway between each pair. When it is fully there it counts as one of the pair
+    cell = 2 ** Math.ceil(Math.log2(R / 28)),
+    between = Math.max(0, Math.min(1, (28 - R / cell) / 12)),
+    lines = [0, 1].map(() => FADES.map(() => []));
+  for (const way of [0, 1]) {
+    const [u, v] = [eye.mid[way], eye.mid[1 - way]],
+      at = (q, c) => {
+        const p = way ? [c, q] : [q, c];
+        return turn([...p, sunk(p)]);
+      };
+    for (let i = Math.ceil((u - R - from[way]) / cell); from[way] + i * cell < u + R; i++) {
+      const q = from[way] + i * cell,
+        half = (r) => Math.sqrt(Math.max(0, (r * R) ** 2 - (q - u) ** 2)),
+        // it is straight but for the wells, so it needs no other points
+        stops = FADES.flatMap(([r]) => [v - half(r), v + half(r)]);
+      for (const w of near) {
+        const m = Math.sqrt(Math.max(0, w.wide ** 2 - (q - w.at[way]) ** 2));
+        if (m) for (let k = -24; k <= 24; k++) stops.push(w.at[1 - way] + (m * k) / 24);
+      }
+      const points = stops.filter((c) => Math.abs(c - v) <= half(1)).sort((x, y) => x - y);
+      let was = -1;
+      points.slice(1).forEach((c, j) => {
+        const b = points[j],
+          far = Math.hypot(q - u, (b + c) / 2 - v) / R,
+          now = FADES.findIndex(([r]) => far <= r + 1e-6);
+        if (c === b || now < 0) return;
+        const set = lines[i & 1][now];
+        if (now !== was) set.push([at(q, b)]);
+        set.at(-1).push(at(q, c));
+        was = now;
+      });
+    }
   }
-  ink(COL.mesh, 1.4, 0.5 * a);
-  orbits.forEach(hoop);
+  lines.forEach((sets, odd) =>
+    sets.forEach((set, i) => {
+      ink(COL.mesh, 1, a * FADES[i][1] * (odd ? between : 1));
+      strands(set);
+    }),
+  );
 };
 const DUST = Array.from({ length: 260 }, () => [unit([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5]), 0.15 + Math.random() * 0.4]);
 
@@ -81,6 +122,8 @@ const systemView = () => {
     count = 6, // of planets
     spotOn = null, // what the view follows: {body} or {fleet}, or the star
     apartBy = [0, 0, 0], // how far the middle of the view is from it
+    laid = [0, 0], // where the lines of the mesh go through. They ride along with what the view follows, or they would race past
+    rode = null, // {on, pos} what that was, and where
     zoom = null, // {near, on} the zoom it is going to, and what stays still on the screen meanwhile. With no `on`, the middle goes to what it follows
     reach = new Map(), // how many ticks each place is from the leads selected
     pointed = null, // the place in the list that the pointer is on
@@ -171,6 +214,9 @@ const systemView = () => {
       most = SYS.outer * (zoom?.on && zoom.near < eye.near ? 1 - 1 / eye.near : 1);
     if (len(mid) > most && !(zoom && !zoom.on)) apartBy = sub(mul(mid, most / len(mid)), at());
     eye.mid = add(at(), apartBy);
+    const on = spotOn?.fleet ?? spotOn?.body;
+    if (on && rode?.on === on) laid = laid.map((x, i) => x + at()[i] - rode.pos[i]);
+    rode = { on, pos: [...at()] };
   };
   const fly = (t) => {
     if (t.body || t.fleet) follow(t.fleet ? { fleet: t.fleet } : { body: t.body });
@@ -1000,15 +1046,17 @@ const systemView = () => {
   };
   const drawSystem = (chosen, a, place) => {
     marks = [];
-    const { k } = size,
-      // once you said what to do, only what that can be about stands out
-      able = crew.length && !making() && verb && a ? new Map(objects(verb, crew).filter((o) => o.can).map((o) => [o.to.in && o.to.in !== SYS ? o.to.in.planet : o.to, o])) : null,
+    // once you said what to do, only what that can be about stands out
+    const able = crew.length && !making() && verb && a ? new Map(objects(verb, crew).filter((o) => o.can).map((o) => [o.to.in && o.to.in !== SYS ? o.to.in.planet : o.to, o])) : null,
       pale = (o) => (able && !able.has(o) && !chosen.has(o) ? 0.3 : 1),
       sending = ideas.filter((i) => i.c && i.z === SYS),
       picks = !!trip && ideas === trip.ideas,
       busy = making() && ideas === trip.ideas,
       goal = place ?? (sending[0] && after(sending[0].to, sending[0].next?.to));
-    net(worlds().map((b) => b.R), 0, RIM * k, 0.35 + 0.65 * a);
+    const all = worlds();
+    mesh([{ at: [0, 0], deep: all[0].R * 0.5, wide: all[0].R * 0.95 }, ...all.map((b) => ({ at: b.pos, ...WELL }))], laid, 0.6);
+    ink(COL.planet, 1, 0.35 + 0.3 * a);
+    for (const b of all) hoop(b.R);
     const [sx, sy, sk] = see([0, 0, 0]);
     ink('#fff');
     spot(sx, sy, Math.max(px(3), Math.min(400, Math.max(px(7), 7 * scale()) * sk)));
@@ -1135,8 +1183,8 @@ const systemView = () => {
     const s = scale(),
       moons = z.bodies,
       shade = (n) => n * a;
-    const plane = () => net(moons.map((m) => m.R), GLOBE, EDGE, a);
-    if (z.core) plane();
+    ink(COL.planet, 1, 0.5 * a);
+    for (const m of moons) hoop(m.R);
     for (const m of moons) {
       const [x, y, k] = see(m.pos);
       ink(COL.planet, 1, a);
@@ -1160,13 +1208,6 @@ const systemView = () => {
         { belt } = GUNS[p.level];
       ink('#000', 1, a);
       spot(x, y, R);
-      // the net goes through its middle, so the near half of the net is in front of it
-      g.save();
-      g.beginPath();
-      g.arc(x, y, R, 0, Math.PI, eye.tilt < 0);
-      g.clip();
-      plane();
-      g.restore();
       ink(COL.planet, 1.4, a);
       circle(x, y, R);
       line(see(mul(p.axis, GLOBE)), see(mul(p.axis, GLOBE + 0.9)));
@@ -1306,7 +1347,7 @@ const systemView = () => {
       [spotOn, zoom, aiming, ideas, thought, marks, reach, ghosts, over] = [null, null, null, [], {}, [], new Map(), [], null];
       [trip, crew, seen, pulling] = [null, [], -1, null];
       turnTo('target');
-      apartBy = [0, 0, 0];
+      [apartBy, laid, rode] = [[0, 0, 0], [0, 0], null];
     },
     step: (dt, chosen) => {
       routing = choosing(chosen);
