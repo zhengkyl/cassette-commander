@@ -202,7 +202,7 @@
     fill($('acts'), acts);
     const over = view.over();
     $('over').hidden = !over;
-    if (over) $('result').textContent = over === 'won' ? 'You won' : 'You lost';
+    if (over) $('result').textContent = { won: 'You won', lost: 'You lost', left: 'You left' }[over];
     $('pause').setAttribute('aria-pressed', String(paused));
     $('fast').setAttribute('aria-pressed', String(fast));
   };

@@ -90,7 +90,7 @@ const openSystem = (size, { own, at }, count = 6, slant = 0) => {
     [x, y] = door(['us', 'them'].find((side) => !at[side]) ?? 'us').way,
     round = Math.atan2(y, x) - 1;
   // the innermost planet goes round in about 75 seconds with everything in view, whatever the size
-  B = SYS = space({ star: true, size, pull: (0.084 / size.pace) ** 2 * (planets[0].R * k) ** 3, inner: 14 * k, outer: (RIM + 90) * k, lane: [22 * k, RIM * k], thrust: 0.47, gates, crews: [], puffs: [], swoop: 4 * Math.sqrt(k), tick: 0.6 * Math.sqrt(k), room: 18, due: 0, turned: 0, own: owners, reach: reach * k, crew: (CREW * count) / 6 });
+  B = SYS = space({ star: true, size, pull: (0.084 / size.pace) ** 2 * (planets[0].R * k) ** 3, inner: 14 * k, outer: (RIM + 90) * k, lane: [22 * k, RIM * k], thrust: 0.47, gates, crews: [], puffs: [], away: new Set(), swoop: 4 * Math.sqrt(k), tick: 0.6 * Math.sqrt(k), room: 18, due: 0, turned: 0, own: owners, reach: reach * k, crew: (CREW * count) / 6 });
   planets.forEach((p, i) => {
     const R = p.R * k,
       planet = { name: p.name, body: true, a: p.a - p.node, on: orbit(p.node + round, (p.lean * slant * TAU) / 360), R, turn: spin(SYS.pull, R), pull: 0 };
@@ -228,6 +228,7 @@ const jump = (f, { pos }) => {
   SYS.puffs.push({ side: f.side, pos, t: SYS.t });
   SYS.fleets.splice(SYS.fleets.indexOf(f), 1);
   f.in = null;
+  SYS.away.add(f.side);
 };
 // a course across the system has ended
 const landfall = (f, to, dir) => {
@@ -360,8 +361,9 @@ const pass = (dt) => {
   }
   if (SYS.over) return;
   // one that had planets needs to keep one. One that came with none only has its fleets to lose
-  const beaten = (side) => (SYS.own.includes(side) && !worlds().some((b) => owner(b) === side)) || !fleets().some((f) => f.side === side);
-  SYS.over = beaten('us') ? 'lost' : beaten('them') ? 'won' : undefined;
+  const none = (side) => !fleets().some((f) => f.side === side),
+    beaten = (side) => (SYS.own.includes(side) && !worlds().some((b) => owner(b) === side)) || none(side);
+  SYS.over = none('us') && SYS.away.has('us') ? 'left' : beaten('us') ? 'lost' : beaten('them') ? 'won' : undefined;
 };
 // time goes in small steps, however fast it goes
 const passTime = (dt) => {

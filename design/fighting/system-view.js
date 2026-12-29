@@ -55,7 +55,8 @@ const sample = (path, n = 60) =>
       j = Math.floor(at);
     return mix(path[j], path[Math.min(j + 1, path.length - 1)], at - j);
   });
-// ---------- the grid: a flat plane, with only a round window onto it that follows the view. Two of its lines cross at `from`
+// ---------- a grid: a flat plane with two lines that cross at `from`, and only a round window onto it. That is where you look
+// at the plane, or towards `spot`.
 const FADES = [
   [0.3, 0.95],
   [0.5, 0.72],
@@ -63,21 +64,32 @@ const FADES = [
   [0.86, 0.32],
   [1, 0.18],
 ]; // fainter towards the edge of the window
-const grid = (from, a) => {
-  const R = off() * 0.36,
+// `size` is how wide the window is, and `far` how far it goes towards the spot, both against how far off the eye is
+const grid = (from, a, { spot, size = 0.36, far = 0.18 } = {}) => {
+  // the middle of the view can be far above or below it
+  const way = unturn([0, 0, 1]),
+    on = Math.min(eye.far - off(), (from[2] - eye.mid[2]) / (way[2] || 1e-9)),
+    here = add(eye.mid, way, Math.max(on, -off() * 0.9)),
+    [x, y] = spot ? sub(spot, here) : [0, 0],
+    part = Math.min(1, (off() * far) / (Math.hypot(x, y) || 1)),
+    mid = [here[0] + x * part, here[1] + y * part, from[2]],
+    wide = off() + turn(mid)[2];
+  if (wide <= 0) return;
+  const R = wide * size,
     // coming closer, a new line fades in halfway between each pair. When it is fully there it counts as one of the pair
-    cell = 2 ** Math.ceil(Math.log2(R / 28)),
-    between = Math.max(0, Math.min(1, (28 - R / cell) / 12)),
+    fine = (wide * 0.36) / 28,
+    cell = 2 ** Math.ceil(Math.log2(fine)),
+    between = Math.max(0, Math.min(1, (1 - fine / cell) * 2.33)),
     lines = [0, 1].map(() => FADES.map(() => []));
-  for (const way of [0, 1]) {
-    const [u, v] = [eye.mid[way], eye.mid[1 - way]],
-      at = (q, c) => turn(way ? [c, q, from[2]] : [q, c, from[2]]);
-    for (let i = Math.ceil((u - R - from[way]) / cell); from[way] + i * cell < u + R; i++) {
-      const q = from[way] + i * cell;
+  for (const i of [0, 1]) {
+    const [u, v] = [mid[i], mid[1 - i]],
+      at = (q, c) => turn(i ? [c, q, from[2]] : [q, c, from[2]]);
+    for (let n = Math.ceil((u - R - from[i]) / cell); from[i] + n * cell < u + R; n++) {
+      const q = from[i] + n * cell;
       let was = 0;
       FADES.forEach(([r], k) => {
         const half = Math.sqrt(Math.max(0, (r * R) ** 2 - (q - u) ** 2));
-        if (half > was) for (const s of [-1, 1]) lines[i & 1][k].push([at(q, v + s * was), at(q, v + s * half)]);
+        if (half > was) for (const s of [-1, 1]) lines[n & 1][k].push([at(q, v + s * was), at(q, v + s * half)]);
         was = half;
       });
     }
@@ -91,18 +103,20 @@ const grid = (from, a) => {
 };
 const DUST = Array.from({ length: 260 }, () => [unit([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5]), 0.15 + Math.random() * 0.4]);
 
+const SUN = { pos: [0, 0, 0] };
+
 const systemView = () => {
   const size = SIZES[1];
   let start = STARTS[0],
     count = 6, // of planets
     slant = 0, // the most that an orbit leans
-    spotOn = null, // what the view follows: a planet, a fleet or a gate, or else the star
+    spotOn = null, // what the view follows: a planet, a fleet, a gate or the star, or else nothing, with the star in the middle
     apartBy = [0, 0, 0], // how far the middle of the view is from it
-    laid = [0, 0, 0], // where two lines of the grid cross. They ride along with what the view follows, or they would race past
-    slip = 0, // how far the grid still is from the height it should have
-    rode = {}, // {on, flies, pos, off} what the view followed a moment ago, whether it was still flying there, where that
-    // was, and how far above the middle of the view the grid was
-    zoom = null, // {near, on} the zoom it is going to, and what stays still on the screen meanwhile. With no `on`, the middle goes to what it follows
+    floor = 1, // how bright the grid at the star is, and then the ones at what the view follows or did a moment ago, by thing
+    layers = new Map(),
+    // {near, on, to} the zoom it is going to, and the place that stays still on the screen meanwhile. If something is there it is
+    // `to`. With no `on`, the middle goes to what it follows
+    zoom = null,
     reach = new Map(), // how many ticks each place is from the leads selected
     pointed = null, // the place in the list that the pointer is on
     routing = false, // time stops while you choose where fleets go
@@ -148,6 +162,10 @@ const systemView = () => {
     };
 
 
+  // the grid at a thing is only a small patch round it, for as long as the one at the star is there too. On its own it fills
+  // the view
+  const patch = () => ({ size: 0.36 - 0.2 * floor, far: 0.18 + 2 * floor });
+
   // ---------- the camera
   // a fleet, or the planet that it is at
   const host = (o) => (o.ships && o.in !== SYS ? o.in.planet : o);
@@ -171,8 +189,17 @@ const systemView = () => {
         done = Math.abs(Math.log(near / was)) < 0.004;
       eye.near = done ? near : was * Math.exp(Math.log(near / was) * Math.min(1, dt * (on ? 14 : 3.4)));
       if (on) {
-        const still = sub(on(), at());
-        apartBy = add(still, sub(apartBy, still), was / eye.near);
+        const still = sub(on(), at()),
+          by = was / eye.near;
+        // coming closer to a thing, the middle of the view gets as far off as it is, and otherwise it goes to the grid. Or else
+        // you would look at something behind or in front of it, and the grid would be round that
+        const [x, y, z] = turn(add(sub(still, apartBy), eye.mid)),
+          deep = z / off(was),
+          aim = zoom.to ? 0 : Math.max(-0.5, Math.min(0.5, y / Math.tan(eye.tilt) / off(was))),
+          then = aim + (deep - aim) * Math.min(1, by) ** 2,
+          wider = (1 + then) / (1 + deep),
+          rel = unturn([x * wider, y * wider, then * off(was)]);
+        apartBy = add(still, rel, -by);
         if (done) zoom = null;
       } else {
         const left = 1 / was - 1 / near;
@@ -181,7 +208,7 @@ const systemView = () => {
       }
       // up close it goes along with whatever is there, and far out with the star
       if (close() < 0.1 && spotOn && on && near < was) follow(null);
-      const by = close() > 0.15 && !spotOn && SYS.bodies.find((b) => apart(b.pos, add(at(), apartBy)) < EDGE * 2);
+      const by = close() > 0.15 && (!spotOn || spotOn === SUN) && SYS.bodies.find((b) => apart(b.pos, add(at(), apartBy)) < EDGE * 2);
       if (by) follow(by);
     }
     // zooming all the way out brings the star back to the middle. Otherwise the view can go anywhere in the system
@@ -189,16 +216,19 @@ const systemView = () => {
       most = SYS.outer * (zoom?.on && zoom.near < eye.near ? 1 - 1 / eye.near : 1);
     if (len(mid) > most && !(zoom && !zoom.on)) apartBy = sub(mul(mid, most / len(mid)), at());
     eye.mid = add(at(), apartBy);
-    // the grid goes through the star far out, and through what you look at up close, since that can be far above or below
-    const on = spotOn,
-      flies = !on || (zoom && !zoom.on),
-      z = (flies ? eye.mid : at())[2],
-      height = z - (z / eye.near) * Math.max(0, 1 - Math.log(eye.near) / Math.log(30));
-    if (on && rode.on === on) laid = add(laid, sub(at(), rode.pos));
-    // when that changes, it stays where it is in the view at first
-    slip = (rode.on === on && rode.flies === flies ? slip : (rode.off ?? 0) - (height - eye.mid[2])) * Math.exp(-dt * 5);
-    laid[2] = height + slip;
-    rode = { on, flies, pos: [...at()], off: laid[2] - eye.mid[2] };
+    // One grid is fixed to the star, and another goes along with what the view follows. That one only shows once the two are
+    // apart. The first one fades out up close, when it is far off, or when its lines would race past something that moves
+    const on = spotOn === SUN ? null : spotOn,
+      part = (x) => Math.max(0, Math.min(1, x)),
+      away = 1 + Math.abs(eye.mid[2]) / Math.max(0.2, Math.abs(Math.sin(eye.tilt))) / off(),
+      still = !on ? 1 : Math.min(part(Math.log(7 / away) / Math.log(3)), on.gate ? 1 : part(1 - Math.log(scale()) / Math.log(4))),
+      ease = (was, to) => to + (was - to) * Math.exp(-dt * 6);
+    floor = ease(floor, still);
+    if (on && !layers.has(on)) layers.set(on, 0);
+    for (const [o, a] of layers) {
+      const next = ease(a, o === on ? Math.max(1 - still, part((Math.abs(o.pos[2]) * scale() * Math.cos(eye.tilt)) / 80)) : 0);
+      o === on || next > 0.01 ? layers.set(o, next) : layers.delete(o);
+    }
   };
   const fly = (t) => {
     const to = t.fleet ?? t.body ?? t.gate;
@@ -208,6 +238,16 @@ const systemView = () => {
   const out = () => {
     follow(null);
     zoom = { near: 1 };
+  };
+  // what you get to by coming closer beside it, since there is only empty space between things: the nearest one from well
+  // around the pointer, or up close the one that you are at
+  const around = (x, y) => {
+    const off = (o) => Math.hypot(see(o.pos)[0] - x, see(o.pos)[1] - y);
+    if (close() > 0.5) return spotOn && off(spotOn) < eye.high / 2 ? spotOn : null;
+    const room = eye.high / 4,
+      sun = off(SUN) < room, // not while it is behind you
+      m = nearest(x, y, sun ? off(SUN) : room);
+    return m ? host(m.body ?? m.gate ?? m.fleet) : sun ? SUN : null;
   };
   const wheelTo = (x, y, by) => {
     const near = Math.max(1, Math.min(34 / eye.size, (zoom?.on ? zoom.near : eye.near) * by)),
@@ -219,18 +259,19 @@ const systemView = () => {
             const on = (p, r) => Math.hypot(see(p)[0] - x, see(p)[1] - y) < r;
             return z.fleets.find((f) => on(f.pos, 26)) ?? (z.core && on([0, 0, 0], GLOBE * scale() + 24) ? z.planet : null);
           })
-        : m && host(m.body ?? m.gate ?? m.fleet);
-    // what is under the pointer: a planet, a fleet, a gate, or else open space as high as the middle of the view
+        : m ? host(m.body ?? m.gate ?? m.fleet) : by > 1 ? around(x, y) : null;
+    // what is under the pointer: a planet, a fleet, a gate, the star, or else a place on the grid
     if (o) {
-      const last = () => (fleetTo(o) ? (lost(o) ? null : whole(o)) : o.gate || SYS.bodies.includes(o) ? o.pos : null);
-      zoom = { near, on: () => last() ?? eye.mid };
+      const last = () => (fleetTo(o) ? (lost(o) ? null : whole(o)) : !o.body || SYS.bodies.includes(o) ? o.pos : null);
+      zoom = { near, to: o, on: () => last() ?? eye.mid };
       // going in, it goes along with that from now on
       if (by > 1) follow(host(o));
     } else {
-      const p = z ? within(z, () => ground(x, y)) : ground(x, y, eye.mid[2]),
+      const level = (spotOn ?? SUN).pos[2],
+        p = z ? within(z, () => ground(x, y)) : ground(x, y, level),
         wide = eye.wide / scale(),
         spot = p && (z ? add(p, z.pos) : p),
-        flat = [...add(eye.mid, unturn([(x - eye.wide / 2) / scale(), (eye.high / 2 - y) / scale(), 0])).slice(0, 2), eye.mid[2]],
+        flat = [...add(eye.mid, unturn([(x - eye.wide / 2) / scale(), (eye.high / 2 - y) / scale(), 0])).slice(0, 2), level],
         // it moves along with what the view follows now, whatever it follows later
         on = spotOn,
         base = () => on?.pos ?? [0, 0, 0],
@@ -332,7 +373,7 @@ const systemView = () => {
     }
     const best = list.sort((a, b) => a.d - b.d)[0];
     if (best) return { ...best, ...(best.sync ? {} : fleetTo(best.to) ? { fleet: best.to } : best.to.body ? { body: best.to } : {}), r: px(17) };
-    const p = chosen.size && ground(x, y, laid[2]);
+    const p = chosen.size && ground(x, y);
     return p && len(p) < SYS.lane[1] && len(p) > SYS.lane[0] ? { to: { pos: p }, x, y } : null;
   };
   // once there is a target, a click on the map changes nothing. Only a spot in open space can still be held, for its height
@@ -1046,9 +1087,9 @@ const systemView = () => {
       big = SAIL * scale() * q;
     if (x !== x) return;
     marks.push({ gate: d, x, y });
-    // how far above or below the grid it is
+    // how far above or below the star it is
     ink('#fff', 1, 0.3 * a * bright);
-    line([x, y], see([d.pos[0], d.pos[1], laid[2]]));
+    line([x, y], see([d.pos[0], d.pos[1], 0]));
     ink('#fff', 1.2, bright);
     if (big < px(7)) stamp('gate', x, y, px(6), { full: false });
     else {
@@ -1083,7 +1124,8 @@ const systemView = () => {
       picks = !!trip && ideas === trip.ideas,
       busy = making() && ideas === trip.ideas,
       goal = place ?? (sending[0] && after(sending[0].to, sending[0].next?.to));
-    grid(laid, 0.5);
+    grid(SUN.pos, 0.5 * floor * (1 - 0.5 * Math.max(0, ...layers.values())));
+    for (const [o, bright] of layers) grid(o.pos, (0.5 + 0.3 * floor) * bright, { spot: o.pos, ...patch() });
     // up close the orbits would all be at different heights, which tells you nothing. The farthest go first, and the one you
     // are at goes last
     const far = Math.min(1, Math.log(30 / eye.near) / Math.log(3));
@@ -1172,10 +1214,10 @@ const systemView = () => {
       const [x, y] = there;
       ink(COL.order, 1.4, a * (picks ? 0.5 : 1));
       goal.body ? circle(x, y, px(12)) : frameRound(x, y, px(open(goal) ? 7 : goal.link ? 17 : 11));
-      if (open(goal) && Math.abs(goal.pos[2] - laid[2]) * scale() > 2) {
+      if (open(goal) && Math.abs(goal.pos[2]) * scale() > 2) {
         // how high a place is
         ink(COL.order, 1, 0.6 * a, [3, 4]);
-        line([x, y], see([goal.pos[0], goal.pos[1], laid[2]]));
+        line([x, y], see([goal.pos[0], goal.pos[1], 0]));
       }
     }
     if (place) for (const f of chosen) drawChevrons(onMap(f), there, a);
@@ -1252,7 +1294,7 @@ const systemView = () => {
       g.arc(x, y, R, 0, Math.PI, !under);
       g.ellipse(x, y, R, R * Math.abs(Math.sin(eye.tilt)), 0, Math.PI, 0, under);
       g.clip();
-      grid(sub(laid, z.pos), 0.5 * a);
+      grid([0, 0, 0], 0.5 * a * (layers.get(z.planet) ?? 0), { spot: [0, 0, 0], ...patch() });
       g.restore();
       ink(COL.planet, 1.4, a);
       circle(x, y, R);
@@ -1389,7 +1431,7 @@ const systemView = () => {
     begin: (to = start, n = count, by = slant) => {
       [start, count, slant] = [to, n, by];
       openSystem(size, start, count, slant);
-      [laid, slip, rode] = [[0, 0, 0], 0, {}];
+      [floor, layers] = [1, new Map()];
       Object.assign(eye, { deep: true, far: RIM * 3.3 * size.k, near: 1, slide: [0, 0] });
       [spotOn, zoom, aiming, ideas, thought, marks, reach, ghosts, over] = [null, null, null, [], {}, [], new Map(), [], null];
       [trip, crew, seen, pulling] = [null, [], -1, null];
