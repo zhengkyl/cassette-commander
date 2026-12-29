@@ -18,6 +18,8 @@ const BALL = 3, // how big the ball is that you pick a side on
   CAPS = [0.15, 0.43, 0.71, 1], // the rings on it that show where something is weak
   SIDES = 46, // and the one in the window of a trip, in pixels
   BEND = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 700, // how long a path takes to bend into another, in ms
+  PAUSE = 150, // how long you point at something before the path to it begins to bend out of the chevrons
+  AGAIN = 500, // how soon after one path the next is there at once, so that you can compare
   SOON = 30, // how many seconds before it breaks a link starts to count down
   AHEAD = 180, // how many seconds to come show who can help a planet
   HANDLE = SIDES * 1.35, // how far out the marks round that one are
@@ -101,6 +103,7 @@ const systemView = () => {
     shown = new Map(), // those lines as they are on the screen now
     shownN = 0,
     shownTo = null, // and what they go to
+    shownAt = -Infinity, // when that was
     crew = [], // the leads it is for
     looked = false, // whether they were looked up already
     seen = -1, // the time of the last picture
@@ -841,18 +844,16 @@ const systemView = () => {
       e = to.wait?.e ?? (to.ships ? to : null);
     return e ? (e.plan ? onCourse(e.plan, (t - e.plan.since) / SYS.tick).p : e.pos) : to.link ? middle(to, t) : to.body ? bodyAt(to, t) : to.pos;
   };
-  // how far the paths are in changing to the ones you picked, from 0 to 1
+  // how far the paths are in bending to what you point at or picked, from 0 to 1
   const bent = () => {
-    const x = Math.min(1, (performance.now() - bend.t) / BEND);
+    const x = Math.max(0, Math.min(1, (performance.now() - bend.t) / BEND));
     return x * x * (3 - 2 * x);
   };
-  // a path on its way there. It ends at the ghost all the while
-  const bending = ({ f, c, mate }, e, n) => {
+  // a path on its way there, `n` ticks from now so far. It ends at the ghost all the while
+  const bending = ({ f, c, mate }, e, n, { goal, to, when, last }) => {
     if (e === 1) return c.path;
-    const { goal, to } = trip,
-      o = after(to, goal),
-      from = bend.from.get(f) ?? sample(mate ? rest(f) : [c.path[0], aimed(o, trip.when)]),
-      off = mate ? [0, 0, 0] : sub(later(to, n), mix(later(to, bend.n), later(to, meets(trip)), e));
+    const from = bend.from.get(f) ?? sample(mate ? rest(f) : [c.path[0], aimed(goal, when)]),
+      off = mate ? [0, 0, 0] : sub(later(to, n), mix(later(to, bend.n), later(to, last), e));
     return sample(c.path).map((p, i, l) => add(mix(from[i], p, e), off, i / (l.length - 1)));
   };
   // once it is picked there is a path, and at its end a ghost: what they go to, where and when they get there
@@ -1069,7 +1070,7 @@ const systemView = () => {
       circle(x, y, px(6 + part * 12));
     }
   };
-  const drawSystem = (chosen, a) => {
+  const drawSystem = (chosen, a, place) => {
     marks = [];
     const { k } = size,
       // once you said what to do, only what that can be about stands out
@@ -1078,7 +1079,7 @@ const systemView = () => {
       sending = ideas.filter((i) => i.c && i.z === SYS),
       picks = !!trip && ideas === trip.ideas,
       busy = making() && ideas === trip.ideas,
-      goal = sending[0] && after(sending[0].to, sending[0].next?.to),
+      goal = place ?? (sending[0] && after(sending[0].to, sending[0].next?.to)),
       orbits = worlds().map((b) => b.R),
       // faint rings where there is nothing else, so that the wide gaps have some too
       rings = [orbits[0] * 0.2, orbits[0] * 0.57, ...orbits.slice(1).flatMap((R, i) => (R > orbits[i] * 1.5 ? [(R + orbits[i]) / 2] : [])), (LAST + RIM) * 0.5 * k, RIM * k],
@@ -1168,17 +1169,22 @@ const systemView = () => {
         line([x, y], see([goal.pos[0], goal.pos[1], 0]));
       }
     }
-    const e = making() ? bent() : 1,
-      end = making() ? bend.n + (n - bend.n) * e : n;
+    if (place) for (const f of chosen) drawChevrons(onMap(f), there, a);
+    const e = making() || !picks ? bent() : 1,
+      end = bend.n + (n - bend.n) * e,
+      to = picks ? trip.to : sending[0]?.to;
     shown = new Map();
     shownN = end;
     shownTo = goal;
+    if (sending.length && e) shownAt = performance.now();
     for (const i of sending) {
       const { f, c, mate } = i,
-        path = making() ? bending(i, e, end) : c.path;
-      shown.set(f, sample(path));
-      ink(mate ? COL.us : COL.order, 1.4, 0.9 * a);
-      trace(path.map(see));
+        path = bending(i, e, end, { goal, to, when, last: n });
+      if (e || picks) {
+        shown.set(f, sample(path));
+        ink(mate ? COL.us : COL.order, 1.4, 0.9 * a);
+        trace(path.map(see));
+      }
       const left = mate ? 0 : !picks ? 1 : making() && bend.first ? 1 - e : 0;
       if (left) drawChevrons(onMap(f), there, a * left);
     }
@@ -1196,7 +1202,7 @@ const systemView = () => {
         }
     }
     // a ghost you point at is there already
-    if (!picks && sending.length && !over?.sync) drawGhost(sending[0].to, n, COL.order, a, nameOf(sending[0].to), { key: goal });
+    if (!picks && sending.length && e && !over?.sync) drawGhost(to, end, COL.order, a, nameOf(to), { key: goal });
     drawButtons();
     // the fleet you point at says its name, and how many ships go with its lead
     const f = over?.to?.ships && over.to;
@@ -1600,9 +1606,10 @@ const systemView = () => {
       const under = aiming ?? (pulling || making() ? null : (pointed ?? (hover ? target(...hover, chosen) : null))),
         yours = under?.fleet?.side === 'us' && !pointed,
         same = under && list.every((f) => f.plan?.to === under.to || (f.in === SYS && f.plan && f.next?.to === under.to) || (under.body && !under.z && f.in === under.body.field)) && !under.sync,
-        // empty space is all round, so what it would take to get there waits until you pick it
-        empty = under && open(under.to) && !under.to.core,
-        t = under && !under.lift && !yours && !empty && list.length && (aiming || !same) ? under : null;
+        aim = under && !under.lift && !yours && list.length && (aiming || !same) ? under : null,
+        // empty space is all round, so only the chevrons go there until you pick it
+        empty = !!aim && !aim.sync && open(aim.to) && !aim.to.core,
+        t = empty ? null : aim;
       if (t) {
         // the same courses as a moment ago for as long as they work, so that they do not swap about
         const key = about(list, t),
@@ -1612,6 +1619,8 @@ const systemView = () => {
         // with time stopped there is nothing new to work out until you point at something else
         if (kept ? turned || (now - thought.t > 90 && (SYS.t !== thought.at || aiming)) : t.z || now - (thought.t ?? 0) > 60) {
           ideas = offer(list, t, aiming?.dir, kept && !turned ? ideas : []);
+          // the path comes out of the chevrons, unless you saw another just now
+          if (!kept) bend = { t: now + (now - shownAt < AGAIN ? -BEND : PAUSE), from: new Map(), n: t.when ? (t.when - SYS.t) / SYS.tick : 0 };
           thought = { key, at: SYS.t, t: now, dir: turned || !thought.dir || !kept ? aiming?.dir : thought.dir };
         }
       } else {
@@ -1621,7 +1630,7 @@ const systemView = () => {
 
       B = SYS;
       over = under ?? (making() ? (pointed ?? (hover ? target(...hover, chosen) : null)) : null);
-      drawSystem(chosen, a);
+      drawSystem(chosen, a, empty && !aim.z ? aim.to : null);
       const names = near ? SYS.bodies.filter((b) => {
         const [x, y] = see(b.pos),
           r = EDGE * scale() * 1.3;
