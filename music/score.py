@@ -23,15 +23,15 @@ NOTES = {n: i for i, n in enumerate('C C# D Eb E F F# G Ab A Bb B'.split())}
 note = lambda n: NOTES[n[:-1]] + 12 * (int(n[-1]) + 1)
 CHORDS = {'Dm': 'D F A', 'Bb': 'Bb D F', 'C': 'C E G', 'Gm': 'G Bb D', 'Asus': 'A D E', 'A': 'A C# E', 'F': 'F A C', 'Eb': 'Eb G Bb', 'D': 'D F# A'}
 
-# The calm piece is four phrases with long rests between them, so that half of it is silence. Each has the bar it starts at, and for every
-# bar the chord, its bass, the top note of the strings, and how loud it is
+# The calm piece is four phrases with long rests between them, where only a faint bed of strings is left. Each has the bar it starts at,
+# which REST in src/ui/music.ts goes by, and for every bar the chord, its bass, the top note of the strings, and how loud it is
 CALM = 52  # bars
-FAR = (0, [('Dm', 'D', 'A4', 66), ('Bb', 'D', 'Bb4', 74), ('Gm', 'D', 'Bb4', 76), ('Dm', 'D', 'A4', 66)])
-NOBLE = (9, [('Dm', 'D', 'A4', 62), ('F', 'C', 'A4', 66), ('Bb', 'Bb', 'Bb4', 70), ('F', 'A', 'A4', 72),
+FAR = (1, [('Dm', 'D', 'A4', 66), ('Bb', 'D', 'Bb4', 74), ('Gm', 'D', 'Bb4', 76), ('Dm', 'D', 'A4', 66)])
+NOBLE = (10, [('Dm', 'D', 'A4', 62), ('F', 'C', 'A4', 66), ('Bb', 'Bb', 'Bb4', 70), ('F', 'A', 'A4', 72),
              ('Gm', 'G', 'Bb4', 74), ('Dm', 'F', 'A4', 72), ('C', 'C', 'G4', 68), ('Dm', 'D', 'A4', 62)])
-GRAND = (23, [('Bb', 'Bb', 'F5', 70), ('C', 'C', 'G5', 80), ('D', 'D', 'A5', 90), ('D', 'D', 'F#5', 86),
+GRAND = (24, [('Bb', 'Bb', 'F5', 70), ('C', 'C', 'G5', 80), ('D', 'D', 'A5', 90), ('D', 'D', 'F#5', 86),
               ('Gm', 'Bb', 'G5', 82), ('D', 'A', 'F#5', 76), ('Gm', 'G', 'D5', 70), ('D', 'D', 'D5', 66)])
-AWAY = (38, [('Dm', 'D', 'F4', 60), ('Bb', 'Bb', 'F4', 62), ('F', 'A', 'F4', 64), ('C', 'C', 'E4', 62), ('Gm', 'G', 'D4', 60), ('Dm', 'D', 'D4', 54)])
+AWAY = (39, [('Dm', 'D', 'F4', 60), ('Bb', 'Bb', 'F4', 62), ('F', 'A', 'F4', 64), ('C', 'C', 'E4', 62), ('Gm', 'G', 'D4', 60), ('Dm', 'D', 'D4', 54)])
 
 # melodies: notes and how many beats they last
 NOBLE_TUNE = 'D4 2 A4 2 G4 1 F4 1 C4 2 D4 2 F4 1 Bb4 1 A4 4 Bb4 2 A4 1 G4 1 F4 2 A4 2 G4 2 F4 1 E4 1 D4 4'
@@ -65,6 +65,7 @@ class Part:
 
     def melody(self, bar, tune, velocity, up=0):
         at, words = bar * 4, tune.split()
+        self.swell(at, 7, 42, 112)  # it comes in from far away
         for pitch, beats in zip(words[::2], map(float, words[1::2])):
             self.play(at, beats * 1.02, note(pitch) + up, velocity)
             at += beats
@@ -80,33 +81,45 @@ def calm():
     horns, oboe, high, far = Part(60, 96, 48), Part(68, 84, 74), Part(49, 100, 36), Part(60, 76, 70)
     for start, bars in (FAR, NOBLE, GRAND, AWAY):
         for i, ((_, low, _, loud), voices) in enumerate(zip(bars, voicings(bars))):
-            at, last = (start + i) * 4, i == len(bars) - 1
-            after = 24 if last else bars[i + 1][3]  # every phrase dies away
-            before = 30 if i == 0 else loud  # and comes out of nothing
+            at, first, last = (start + i) * 4, i == 0, i == len(bars) - 1
+            # every phrase grows out of the rest before it, a bar early, and takes two bars to die away
+            on, long = at - 4 if first else at, 4.2 + 4 * (first + last)
             for part, pitch in zip((violins, seconds, violas, cellos), voices):
                 if bars is not NOBLE[1] or part is not violins:  # the horn is nearly alone
-                    part.play(at, 4.2, pitch, 64)
+                    part.play(on, long, pitch, 58 if first else 64)
             root = NOTES[low] + 36
-            basses.play(at, 4.1, root, 60)
+            basses.play(on, long, root, 60)
             if bars is GRAND[1]:
-                basses.play(at, 4.1, root - 12, 60)
+                basses.play(on, long, root - 12, 60)
                 for pitch in voices[:3]:
-                    choir.play(at, 4.2, pitch, 58)
+                    choir.play(on, long, pitch, 58)
                 harp.play(at, 4, root, 62)
                 harp.play(at + 1, 3, voices[2], 48)
                 harp.play(at + 2, 2, voices[0], 50)
             for part in (violins, seconds, violas, cellos, basses, choir):
-                part.swell(at, 1.5, before, loud)
-                part.swell(at + 1.5, 2.5, loud, after)
+                if first:
+                    part.swell(at - 4, 5, 8, loud)
+                if last:
+                    part.swell(at + 1, 7, loud, 4)
+                else:
+                    part.swell(at + 1.5, 2.5, loud, bars[i + 1][3])
     horns.melody(NOBLE[0], NOBLE_TUNE, 66)
     high.melody(GRAND[0], GRAND_TUNE, 80)
     far.melody(GRAND[0], GRAND_TUNE, 74, -12)
     oboe.melody(AWAY[0], AWAY_TUNE, 60)
     # a few notes alone in the rests
-    for bar, part, line in ((6, bells, 'D6 A5'), (20, harp, 'D5 F5 A5'), (34, bells, 'A6 F#6'), (47, harp, 'A4 D5')):
+    for bar, part, line in ((7, bells, 'D6 A5'), (21, harp, 'D5 F5 A5'), (35, bells, 'A6 F#6'), (48, harp, 'A4 D5')):
         for k, pitch in enumerate(line.split()):
             part.play(bar * 4 + k * 1.5, 4, note(pitch), 54)
-    return [violins, seconds, violas, cellos, basses, choir, harp, bells, horns, oboe, high, far]
+    # the bed never stops. Two halves of it take turns, so that no note is heard to begin
+    beds = [Part(49, 70, 44), Part(49, 70, 84)]
+    for i in range(0, CALM, 4):
+        bed = beds[i // 4 % 2]
+        for pitch in ('D2', 'A2', 'D3', 'A3') if i // 4 % 2 else ('D2', 'D3', 'E3', 'A3'):
+            bed.play(i * 4, 23, note(pitch), 44)
+        bed.swell(i * 4, 8, 6, 88)
+        bed.swell(i * 4 + 14, 9, 88, 6)
+    return [violins, seconds, violas, cellos, basses, choir, harp, bells, horns, oboe, high, far, *beds]
 
 
 HUSH = 16
