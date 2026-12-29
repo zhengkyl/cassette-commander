@@ -1,12 +1,19 @@
 import { hud } from './hud.ts';
-import { home } from '../view/camera.ts';
-import { flyOut, visit } from '../view/flight.ts';
+import { cam, home, selected } from '../view/camera.ts';
+import { flyOut, goTo, visit } from '../view/flight.ts';
 import { redraw } from '../view/stage.ts';
 import { type Fleet } from '../war/space.ts';
 import { band } from '../war/systems.ts';
-import { chosen, G, living } from '../war/war.ts';
+import { G, living } from '../war/war.ts';
 
+// switched on, whatever is selected stays in the middle of the screen, as near as you are now
+export const center = (on: boolean) => {
+  const pick = selected();
+  cam.centered = on && !!pick;
+  if (pick && on) goTo(pick, cam.d);
+};
 const changed = () => {
+  if (cam.centered) center(true);
   hud();
   redraw();
 };
@@ -38,12 +45,11 @@ export const nextFleet = () => {
 };
 
 // with nothing selected, back to the middle of the planet, system, cluster or galaxy you are in
-export const flyChosen = () => {
+export const centerHere = () => {
   const { g, s, p } = home(),
-    here = p || s || g,
-    [f] = chosen();
-  if (G.look) visit(G.look);
-  else if (f) visit('f' + f.id);
+    here = p || s || g;
+  if (selected()) center(!cam.centered);
   else if (here) visit(here.id);
   else flyOut();
+  hud();
 };

@@ -5,7 +5,7 @@ import { setDrag } from './drag.ts';
 import { hud } from './hud.ts';
 import { show } from './menus.ts';
 import { send, undo } from './orders.ts';
-import { flyChosen, groups, look, nextFleet, pick } from './selection.ts';
+import { centerHere, groups, look, nextFleet, pick } from './selection.ts';
 import { roll, turn, zoom } from '../view/camera.ts';
 import { back, flyMap } from '../view/flight.ts';
 import { remeasure } from '../view/labels.ts';
@@ -19,7 +19,7 @@ const KEYS: Record<string, () => void> = {
     send();
     hud();
   },
-  f: flyChosen,
+  f: centerHere,
   Backspace: back,
   h: nextLevel,
   m: flyMap,

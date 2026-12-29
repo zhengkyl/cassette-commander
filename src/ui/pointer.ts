@@ -1,4 +1,4 @@
-// ---------- pointer. A click selects and never moves the view, a double-click goes there and follows. Drag turns, the wheel
+// ---------- pointer. A click selects and never moves the view, a double-click goes there. Drag turns, the wheel
 // zooms, right-drag moves, a right-click deselects. With fleets of yours selected, a click on anything else is where they go
 import { clamp } from '../maths.ts';
 import { drag, HOLD, type Pinch, setDrag, setHover } from './drag.ts';
@@ -6,7 +6,7 @@ import { hud } from './hud.ts';
 import { act, type Aim, aimAt, making, raise } from './orders.ts';
 import { look, pick } from './selection.ts';
 import { overPlace, targetAt } from './target.ts';
-import { cam, facing, followed, home, origin, pan, push, roll, scale, turn, U, zoom } from '../view/camera.ts';
+import { cam, along, facing, home, origin, pan, push, roll, scale, turn, U, zoom } from '../view/camera.ts';
 import { visit } from '../view/flight.ts';
 import { under } from '../view/marks.ts';
 import { cv, redraw } from '../view/stage.ts';
@@ -27,7 +27,7 @@ const pinched = (drag: Pinch) => {
   const p = pinch(),
     from = drag.from,
     twist = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-  drag.moves ||= Math.hypot(p.x - from.x, p.y - from.y) > 24 || !followed();
+  drag.moves ||= Math.hypot(p.x - from.x, p.y - from.y) > 24 || !along();
   drag.twists ||= Math.abs(twist(p.a - from.a)) > 0.35;
   if (drag.moves) pan(p.x - drag.p.x, p.y - drag.p.y);
   zoom(drag.p.d / p.d, p.x, p.y);
