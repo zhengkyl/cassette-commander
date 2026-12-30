@@ -7,13 +7,13 @@ import { closed, show } from './menus.ts';
 import { send, undo } from './orders.ts';
 import { focus, look, nextFleet, nthFleet, switchCentering } from './selection.ts';
 import { facing, go, origin, turn, zoom } from '../view/camera.ts';
-import { back, flyMap, goBack } from '../view/flight.ts';
+import { flyMap, goBack } from '../view/flight.ts';
 import { remeasure } from '../view/labels.ts';
 import { cv, redraw, size } from '../view/stage.ts';
 import { G } from '../war/war.ts';
 
 const KEYS: Record<string, (shift: boolean) => void> = {
-  ' ': () => pause(!G.paused),
+  p: () => pause(!G.paused),
   Tab: nextFleet,
   Enter: () => {
     send();
@@ -21,7 +21,6 @@ const KEYS: Record<string, (shift: boolean) => void> = {
   },
   f: (shift) => (shift ? goBack() : focus()),
   y: switchCentering,
-  Backspace: back,
   h: nextLevel,
   m: flyMap,
   '-': () => zoom(1.3),

@@ -111,10 +111,11 @@ export const visit = (id: string) => {
 };
 // with nothing to go back to, from up close it is all of the system. From there it does nothing, so pressing it too often does no harm
 export const goBack = () => {
-  const view = outside();
+  const view = outside(),
+    { s } = home();
   before = null;
   if (view) goTo(view.at, view.d, false, view.V);
-  else if (bound().d < besideIt() * 4) back();
+  else if (s && bound().d < besideIt() * 4) goTo({ b: s.id, p: [0, 0, 0] }, WHOLE);
 };
 
 // the galaxy is flat, so it is shown from well above
@@ -127,13 +128,5 @@ export const flyMap = () => {
     goTo({ b: null, p: MIDDLE }, OUT, false, unit([0, 0.1, -1]));
     offMap = here;
   } else if (was && !gone(was.at)) goTo(was.at, was.d, false, was.V);
-  else flyOut();
-};
-
-// from a planet or a fleet to its system, from a system to the cluster, and from the cluster to the galaxy
-export const back = () => {
-  const { g, s } = home();
-  if (s && cam.d < WHOLE * 0.9) visit(s.id);
-  else if (g && cam.d < FAR * 0.9) visit(g.id);
   else flyOut();
 };

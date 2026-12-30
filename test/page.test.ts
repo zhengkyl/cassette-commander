@@ -382,6 +382,25 @@ test('with auto-center on, selecting something brings it to the middle, and noth
   assert.ok((await off('p4-2')) > 20);
 });
 
+test('the top of the horizon ball goes the way you drag it', async () => {
+  const { page, frames } = await open();
+  await page.evaluate(() => game.goTo({ b: 's1', p: [0, 0, 0] }, game.WHOLE, true));
+  await frames();
+  const up = await page.evaluate(() => game.cam.n),
+    [x, y] = await page.evaluate(() => [game.cx, document.getElementById('ball')!.getBoundingClientRect().top + 30]);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 50, y, { steps: 5 });
+  await page.mouse.up();
+  await frames();
+  // what was up points to the right now
+  const [a, b] = await page.evaluate((up) => {
+    const at = game.place('s1')!;
+    return [game.see(at)!, game.see(at.map((v, i) => v + up[i] * 0.3) as [number, number, number])!];
+  }, up);
+  assert.ok(b[0] - a[0] > 20, `${b[0] - a[0]}`);
+});
+
 test('F centers the selection and then goes up to it, and Shift+F goes back to the view before that', async () => {
   const { page, frames } = await open();
   const view = () => page.evaluate(() => [game.cam.at.b, game.cam.d, ...game.cam.V] as const),
@@ -982,7 +1001,7 @@ test('layers and colors are remembered', async () => {
 test('the built site runs from the folder GitHub Pages serves it in', async () => {
   const { page, errors, frames } = await open(undefined, new URL('/cassette-commander/', site.resolvedUrls!.local[0]).href);
   await frames();
-  await page.keyboard.press(' ');
+  await page.keyboard.press('p');
   assert.match((await page.textContent('#time'))!, /^Day \d+, \d\d:\d\d$/);
   assert.match((await page.textContent('#speed'))!, /^[\d,]+×$/);
   assert.deepEqual(errors, []);

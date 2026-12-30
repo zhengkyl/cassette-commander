@@ -237,7 +237,6 @@
         "F": "[Center selection, again to zoom in]",
         "Shift F": "[Go back]",
         "Y": "[Auto-center]",
-        "Backspace": "[Zoom out one level]",
         "M": "[Galaxy map and back]",
         "H": "Toggle auto-horizon"
       },
@@ -247,7 +246,7 @@
         "Tab": "Next fleet",
         "Enter": "[Send order]",
         "Escape": "[Back]",
-        "Space": "Pause",
+        "P": "Pause",
         "L": "Layers",
         "C": "Colors",
         "/?": "[Shortcuts]"
