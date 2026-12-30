@@ -1,5 +1,5 @@
 // ---------- one loop. Nothing is redrawn while time is paused and nothing moves
-import { flowing, pace } from './ui/clock.ts';
+import { passing } from './ui/clock.ts';
 import './ui/colors.ts';
 import { ended, hud } from './ui/hud.ts';
 import { holding } from './ui/keys.ts';
@@ -20,7 +20,7 @@ const tick = (now: number) => {
   requestAnimationFrame(tick);
   const dt = Math.min(0.1, (now - prev) / 1000 || 0);
   prev = now;
-  const hours = pace() * flowing(dt) * dt;
+  const hours = passing(dt);
   if (hours) {
     step(hours);
     if (cam.d < EDGE) redraw(); // the war does not show from out in the galaxy

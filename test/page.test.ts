@@ -171,8 +171,8 @@ test('time runs in one step for each zoom level, and does not flicker between tw
     at(30);
     return { steps: all.filter((n, i) => n !== all[i - 1]), edge: [at(8.7), at(9.3), at(8.7), at(5), at(8.7), at(9.3)] };
   });
-  assert.deepEqual(seen.steps, [1, 8, 32, 8, 1]);
-  assert.deepEqual(seen.edge, [32, 32, 32, 8, 8, 8]);
+  assert.deepEqual(seen.steps, [3600, 28800, 115200, 28800, 3600]);
+  assert.deepEqual(seen.edge, [115200, 115200, 115200, 28800, 28800, 28800]);
 });
 
 test('coming closer to a planet ends up at it, whoever holds it', async () => {
@@ -869,7 +869,7 @@ test('the built site runs from the folder GitHub Pages serves it in', async () =
   await frames();
   await page.keyboard.press(' ');
   assert.match((await page.textContent('#time'))!, /^Day \d+, \d\d:\d\d$/);
-  assert.match((await page.textContent('#speed'))!, /^\d+×$/);
+  assert.match((await page.textContent('#speed'))!, /^[\d,]+×$/);
   assert.deepEqual(errors, []);
 });
 

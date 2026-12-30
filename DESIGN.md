@@ -75,7 +75,7 @@ The whole game happens inside the 3D view, so the interface stays minimal: the d
 - **An order is a sentence**: who does what, to what, and with whom. Clicks on the map fill in the same words as the list does. It takes two steps, the target and who goes along, and nothing leaves until you press Send.
 - **Pointing shows what would happen**: chevrons straight to it, that bend into the real path. Each orbit shows for how long its planet can send crews there.
 - **Up close an order goes at once**, since battles do not wait.
-- **Time runs in a few big steps, one for each zoom level**: 1× where you see ships, which is an hour a second, 8× in a system and 32× in the cluster. You choose the speed by zooming, so a step comes where the view changes anyway, and the number lights up. A speed that slid along with the zoom, with decimals, felt out of your control. A battle of yours makes it four times slower everywhere, but never less than 1×. It stops while you choose where fleets go.
+- **Time runs in a few big steps, one for each zoom level**: 3,600× where you see ships, 28,800× in a system and 115,200× in the cluster, which is 1, 8 and 32 hours a second. 1× is real time, so the number shows how absurdly fast it all goes. You choose the speed by zooming, so a step comes where the view changes anyway, and the number lights up. A speed that slid along with the zoom, with decimals, felt out of your control. A battle of yours makes it four times slower everywhere, but never less than 3,600×. It stops while you choose where fleets go.
 
 ## Sectors are creatures
 
