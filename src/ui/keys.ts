@@ -1,15 +1,15 @@
 // ---------- keys
 import { nextLevel } from './ball.ts';
 import { pause } from './clock.ts';
-import { setDrag } from './drag.ts';
+import { setDrag, setRounding, turning } from './drag.ts';
 import { hud } from './hud.ts';
 import { closed, show } from './menus.ts';
 import { send, undo } from './orders.ts';
 import { goThere, look, nextFleet, nthFleet, switchCenter } from './selection.ts';
-import { go, turn, zoom } from '../view/camera.ts';
+import { facing, go, origin, turn, zoom } from '../view/camera.ts';
 import { back, flyMap } from '../view/flight.ts';
 import { remeasure } from '../view/labels.ts';
-import { cv, size } from '../view/stage.ts';
+import { cv, redraw, size } from '../view/stage.ts';
 import { G } from '../war/war.ts';
 
 const KEYS: Record<string, (shift: boolean) => void> = {
@@ -37,19 +37,35 @@ const SPEED = 500,
     d: (far) => go(far, 0, 0),
     q: (far) => go(0, 0, -far),
     e: (far) => go(0, 0, far),
-    ArrowUp: (far) => turn(0, -far / 2),
-    ArrowLeft: (far) => turn(-far / 2, 0),
-    ArrowDown: (far) => turn(0, far / 2),
-    ArrowRight: (far) => turn(far / 2, 0),
+    ArrowUp: (far) => round(0, -far),
+    ArrowLeft: (far) => round(-far, 0),
+    ArrowDown: (far) => round(0, far),
+    ArrowRight: (far) => round(far, 0),
   },
   held = new Set<string>();
 export const holding = (dt: number) => held.forEach((k) => HOLD[k](SPEED * dt));
 
 const nameOf = (e: KeyboardEvent) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
-addEventListener('blur', () => held.clear());
-addEventListener('keyup', (e) => held.delete(nameOf(e)));
+// the arrows go on around the same origin until you let go of them
+const round = (dx: number, dy: number) => {
+  let at = turning();
+  if (!at?.about) {
+    const about = origin();
+    setRounding((at = { about, held: facing(about) }));
+  }
+  turn(dx / 2, dy / 2, at.about);
+};
+const release = (k?: string) => {
+  if (k) held.delete(k);
+  else held.clear();
+  if (!turning() || [...held].some((k) => k.startsWith('Arrow'))) return;
+  setRounding();
+  redraw();
+};
+addEventListener('blur', () => release());
+addEventListener('keyup', (e) => release(nameOf(e)));
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return held.clear();
+  if (e.ctrlKey || e.metaKey || e.altKey) return release();
   const k = nameOf(e),
     onMap = e.target === cv || e.target === document.body,
     n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1]; // with Shift the key itself is another sign

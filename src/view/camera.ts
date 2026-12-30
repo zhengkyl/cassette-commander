@@ -153,14 +153,17 @@ export const subject = (s: Star): string => {
   return id && partOf(s, id) && inReach(on(id)) ? id : (along() ?? s.id);
 };
 
-// The selection if it is in reach, or else what the view goes along with, or else the middle of the screen. In a system that is always on a grid: it
-// is the spot there on the level of what the view is about, or straight above or below the middle if the level is too far off there
+// The first of these that is in reach: the selection, what the view goes along with, and the middle of the system, cluster or galaxy you are
+// in. That stays where it is when you move, so that turning goes on around what you look at. With none of them in reach it is the middle of
+// the screen. In a system that is always on a grid: it is the spot there on the level of what the view is about, or straight above or below
+// the middle if the level is too far off there
 export const origin = (): Anchor => {
   if (fly) return cam.at;
-  const { s } = home(),
+  const { g, s } = home(),
     pick = selected(),
-    b = s ? subject(s) : pick && inReach(pick) ? pick.b : along();
-  if (b && (b !== s?.id || G.look === b) && onScreen(see(place(b)!))) return on(b);
+    b = s ? subject(s) : pick && inReach(pick) ? pick.b : (along() ?? g?.id),
+    at = b ? on(b) : { b: null, p: MIDDLE };
+  if (inReach(at)) return at;
   if (!s) return loose(eye);
   const base = place(b!)!,
     spot = levelSpot(s, base);

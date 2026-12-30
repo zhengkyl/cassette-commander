@@ -750,6 +750,32 @@ test('a sector is named and lights up its surroundings while you point at it, a 
   assert.deepEqual(errors, []);
 });
 
+test('moving does not change what you turn around, so an arrow turns the view the same way wherever you are', async () => {
+  const { page, frames } = await open();
+  for (const id of [null, 'g0', 's4']) {
+    for (const far of [0, 150, -300]) {
+      await page.evaluate((id) => (id ? game.visit(id) : game.flyOut()), id);
+      await page.evaluate((far) => game.go(0, far, 0), far);
+      await frames();
+      const at = await page.evaluate(() => game.origin());
+      assert.deepEqual(at, id ? { b: id, p: [0, 0, 0] } : { b: null, p: await page.evaluate(() => game.MIDDLE) }, `${id} ${far}`);
+      if (id !== 'g0') continue;
+      // what is in front of it goes one way and what is behind it the other
+      const ways = await page.evaluate(() => {
+        const x = () => game.STARS.map((s) => game.see(s.at)![0]),
+          was = x();
+        game.turn(-20, 0);
+        return x().map((to, i) => Math.sign(to - was[i]));
+      });
+      assert.ok(ways.filter((w) => w < 0).length > 2 && ways.filter((w) => w > 0).length > 2, `${far}: ${ways}`);
+    }
+  }
+  await page.keyboard.down('ArrowLeft');
+  assert.ok(await page.evaluate(() => !!game.turning()));
+  await page.keyboard.up('ArrowLeft');
+  assert.ok(await page.evaluate(() => !game.turning()));
+});
+
 test('the keys move you for as long as they are held, and the menu lists the shortcuts', async () => {
   const { page, frames } = await open();
   await page.evaluate(() => game.goTo({ b: 's4', p: [0, 0, 0] }, game.WHOLE, true));
