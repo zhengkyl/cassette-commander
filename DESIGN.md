@@ -77,6 +77,7 @@ The whole game happens inside the 3D view, so the interface stays minimal: the d
 - **Pointing shows what would happen**: chevrons straight to it, that bend into the real path. Each orbit shows for how long its planet can send crews there.
 - **Up close an order goes at once**, since battles do not wait.
 - **Time runs in a few big steps, one for each zoom level**, as a multiple of real time: 1,000× where you see ships, 10,000× in part of a system, 30,000× with all of it in view and 100,000× in the cluster. So a battle takes about a minute and a half to watch, and a trip across a system about half a minute. You choose the speed by zooming, so a step comes where the view changes anyway, and the number lights up. A speed that slid along with the zoom, with decimals, felt out of your control. A battle of yours makes it one step slower, which can be 3,000×, but never less than 1,000×. While you choose where fleets go it runs at 1×, where nothing moves that you could see.
+- **How fast you watch never changes what happens.** The war goes on in the same small ticks at every speed, and every battle rolls dice of its own that are saved with it. When the ticks were longer from further out, zooming in or out could decide a battle, and one siege took twice as long up close.
 
 ## Sectors are creatures
 

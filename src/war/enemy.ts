@@ -3,7 +3,7 @@
 import { apart, unit, type Vec } from '../maths.ts';
 import { breaking, cutter, FULL, type Then, inReach, linked, mending, siegeSides } from './crews.ts';
 import { jumpsFrom, other, type Side, STARS, wayTo } from './galaxy.ts';
-import { adrift, EDGE, type Fleet, fleetsIn, fleetsOf, foesIn, isField, isWorld, type Link, lost, owner, settleLink, type System, weight, whole, type World } from './space.ts';
+import { adrift, EDGE, type Fleet, fleetsIn, fleetsOf, foesIn, isField, isWorld, type Link, lost, owner, roll, settleLink, type System, weight, whole, type World } from './space.ts';
 import { entry, outside, sendAll, travel } from './systems.ts';
 import { G } from './war.ts';
 
@@ -65,7 +65,7 @@ export const command = (sys: System, side: Side) => {
     while (near.length && !(go.length && enough(to, [...has, ...go]))) go.push(near.shift()!);
     if (!go.length || !enough(to, [...has, ...go])) return;
     const helped = isWorld(to) && to.kind === 'planet' ? mending(to, side, then) * 0.3 : 0;
-    jobs.push({ to, go, good: good - there(to) * 0.15 - go.length * 1.5 - (far(go[0]) / 2000) * 3 + helped + Math.random() * 3 });
+    jobs.push({ to, go, good: good - there(to) * 0.15 - go.length * 1.5 - (far(go[0]) / 2000) * 3 + helped + roll(sys) * 3 });
   };
   for (const b of sys.worlds) {
     if (owner(b) !== side) job(b, owner(b) ? 18 : 13);
@@ -98,7 +98,7 @@ const moveOn = (sys: System, side: Side, free: Fleet[]) => {
     list = STARS.filter(({ star }) => star !== sys.star)
       .map(({ star }) => ({ star, ...wanted(G.systems[star], side), near: jumps[star] }))
       .filter(({ star, left, foes, trouble }) => (left || trouble) && weight(free) + going(star) > foes * 0.9)
-      .map((o) => ({ ...o, good: (o.trouble ? 3 : 0) - o.near * 1.5 - (going(o.star) && !o.foes ? 2 : 0) + Math.random() }))
+      .map((o) => ({ ...o, good: (o.trouble ? 3 : 0) - o.near * 1.5 - (going(o.star) && !o.foes ? 2 : 0) + roll(sys) }))
       .sort((a, b) => b.good - a.good)[0];
   if (!list) return;
   // no more than it takes, so that it spreads over the sector

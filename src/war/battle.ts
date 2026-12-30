@@ -2,10 +2,9 @@
 import { add, angle, apart, len, mul, sub, unit, type Vec } from '../maths.ts';
 import { FLAG, GUNS, move, order, overPole, settleShips, SHAPES, sideFor, SMALL } from './fleets.ts';
 import { GLOBE, type Side } from './galaxy.ts';
-import { bodyAt, type Core, type Field, type Fleet, fleetsIn, foesIn, type Ship, type Space } from './space.ts';
+import { bodyAt, type Core, type Field, type Fleet, fleetsIn, foesIn, roll, type Ship, type Space } from './space.ts';
 
 const GUNS_REACH = 5.4; // how far a planet shoots, from its middle
-const any = <T>(l: T[]) => l[Math.floor(Math.random() * l.length)];
 
 // small ships without a lead go to the nearest one left
 const enlist = (z: Space, side: Side, s: Ship) => {
@@ -39,6 +38,7 @@ const caught = (f: Fleet, g: Fleet) => {
 };
 const shoot = (z: Field, f: Fleet, dt: number) => {
   const foes = foesIn(z, f.side).filter((g) => apart(g.pos, f.pos) < 9);
+  if (!foes.length && (!z.core?.own || z.core.own === f.side || z.core.hp <= 0)) return;
   for (const s of f.ships) {
     if ((s.cd -= dt) > 0) continue;
     const { range, dmg } = s.lead ? FLAG : SMALL,
@@ -47,7 +47,7 @@ const shoot = (z: Field, f: Fleet, dt: number) => {
         .filter(({ d }) => d < range)
         .sort((a, b) => a.d - b.d);
     if (seen.length) {
-      const { t, g } = seen[Math.floor(Math.random() * Math.min(4, seen.length))],
+      const { t, g } = seen[Math.floor(roll(z) * Math.min(4, seen.length))],
         both = caught(f, g),
         n = worth(f, g) * (both ? CROSSFIRE : 1);
       z.shots.push({ a: s.pos, b: t.pos, side: f.side, t: 0, cross: both || n > 1.7 });
@@ -58,7 +58,7 @@ const shoot = (z: Field, f: Fleet, dt: number) => {
       p.hp -= dmg;
       z.shots.push({ a: s.pos, b: mul(unit(s.pos), GLOBE), side: f.side, t: 0 });
     }
-    s.cd = 0.8 + Math.random() * 0.4;
+    s.cd = 0.8 + roll(z) * 0.4;
   }
 };
 // a planet shoots at who comes near, but not over its poles. Once its defences are down it is taken by who has it to themselves
@@ -78,7 +78,7 @@ const guns = (z: Field, p: Core, dt: number) => {
       .filter((f) => len(f.pos) < 8)
       .flatMap((f) => f.ships.filter((s) => len(s.pos) < GUNS_REACH && overPole(unit(s.pos), p.axis) <= belt).map((s) => ({ s, f })));
   if (!on.length || p.hp <= 0 || (p.cd -= dt) > 0) return;
-  const { s, f } = any(on);
+  const { s, f } = on[Math.floor(roll(z) * on.length)];
   p.cd = 0.35;
   z.shots.push({ a: mul(unit(s.pos), GLOBE), b: s.pos, side: p.own, t: 0 });
   strike(s, f, dmg);
@@ -92,19 +92,19 @@ const plot = (z: Field, side: Side) => {
     if (f.with) {
       // slides round to a weak side of a fleet, now and then
       const { to } = f.with;
-      if (clever && to.kind === 'fleet' && Math.random() < 0.2) order(f, to, sideFor(f, to));
+      if (clever && to.kind === 'fleet' && roll(z) < 0.2) order(f, to, sideFor(f, to));
       continue;
     }
     const after = (o: Fleet) => fleetsIn(z, side).filter((g) => g.with?.to === o || g.plan?.to === o).length,
       good = (o: Fleet | Core) =>
         (o.kind === 'fleet' ? 12 + (clever ? after(o) * 9 - o.ships.length * 0.5 : 0) : o.own ? 5 - o.hp * 0.015 : 8) -
         apart(o.pos, f.pos) * 0.5 +
-        Math.random() * 3,
+        roll(z) * 3,
       best = [...foesIn(z, side), ...(z.core ? [z.core] : [])].map((o) => ({ o, n: good(o) })).sort((a, b) => b.n - a.n)[0];
     if (!best) continue;
     const front = unit(sub(f.pos, best.o.pos)),
-      about: Vec = unit([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5]);
-    order(f, best.o, !clever ? front : Math.random() < 0.5 ? sideFor(f, best.o) : unit(add(front, about)));
+      about: Vec = unit([roll(z) - 0.5, roll(z) - 0.5, roll(z) - 0.5]);
+    order(f, best.o, !clever ? front : roll(z) < 0.5 ? sideFor(f, best.o) : unit(add(front, about)));
   }
 };
 

@@ -20,9 +20,7 @@ const tick = (now: number) => {
   requestAnimationFrame(tick);
   const dt = Math.min(0.1, (now - prev) / 1000 || 0);
   prev = now;
-  const hours = passing(dt);
-  if (hours) {
-    step(hours);
+  if (step(passing(dt))) {
     if (cam.d < EDGE) redraw(); // the war does not show from out in the galaxy
     if (G.over) ended();
   }

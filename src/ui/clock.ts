@@ -20,21 +20,13 @@ export const pace = () => {
   return SPEEDS[Math.max(0, LEVELS[level] - (battles().length ? 1 : 0))];
 };
 
-const HOUR = 3600, // seconds
-  MINUTE = 1 / 60; // hours
+const HOUR = 3600; // seconds
 const stopped = () => G.paused || G.over;
-let flow = 1, // it takes a moment to slow down to real time and to go on
-  owed = 0;
+let flow = 1; // it takes a moment to slow down to real time and to go on
 // the hours that pass in this many seconds
 export const passing = (dt: number) => {
   flow = choosing() ? Math.max(0, flow - dt * 6) : Math.min(1, flow + dt * 3);
-  if (stopped()) return 0;
-  owed += (Math.max(1, pace() * flow) * dt) / HOUR;
-  // real time goes a minute at a time, or every order you look at would have to be worked out again for each picture
-  if (!flow && owed < MINUTE) return 0;
-  const hours = owed;
-  owed = 0;
-  return hours;
+  return stopped() ? 0 : (Math.max(1, pace() * flow) * dt) / HOUR;
 };
 // it lights up for a moment when it changes
 export const showSpeed = () => {

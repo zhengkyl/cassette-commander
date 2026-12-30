@@ -3,15 +3,16 @@ import { add, apart, cross, len, mul, square, sub, unit, type Vec } from '../mat
 import { fill, TEXT } from '../text.ts';
 import { fight, fly } from './battle.ts';
 import { course, courses, onCourse, setOff } from './courses.ts';
-import { besiege, inReach, sendCrews } from './crews.ts';
+import { besiege, flyCrews, inReach, sendCrews } from './crews.ts';
 import { command } from './enemy.ts';
 import { circleRound, GUNS, hold, order } from './fleets.ts';
 import { type Gate, gatesOf, orbit, type Planet, PLANETS, PULL, rate, REACH, RIM, type Side, STARS } from './galaxy.ts';
-import { bodies, type Core, type Course, EDGE, type Field, type Fleet, fleetsIn, foesIn, isField, isSystem, isWorld, lost, owner, type Place, settle, settleLink, type Space, type System, type Target, weight, whole, type World } from './space.ts';
+import { bodies, type Core, type Course, EDGE, type Field, type Fleet, fleetsIn, foesIn, isField, isSystem, isWorld, lost, owner, type Place, roll, settle, settleLink, type Space, type System, type Target, weight, whole, type World } from './space.ts';
 import { G } from './war.ts';
 
-const space = (): Omit<Space, 'of' | 'world'> => ({
+const space = (dice: number): Omit<Space, 'of' | 'world'> => ({
   t: 0,
+  dice,
   pos: [0, 0, 0],
   v: [0, 0, 0],
   pull: 14,
@@ -26,7 +27,7 @@ const space = (): Omit<Space, 'of' | 'world'> => ({
   bursts: [],
 });
 const battlefield = (of: System, world: World, core: Core | null): Field => ({
-  ...space(),
+  ...space(Math.floor(roll(of) * 2 ** 32)),
   of,
   world,
   t: of.t,
@@ -47,7 +48,7 @@ const worldOf = (sys: System, p: Planet, own: Side | ''): World => {
 export const openSystem = (star: number, t: number): System => {
   const planets = PLANETS.filter((p) => p.star === star),
     sys = {
-      ...space(),
+      ...space(Math.floor(Math.random() * 2 ** 32)),
       t,
       world: null,
       star,
@@ -314,7 +315,7 @@ const guard = (sys: System) => {
     if (foe) meetUp(f, foe, unit(sub(f.pos, foe.pos)));
   }
 };
-const FINE = 0.05; // hours to a step in a fight
+const BEAT = 0.25; // how often a system looks at what needs no more than that, in hours
 export const pass = (sys: System, dt: number) => {
   for (const b of sys.clashes) {
     // a fight in the open slows down until it circles the star like everything else
@@ -331,21 +332,21 @@ export const pass = (sys: System, dt: number) => {
     for (const side of ['us', 'them'] as const) besiege(sys, side);
   }
   lurk(sys);
-  guard(sys);
+  if (sys.t % BEAT === 0) {
+    guard(sys);
+    sendCrews(sys, BEAT);
+  }
   for (const f of sys.fleets) if (f.clash && !chasers(f).length) f.clash = null;
   for (const { field: z } of bodies(sys)) {
     if (!z.fleets.length && !z.shots.length && !z.bursts.length && !z.core?.hold) {
       z.t = sys.t;
       continue;
     }
-    while (sys.t - z.t > 1e-9) {
-      const step = Math.min(sys.t - z.t, fought(z) ? FINE : dt);
-      z.t += step;
-      fight(z, step);
-    }
+    z.t = sys.t;
+    fight(z, dt);
   }
-  sendCrews(sys, dt);
-  sys.puffs = sys.puffs.filter((x) => sys.t - x.t < 3.5);
+  flyCrews(sys, dt);
+  if (sys.puffs.length) sys.puffs = sys.puffs.filter((x) => sys.t - x.t < 3.5);
   // a fight in the open is over once one side is gone
   for (const b of sys.clashes.filter((b) => !fought(b.field))) {
     const left = [...b.field.fleets];
