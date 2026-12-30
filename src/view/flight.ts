@@ -1,5 +1,5 @@
 // ---------- flying: pull back, cross, and drop in. The ground covered at each moment is in proportion to how far out you are
-import { len, mix, ramp, sub, unit, type Vec } from '../maths.ts';
+import { apart, len, mix, ramp, sub, unit, type Vec } from '../maths.ts';
 import { still } from '../page.ts';
 import {
   type Anchor,
@@ -12,10 +12,10 @@ import {
   frame,
   gone,
   home,
+  inMiddle,
   lookAt,
   mapped,
   OUT,
-  selected,
   setFlight,
   spotOf,
   stopPush,
@@ -24,14 +24,12 @@ import {
 import { redraw } from './stage.ts';
 import { MIDDLE, sectorOf } from '../war/milkyway.ts';
 
-let offMap: Camera | null = null, // the view before the map
-  before: { id: string; view: Camera } | null = null; // and before you went up to this
+let offMap: Camera | null = null; // the view before the map
 export const goTo = (at: Anchor, d: number, quick?: boolean, facing?: Vec) => {
   const from: Anchor = { b: null, p: eye },
     far = len(sub(eye, spotOf(at))),
     l0 = Math.log(cam.d),
     l1 = Math.log(d);
-  if (at.b !== selected()?.b) cam.centered = false;
   offMap = null;
   cam.at = at;
   stopPush();
@@ -83,26 +81,40 @@ const tilted = (down: number) => {
 
 // the view once it gets to where it is going
 const bound = (): Camera => (fly ? { ...cam, d: Math.exp(fly.l1), V: fly.turn?.[1] ?? cam.V } : { ...cam });
-const returnTo = (was: Camera) => {
-  goTo(was.at, was.d, false, was.V);
-  if (was.at.b === selected()?.b) cam.centered = was.centered;
-};
 
 // go to a place, and go along with it if it moves. Off the map, a place is seen from the side again
 // and a gate from as near as it is drawn
 const beside = (id: string) => (sectorOf(id) ? FAR : id[0] === 's' ? WHOLE : id[0] === 'j' ? besideIt() * 8 : besideIt());
+// whether you are as near to it as you go
 export const upTo = (id: string) => bound().d < beside(id) * 1.3;
-export const visit = (id: string) => {
-  const view = upTo(id) ? before?.view : bound();
-  goTo({ b: id, p: [0, 0, 0] }, beside(id), false, mapped() ? tilted(0.45) : undefined);
-  before = view ? { id, view } : null;
+
+// The view before you went to something, to go back out to. It counts as long as you are within it and nearer
+let before: { id: string; view: Camera } | null = null;
+const outside = () => {
+  const view = before && !gone(before.view.at) ? before.view : null,
+    now = bound();
+  return view && now.d < view.d * 1.1 && apart(spotOf(now.at), spotOf(view.at)) < view.d * 1.5 ? view : null;
 };
-// and back out to the view before that, if there was one
-export const leave = (id: string) => {
-  const was = before?.id === id && before.view;
-  if (!was || gone(was.at) || was.d < bound().d) return false;
-  returnTo(was);
-  return true;
+// centering something and going up to it are one trip, and so is going from one thing to the next up close
+const setOut = (id: string) => {
+  if (!outside() || !(upTo(id) || (before!.id === id && inMiddle(id)))) before = { id, view: bound() };
+};
+// to the middle, as far off as you are
+export const bring = (id: string) => goTo({ b: id, p: [0, 0, 0] }, bound().d);
+export const center = (id: string) => {
+  setOut(id);
+  bring(id);
+};
+export const visit = (id: string) => {
+  setOut(id);
+  goTo({ b: id, p: [0, 0, 0] }, beside(id), false, mapped() ? tilted(0.45) : undefined);
+};
+// with nothing to go back to, from up close it is all of the system. From there it does nothing, so pressing it too often does no harm
+export const goBack = () => {
+  const view = outside();
+  before = null;
+  if (view) goTo(view.at, view.d, false, view.V);
+  else if (bound().d < besideIt() * 4) back();
 };
 
 // the galaxy is flat, so it is shown from well above
@@ -114,7 +126,7 @@ export const flyMap = () => {
     const here = { ...cam };
     goTo({ b: null, p: MIDDLE }, OUT, false, unit([0, 0.1, -1]));
     offMap = here;
-  } else if (was && !gone(was.at)) returnTo(was);
+  } else if (was && !gone(was.at)) goTo(was.at, was.d, false, was.V);
   else flyOut();
 };
 

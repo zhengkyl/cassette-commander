@@ -234,7 +234,9 @@
         "Q / E": "[Move down or up]",
         "← ↑ ↓ →": "Rotate view",
         "+ / -": "Zoom",
-        "F": "[Center, zoom in, go back]",
+        "F": "[Center selection, again to zoom in]",
+        "Shift F": "[Go back]",
+        "Y": "[Auto-center]",
         "Backspace": "[Zoom out one level]",
         "M": "[Galaxy map and back]",
         "H": "Toggle auto-horizon"
@@ -272,7 +274,7 @@
   },
   "selection": {
     "panel": "Selection",
-    "center": "[Keep centered]",
+    "center": "[Auto-center]",
     "yours": "Yours",
     "enemy": "Enemy",
     "unclaimed": "Unclaimed",

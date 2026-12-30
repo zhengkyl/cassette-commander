@@ -343,98 +343,95 @@ test('zooming in on a planet goes along with it, and panning away or going out e
   assert.equal(await page.evaluate(() => game.along()), null);
 });
 
-test('the selection stays in the middle while that is switched on', async () => {
+test('with auto-center on, selecting something brings it to the middle, and nothing else changes', async () => {
   const { page, frames } = await open();
-  const middle = async (id: string, why: string) => near(await spotAt(page, id), await page.evaluate(() => [game.cx, game.cy]), 1, why),
-    on = () => page.evaluate(() => !!game.cam.centered);
-  await page.evaluate(() => {
-    game.goTo({ b: 's4', p: [0, 0, 0] }, game.WHOLE, true);
-    game.look('p4-7');
-  });
-  await page.keyboard.press('f');
-  await frames();
-  assert.ok(await on());
+  const off = async (id: string) => {
+      const [x, y] = await spotAt(page, id);
+      return Math.hypot(x - (await page.evaluate(() => game.cx)), y - (await page.evaluate(() => game.cy)));
+    },
+    start = async (id: string) => {
+      await page.evaluate(() => game.goTo({ b: 's4', p: [0, 0, 0] }, game.WHOLE, true));
+      await frames();
+      await page.evaluate((id) => game.look(id), id);
+      await frames();
+    };
+  await start('p4-7');
+  assert.ok((await off('p4-7')) > 20);
+  await page.keyboard.press('y');
+  assert.equal(await page.getAttribute('#acts button', 'aria-pressed'), 'true');
+  await start('p4-2');
+  assert.ok((await off('p4-2')) < 1);
   assert.equal(await page.evaluate(() => game.cam.d), await page.evaluate(() => game.WHOLE)); // and it is no closer
-  assert.equal(await page.evaluate(() => game.cam.d), 3.4);
-  await middle('p4-7', 'switched on');
-  // wherever the pointer is, in and out
-  await page.mouse.move(200, 200);
-  for (const wheel of [-240, -240, -240, 240, 240, 240, 240, 240, 240]) {
-    await page.mouse.wheel(0, wheel);
+  // the wheel still zooms where you point
+  const [x, y] = await spotAt(page, 'p4-7');
+  await page.mouse.move(x, y);
+  for (let i = 0; i < 6; i++) {
+    await page.mouse.wheel(0, -240);
     await frames();
-    await middle('p4-7', 'after the wheel');
   }
-  await page.evaluate(() => game.turn(80, 30));
-  await page.evaluate(() => game.step(20));
-  await frames();
-  await middle('p4-7', 'after turning, and some time');
-  await page.evaluate(() => game.look('p4-2'));
-  await frames();
-  await middle('p4-2', 'after selecting something else');
-  assert.ok(await on());
-  await page.evaluate(() => game.pan(50, 0));
-  assert.ok(!(await on()));
+  assert.equal(await page.evaluate(() => game.along()), 'p4-7');
+  // moving or deselecting does not switch it off
+  await page.evaluate(() => {
+    game.pan(50, 0);
+    game.look(null);
+  });
+  await start('p4-7');
+  assert.ok((await off('p4-7')) < 1);
   await page.click('#acts button');
-  assert.ok(await on());
-  await page.evaluate(() => game.look(null));
-  assert.ok(!(await on()));
-  await page.evaluate(() => game.look('p4-2'));
-  await page.keyboard.press('f');
-  assert.ok(await on());
-  await page.evaluate(() => game.visit('s1'));
-  assert.ok(!(await on()));
+  await start('p4-2');
+  assert.ok((await off('p4-2')) > 20);
 });
 
-test('F centers the selection, then goes up to it, and then back out to the view before that', async () => {
+test('F centers the selection and then goes up to it, and Shift+F goes back to the view before that', async () => {
   const { page, frames } = await open();
-  const view = () => page.evaluate(() => [game.cam.d, ...game.cam.V]),
-    f = async () => {
-      await page.keyboard.press('f');
+  const view = () => page.evaluate(() => [game.cam.at.b, game.cam.d, ...game.cam.V] as const),
+    press = async (...keys: string[]) => {
+      for (const k of keys) await page.keyboard.press(k);
       await frames();
     },
-    at = async (id: string, centered: boolean) => {
-      near(await spotAt(page, id), await page.evaluate(() => [game.cx, game.cy]), 1, 'in the middle');
-      assert.equal(await page.evaluate(() => !!game.cam.centered), centered);
+    from = async (at: string, look: string) => {
+      await page.evaluate(([at, look]) => {
+        game.goTo({ b: at, p: [0, 0, 0] }, game.WHOLE, true);
+        game.look(look);
+      }, [at, look]);
+      await frames();
+      return view();
     },
-    beside = await page.evaluate(() => game.besideIt());
-  await page.evaluate(() => {
-    game.goTo({ b: 's4', p: [0, 0, 0] }, game.WHOLE, true);
-    game.look('p4-7');
-  });
-  await frames();
-  await f();
-  const far = await view();
-  await at('p4-7', true);
-  for (let i = 0; i < 2; i++) {
-    await f();
-    await at('p4-7', true);
-    assert.equal((await view())[0], beside);
-    await page.evaluate(() => game.turn(60, 20));
-    await f();
-    await at('p4-7', true);
-    near(await view(), far, 1e-6, 'back out');
-  }
-  // in and out without waiting to get there
-  for (let i = 0; i < 2; i++) await page.keyboard.press('f');
-  await frames();
-  near(await view(), far, 1e-6, 'in and out at once');
-  // a double-click goes there at once, and F goes back to all of the system, just as it was
-  await page.evaluate(() => {
-    game.goTo({ b: 's4', p: [0, 0, 0] }, game.WHOLE, true);
-    game.visit('p4-7');
-  });
-  await frames();
-  await f();
-  assert.deepEqual(await page.evaluate(() => [game.cam.at.b, game.cam.d]), ['s4', await page.evaluate(() => game.WHOLE)]);
+    at = async (id: string, d: number) => {
+      near(await spotAt(page, id), await page.evaluate(() => [game.cx, game.cy]), 1, 'in the middle');
+      assert.equal(await page.evaluate(() => game.cam.d), d);
+    },
+    [beside, whole] = await page.evaluate(() => [game.besideIt(), game.WHOLE]);
+  const was = await from('s4', 'p4-7');
+  await press('f');
+  await at('p4-7', whole);
+  await press('f');
+  await at('p4-7', beside);
+  await press('f');
+  await at('p4-7', beside);
+  await page.evaluate(() => game.turn(60, 20));
+  // twice ends up there from anywhere, also with something else right after, and back is still the view from the start
+  await page.evaluate(() => game.look('p4-2'));
+  assert.equal(await page.evaluate(() => game.cam.at.b), 'p4-7');
+  await press('f', 'f');
+  await at('p4-2', beside);
+  await press('Shift+F');
+  assert.deepEqual(await view(), was);
+  await press('Shift+F');
+  assert.deepEqual(await view(), was);
+  // once only centers, and that is undone as well
+  await press('f');
+  await press('Shift+F');
+  assert.deepEqual(await view(), was);
+  // after a double-click too
+  await page.evaluate(() => game.visit('p4-7'));
+  await press('Shift+F');
+  assert.deepEqual(await view(), was);
   // with nothing to go back to it is the system
-  await page.evaluate(() => {
-    game.goTo({ b: 's1', p: [0, 0, 0] }, game.WHOLE, true);
-    game.look('p1-2');
-    game.goTo({ b: 'p1-2', p: [0, 0, 0] }, game.besideIt(), true);
-  });
-  await frames();
-  await f();
-  assert.equal(await page.evaluate(() => game.cam.at.b), 's1');
+  await from('s1', 'p1-2');
+  await page.evaluate(() => game.goTo({ b: 'p1-2', p: [0, 0, 0] }, game.besideIt(), true));
+  await press('Shift+F');
+  assert.deepEqual((await view()).slice(0, 2), ['s1', whole]);
 });
 
 test('what there is to say about where you are shows without selecting it', async () => {
@@ -696,12 +693,12 @@ test('F with nothing selected centers the planet, system, cluster or galaxy you 
     near(eye, middle, 1e-9, String(id));
     assert.equal(d, id ? far[id] : 36000);
   }
-  // and again it goes back out
+  // and Shift+F goes back out
   await page.evaluate(() => game.visit('s0'));
   await frames();
   await page.evaluate(() => game.visit('p0-1'));
   await frames();
-  await page.keyboard.press('f');
+  await page.keyboard.press('Shift+F');
   await frames();
   assert.equal(await page.evaluate(() => game.cam.at.b), 's0');
 });
@@ -814,13 +811,11 @@ test('M shows the galaxy as a flat map, and a drag or M again tilts it back', as
   await frames();
   await page.click('#flat');
   assert.equal(await page.evaluate(() => game.mapped()), 0);
-  // from somewhere closer it is a look at the map and back, and the selection is still kept in the middle
+  // from somewhere closer it is a look at the map and back, and the view still goes along with the same thing
   await page.evaluate(() => {
     game.look('p4-7');
     game.visit('p4-7');
   });
-  await frames();
-  await page.click('#acts button');
   await frames();
   const was = await page.evaluate(() => [game.cam.d, ...game.cam.V]);
   await page.keyboard.press('m');
@@ -829,7 +824,7 @@ test('M shows the galaxy as a flat map, and a drag or M again tilts it back', as
   await page.keyboard.press('m');
   await frames();
   near(await page.evaluate(() => [game.cam.d, ...game.cam.V]), was, 1e-6, 'back');
-  assert.deepEqual(await page.evaluate(() => [game.cam.at.b, game.cam.centered]), ['p4-7', true]);
+  assert.equal(await page.evaluate(() => game.cam.at.b), 'p4-7');
   // going into a sector from the map tilts the view as well
   await page.keyboard.press('m');
   await page.evaluate(() => game.visit('g0'));
