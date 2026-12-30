@@ -14,6 +14,7 @@ type Game = typeof import('../src/view/camera.ts') &
   typeof import('../src/settings.ts') &
   typeof import('../src/ui/clock.ts') &
   typeof import('../src/ui/drag.ts') &
+  typeof import('../src/ui/menus.ts') &
   typeof import('../src/ui/orders.ts') &
   typeof import('../src/ui/preview.ts') &
   typeof import('../src/ui/selection.ts') &
@@ -26,6 +27,7 @@ const MODULES = [
   'view/marks',
   'view/stage',
   'ui/drag',
+  'ui/menus',
   'ui/orders',
   'ui/preview',
   'war/galaxy',
@@ -199,6 +201,26 @@ test('time runs at 1 while you choose where fleets go, and stops only when pause
   assert.ok(Math.abs(moved - 1) < 0.03, `${moved} hours in an hour`);
   await page.evaluate(() => game.pause(false));
   await page.waitForFunction(() => document.getElementById('speed')!.textContent === '1×');
+});
+
+test('only windows with an outline have a background, never text on its own', async () => {
+  const { page, frames } = await open();
+  for (const button of ['layers', 'colors', 'keys', 'order']) {
+    await page.evaluate((id) => {
+      if (id !== 'order') return game.show(id);
+      game.closed();
+      game.visit('s1');
+      game.pick(game.living('us')[0]);
+    }, button);
+    await frames();
+    const boxes = await page.evaluate(() =>
+      [...document.querySelectorAll('body *')].flatMap((e) => {
+        const { backgroundColor, borderTopWidth } = getComputedStyle(e);
+        return backgroundColor === 'rgb(0, 0, 0)' && borderTopWidth === '0px' ? [`${e.tagName} ${e.id}`] : [];
+      }),
+    );
+    assert.deepEqual(boxes, []);
+  }
 });
 
 test('coming closer to a planet ends up at it, whoever holds it', async () => {

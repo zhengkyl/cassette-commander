@@ -74,11 +74,6 @@ canvas:focus-visible {
   touch-action: none;
   cursor: grab;
 }
-#time,
-#speed,
-#pause {
-  background: var(--bg);
-}
 #top {
   position: absolute;
   top: 8px;
@@ -491,7 +486,6 @@ canvas:focus-visible {
   touch-action: none;
 }
 #level {
-  background: var(--bg);
   padding: 0 4px;
   line-height: 1.2;
 }
