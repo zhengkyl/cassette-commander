@@ -24,14 +24,15 @@ import {
 import { redraw } from './stage.ts';
 import { MIDDLE, sectorOf } from '../war/milkyway.ts';
 
-let before: Camera | null = null; // where you were before the map
+let offMap: Camera | null = null, // the view before the map
+  before: { id: string; view: Camera } | null = null; // and before you went up to this
 export const goTo = (at: Anchor, d: number, quick?: boolean, facing?: Vec) => {
   const from: Anchor = { b: null, p: eye },
     far = len(sub(eye, spotOf(at))),
     l0 = Math.log(cam.d),
     l1 = Math.log(d);
   if (at.b !== selected()?.b) cam.centered = false;
-  before = null;
+  offMap = null;
   cam.at = at;
   stopPush();
   redraw();
@@ -80,24 +81,41 @@ const tilted = (down: number) => {
   return unit([x, y, -down]);
 };
 
+// the view once it gets to where it is going
+const bound = (): Camera => (fly ? { ...cam, d: Math.exp(fly.l1), V: fly.turn?.[1] ?? cam.V } : { ...cam });
+const returnTo = (was: Camera) => {
+  goTo(was.at, was.d, false, was.V);
+  if (was.at.b === selected()?.b) cam.centered = was.centered;
+};
+
 // go to a place, and go along with it if it moves. Off the map, a place is seen from the side again
 // and a gate from as near as it is drawn
 const beside = (id: string) => (sectorOf(id) ? FAR : id[0] === 's' ? WHOLE : id[0] === 'j' ? besideIt() * 8 : besideIt());
-export const visit = (id: string) => goTo({ b: id, p: [0, 0, 0] }, beside(id), false, mapped() ? tilted(0.45) : undefined);
+export const upTo = (id: string) => bound().d < beside(id) * 1.3;
+export const visit = (id: string) => {
+  const view = upTo(id) ? before?.view : bound();
+  goTo({ b: id, p: [0, 0, 0] }, beside(id), false, mapped() ? tilted(0.45) : undefined);
+  before = view ? { id, view } : null;
+};
+// and back out to the view before that, if there was one
+export const leave = (id: string) => {
+  const was = before?.id === id && before.view;
+  if (!was || gone(was.at) || was.d < bound().d) return false;
+  returnTo(was);
+  return true;
+};
 
 // the galaxy is flat, so it is shown from well above
 export const flyOut = () => goTo({ b: null, p: MIDDLE }, OUT, false, tilted(1.15));
 // straight down on it, with the cluster you play in at the bottom, or back to where you were
 export const flyMap = () => {
-  const was = before;
+  const was = offMap;
   if (!mapped() && !(fly && was)) {
     const here = { ...cam };
     goTo({ b: null, p: MIDDLE }, OUT, false, unit([0, 0.1, -1]));
-    before = here;
-  } else if (was && !gone(was.at)) {
-    goTo(was.at, was.d, false, was.V);
-    if (was.at.b === selected()?.b) cam.centered = was.centered;
-  } else flyOut();
+    offMap = here;
+  } else if (was && !gone(was.at)) returnTo(was);
+  else flyOut();
 };
 
 // from a planet or a fleet to its system, from a system to the cluster, and from the cluster to the galaxy

@@ -5,21 +5,21 @@ import { setDrag, setRounding, turning } from './drag.ts';
 import { hud } from './hud.ts';
 import { closed, show } from './menus.ts';
 import { send, undo } from './orders.ts';
-import { goThere, look, nextFleet, nthFleet, switchCenter } from './selection.ts';
+import { focus, look, nextFleet, nthFleet } from './selection.ts';
 import { facing, go, origin, turn, zoom } from '../view/camera.ts';
 import { back, flyMap } from '../view/flight.ts';
 import { remeasure } from '../view/labels.ts';
 import { cv, redraw, size } from '../view/stage.ts';
 import { G } from '../war/war.ts';
 
-const KEYS: Record<string, (shift: boolean) => void> = {
+const KEYS: Record<string, () => void> = {
   ' ': () => pause(!G.paused),
   Tab: nextFleet,
   Enter: () => {
     send();
     hud();
   },
-  f: (shift) => (shift ? switchCenter() : goThere()),
+  f: focus,
   Backspace: back,
   h: nextLevel,
   m: flyMap,
@@ -89,7 +89,7 @@ addEventListener('keydown', (e) => {
     held.add(k);
   } else if (KEYS[k] && !(k === 'Tab' && e.shiftKey) && onMap) {
     e.preventDefault();
-    KEYS[k](e.shiftKey);
+    KEYS[k]();
   }
 });
 

@@ -351,9 +351,10 @@ test('the selection stays in the middle while that is switched on', async () => 
     game.goTo({ b: 's4', p: [0, 0, 0] }, game.WHOLE, true);
     game.look('p4-7');
   });
-  await page.keyboard.press('Shift+F');
+  await page.keyboard.press('f');
   await frames();
   assert.ok(await on());
+  assert.equal(await page.evaluate(() => game.cam.d), await page.evaluate(() => game.WHOLE)); // and it is no closer
   assert.equal(await page.evaluate(() => game.cam.d), 3.4);
   await middle('p4-7', 'switched on');
   // wherever the pointer is, in and out
@@ -378,19 +379,62 @@ test('the selection stays in the middle while that is switched on', async () => 
   await page.evaluate(() => game.look(null));
   assert.ok(!(await on()));
   await page.evaluate(() => game.look('p4-2'));
-  await page.keyboard.press('Shift+F');
-  // F goes up close, and leaves the switch as it is
   await page.keyboard.press('f');
-  await frames();
-  assert.equal(await page.evaluate(() => game.cam.d), await page.evaluate(() => game.besideIt()));
-  await middle('p4-2', 'up close');
   assert.ok(await on());
-  await page.keyboard.press('Shift+F');
-  await page.keyboard.press('f');
-  assert.ok(!(await on()));
-  await page.keyboard.press('Shift+F');
   await page.evaluate(() => game.visit('s1'));
   assert.ok(!(await on()));
+});
+
+test('F centers the selection, then goes up to it, and then back out to the view before that', async () => {
+  const { page, frames } = await open();
+  const view = () => page.evaluate(() => [game.cam.d, ...game.cam.V]),
+    f = async () => {
+      await page.keyboard.press('f');
+      await frames();
+    },
+    at = async (id: string, centered: boolean) => {
+      near(await spotAt(page, id), await page.evaluate(() => [game.cx, game.cy]), 1, 'in the middle');
+      assert.equal(await page.evaluate(() => !!game.cam.centered), centered);
+    },
+    beside = await page.evaluate(() => game.besideIt());
+  await page.evaluate(() => {
+    game.goTo({ b: 's4', p: [0, 0, 0] }, game.WHOLE, true);
+    game.look('p4-7');
+  });
+  await frames();
+  await f();
+  const far = await view();
+  await at('p4-7', true);
+  for (let i = 0; i < 2; i++) {
+    await f();
+    await at('p4-7', true);
+    assert.equal((await view())[0], beside);
+    await page.evaluate(() => game.turn(60, 20));
+    await f();
+    await at('p4-7', true);
+    near(await view(), far, 1e-6, 'back out');
+  }
+  // in and out without waiting to get there
+  for (let i = 0; i < 2; i++) await page.keyboard.press('f');
+  await frames();
+  near(await view(), far, 1e-6, 'in and out at once');
+  // a double-click goes there at once, and F goes back to all of the system, just as it was
+  await page.evaluate(() => {
+    game.goTo({ b: 's4', p: [0, 0, 0] }, game.WHOLE, true);
+    game.visit('p4-7');
+  });
+  await frames();
+  await f();
+  assert.deepEqual(await page.evaluate(() => [game.cam.at.b, game.cam.d]), ['s4', await page.evaluate(() => game.WHOLE)]);
+  // with nothing to go back to it is the system
+  await page.evaluate(() => {
+    game.goTo({ b: 's1', p: [0, 0, 0] }, game.WHOLE, true);
+    game.look('p1-2');
+    game.goTo({ b: 'p1-2', p: [0, 0, 0] }, game.besideIt(), true);
+  });
+  await frames();
+  await f();
+  assert.equal(await page.evaluate(() => game.cam.at.b), 's1');
 });
 
 test('what there is to say about where you are shows without selecting it', async () => {
@@ -652,6 +696,14 @@ test('F with nothing selected centers the planet, system, cluster or galaxy you 
     near(eye, middle, 1e-9, String(id));
     assert.equal(d, id ? far[id] : 36000);
   }
+  // and again it goes back out
+  await page.evaluate(() => game.visit('s0'));
+  await frames();
+  await page.evaluate(() => game.visit('p0-1'));
+  await frames();
+  await page.keyboard.press('f');
+  await frames();
+  assert.equal(await page.evaluate(() => game.cam.at.b), 's0');
 });
 
 test('a click never moves the view, and deselecting leaves it going along', async () => {
@@ -768,7 +820,7 @@ test('M shows the galaxy as a flat map, and a drag or M again tilts it back', as
     game.visit('p4-7');
   });
   await frames();
-  await page.keyboard.press('Shift+F');
+  await page.click('#acts button');
   await frames();
   const was = await page.evaluate(() => [game.cam.d, ...game.cam.V]);
   await page.keyboard.press('m');

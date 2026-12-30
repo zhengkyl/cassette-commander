@@ -129,6 +129,9 @@ const inReach = (at: Anchor) => {
   return onScreen(q) && q[3] < cam.d * 3;
 };
 
+// whether something is in the middle of the screen, or will be in a moment
+export const inMiddle = (id: string) => (fly ? cam.at.b === id : apart(eye, place(id) ?? eye) < cam.d * 0.02);
+
 // from far off a fleet at a planet is one mark with it
 export const markOf = (id: string) => (close() < 0.5 && fleetBy(id)?.in.world?.id) || id;
 

@@ -1,6 +1,6 @@
 import { hud } from './hud.ts';
-import { cam, home, selected } from '../view/camera.ts';
-import { flyOut, goTo, visit } from '../view/flight.ts';
+import { cam, home, inMiddle, selected } from '../view/camera.ts';
+import { back, flyOut, goTo, leave, upTo, visit } from '../view/flight.ts';
 import { redraw } from '../view/stage.ts';
 import { type Fleet } from '../war/space.ts';
 import { band } from '../war/systems.ts';
@@ -11,10 +11,6 @@ export const center = (on: boolean) => {
   const pick = selected();
   cam.centered = on && !!pick;
   if (pick && on) goTo(pick, cam.d);
-};
-export const switchCenter = () => {
-  center(!cam.centered);
-  hud();
 };
 const changed = () => {
   if (cam.centered) center(true);
@@ -57,6 +53,20 @@ export const goThere = () => {
     there = selected()?.b ?? (p || s || g)?.id;
   if (there) visit(there);
   else flyOut();
+};
+// one thing at a time: the selection comes to the middle and stays there, then the view goes up to it, and then back out to where it was
+export const focus = () => {
+  const id = selected()?.b;
+  if (!id) {
+    const { g, s, p } = home(),
+      here = (p || s || g)?.id;
+    if (!here || !upTo(here) || !inMiddle(here) || !leave(here)) goThere();
+  } else if (!inMiddle(id)) center(true);
+  else if (!upTo(id)) {
+    visit(id);
+    cam.centered = true;
+  } else if (!leave(id)) back();
+  hud();
 };
 // the same number again goes there
 export const nthFleet = (n: number, more: boolean) => {
