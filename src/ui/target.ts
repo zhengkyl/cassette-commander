@@ -1,11 +1,13 @@
 // ---------- what an order would go to at a place on the screen, with fleets selected
 import { clamp } from '../maths.ts';
-import { type Aim, isOpen, making, openSpace, starGoal, trip } from './orders.ts';
+import { making, trip } from './orders.ts';
+import { openSpace } from './preview.ts';
 import { cam, close, EDGE, home, scale, see } from '../view/camera.ts';
 import { bodies, under } from '../view/marks.ts';
 import { ghosts } from '../view/plans.ts';
 import { inReach, linked } from '../war/crews.ts';
 import { GLOBE, STARS } from '../war/galaxy.ts';
+import { type Aim, isOpen, starGoal } from '../war/routes.ts';
 import { isField, type System } from '../war/space.ts';
 import { abroad, chosen, systemAt, worldBy } from '../war/war.ts';
 

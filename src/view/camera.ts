@@ -153,14 +153,17 @@ export const subject = (s: Star): string => {
   return id && partOf(s, id) && inReach(on(id)) ? id : (along() ?? s.id);
 };
 
-// The selection if it is in reach, or else what the view goes along with, or else the middle of the screen. In a system that is always on a grid: it
-// is the spot there on the level of what the view is about, or straight above or below the middle if the level is too far off there
+// The first of these that is in reach: the selection, what the view goes along with, and the middle of the system, cluster or galaxy you are
+// in. That stays where it is when you move, so that turning goes on around what you look at. With none of them in reach it is the middle of
+// the screen. In a system that is always on a grid: it is the spot there on the level of what the view is about, or straight above or below
+// the middle if the level is too far off there
 export const origin = (): Anchor => {
   if (fly) return cam.at;
-  const { s } = home(),
+  const { g, s } = home(),
     pick = selected(),
-    b = s ? subject(s) : pick && inReach(pick) ? pick.b : along();
-  if (b && (b !== s?.id || G.look === b) && onScreen(see(place(b)!))) return on(b);
+    b = s ? subject(s) : pick && inReach(pick) ? pick.b : (along() ?? g?.id),
+    at = b ? on(b) : { b: null, p: MIDDLE };
+  if (inReach(at)) return at;
   if (!s) return loose(eye);
   const base = place(b!)!,
     spot = levelSpot(s, base);
@@ -240,18 +243,24 @@ export const turn = (dx: number, dy: number, about = origin()) => {
 
 const within = (s: Star, p: Vec, most = ROOM) => (apart(p, s.at) > most ? add(s.at, unit(sub(p, s.at)), most) : p);
 // In a system the view stays at the same height, or the grid would come along, and it can go anywhere in there
-export const pan = (dx: number, dy: number) => {
-  const m = cam.d / F,
-    { s } = home();
-  if (s) {
-    const down = dot(V, cam.n),
-      away = unit(cross(cam.n, R)),
-      to = add(add(eye, R, -dx * m), away, ((down > 0 ? -dy : dy) * m) / Math.max(0.35, Math.abs(down))),
-      most = Math.max(ROOM, apart(eye, s.at));
-    eye = within(s, to, most);
-  } else eye = add(add(eye, R, -dx * m), U, dy * m);
+const moveTo = (to: Vec) => {
+  const { s } = home();
+  eye = s ? within(s, to, Math.max(ROOM, apart(eye, s.at))) : to;
   detach();
   redraw();
+};
+const ahead = () => unit(cross(cam.n, R)); // where you look, but level
+// what you drag stays under the pointer. In a system that is a spot on the grid
+export const pan = (dx: number, dy: number) => {
+  const m = cam.d / F,
+    side = add(eye, R, -dx * m),
+    down = dot(V, cam.n);
+  moveTo(home().s ? add(side, ahead(), ((down > 0 ? -dy : dy) * m) / Math.max(0.35, Math.abs(down))) : add(side, U, dy * m));
+};
+// and the keys move you: sideways, forward or back, level with the horizon, and up or down
+export const go = (right: number, far: number, up: number) => {
+  const m = cam.d / F;
+  moveTo(add(add(add(eye, R, right * m), ahead(), far * m), cam.n, up * m));
 };
 
 // as close as the view gets, and as far. Fleets cannot leave the cluster, so while you choose where they go the view does not either

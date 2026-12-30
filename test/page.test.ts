@@ -15,7 +15,9 @@ type Game = typeof import('../src/view/camera.ts') &
   typeof import('../src/ui/clock.ts') &
   typeof import('../src/ui/drag.ts') &
   typeof import('../src/ui/music.ts') &
+  typeof import('../src/ui/menus.ts') &
   typeof import('../src/ui/orders.ts') &
+  typeof import('../src/ui/preview.ts') &
   typeof import('../src/ui/selection.ts') &
   typeof import('../src/war/time.ts') &
   typeof import('../src/war/war.ts');
@@ -27,7 +29,9 @@ const MODULES = [
   'view/stage',
   'ui/drag',
   'ui/music',
+  'ui/menus',
   'ui/orders',
+  'ui/preview',
   'war/galaxy',
   'war/milkyway',
   'war/war',
@@ -67,7 +71,7 @@ const open = async (context?: BrowserContext, url = server.resolvedUrls!.local[0
   return { page, errors, frames, context };
 };
 const near = (a: number[], b: number[], by: number, what: string) =>
-  assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) <= by, `${what}: ${a} is not ${b}`);
+  assert.ok(Math.hypot(...a.slice(0, b.length).map((x, i) => x - b[i])) <= by, `${what}: ${a} is not ${b}`);
 
 test('it starts, draws and logs no errors at every zoom level', async () => {
   const { page, errors, frames } = await open();
@@ -171,8 +175,54 @@ test('time runs in one step for each zoom level, and does not flicker between tw
     at(30);
     return { steps: all.filter((n, i) => n !== all[i - 1]), edge: [at(8.7), at(9.3), at(8.7), at(5), at(8.7), at(9.3)] };
   });
-  assert.deepEqual(seen.steps, [1, 8, 32, 8, 1]);
-  assert.deepEqual(seen.edge, [32, 32, 32, 8, 8, 8]);
+  assert.deepEqual(seen.steps, [1000, 10_000, 30_000, 100_000, 30_000, 10_000, 1000]);
+  assert.deepEqual(seen.edge, [100_000, 100_000, 100_000, 30_000, 30_000, 30_000]);
+});
+
+test('time runs at 1 while you choose where fleets go, and stops only when paused', async () => {
+  const { page, frames } = await open();
+  await page.evaluate(() => {
+    game.visit('s1');
+    game.pick(game.living('us')[0]);
+  });
+  await frames();
+  const [moved, paused] = await page.evaluate(() => {
+    const over = (seconds: number) => {
+      let hours = 0;
+      for (let t = 0; t < seconds; t += 0.1) hours += game.passing(0.1);
+      return hours;
+    };
+    const stopped = over(100);
+    game.G.paused = false;
+    over(1);
+    const moved = over(3600);
+    game.G.paused = true;
+    return [moved, stopped];
+  });
+  assert.equal(paused, 0);
+  assert.ok(Math.abs(moved - 1) < 0.03, `${moved} hours in an hour`);
+  await page.evaluate(() => game.pause(false));
+  await page.waitForFunction(() => document.getElementById('speed')!.textContent === '1×');
+});
+
+test('only windows with an outline have a background, never text on its own', async () => {
+  const { page, frames } = await open();
+  for (const button of ['layers', 'colors', 'keys', 'order']) {
+    await page.evaluate((id) => {
+      if (id !== 'order') return game.show(id);
+      game.closed();
+      game.visit('s1');
+      game.pick(game.living('us')[0]);
+    }, button);
+    await frames();
+    const boxes = await page.evaluate(() =>
+      [...document.querySelectorAll('body *')].flatMap((e) => {
+        const { backgroundColor, borderTopWidth } = getComputedStyle(e);
+        return backgroundColor === 'rgb(0, 0, 0)' && borderTopWidth === '0px' ? [`${e.tagName} ${e.id}`] : [];
+      }),
+    );
+    assert.deepEqual(boxes, []);
+  }
 });
 
 test('coming closer to a planet ends up at it, whoever holds it', async () => {
@@ -544,6 +594,33 @@ test('in a system an order is a sentence that you can step back in, and clicks a
   assert.deepEqual(errors, []);
 });
 
+test('a number selects a fleet and goes there the second time, Shift adds one, and Escape does one thing at a time', async () => {
+  const { page, frames } = await open();
+  const sel = () => page.evaluate(() => game.G.sel.length),
+    d = () => page.evaluate(() => game.cam.d),
+    was = await d();
+  await page.keyboard.press('1');
+  await frames();
+  assert.equal(await d(), was);
+  const one = await sel();
+  assert.ok(one);
+  await page.keyboard.press('1');
+  await frames();
+  assert.equal(await sel(), one);
+  assert.equal(await d(), await page.evaluate(() => game.besideIt()));
+  await page.keyboard.press('Shift+Digit2');
+  const two = await sel();
+  assert.ok(two > one);
+  await page.keyboard.press('l');
+  await page.keyboard.press('Escape');
+  assert.ok(await page.isHidden('#layers'));
+  assert.equal(await sel(), two);
+  await page.keyboard.press('Shift+Digit2');
+  assert.equal(await sel(), one);
+  await page.keyboard.press('Escape');
+  assert.equal(await sel(), 0);
+});
+
 test('F with nothing selected centers the planet, system, cluster or galaxy you are in', async () => {
   const { page, frames } = await open();
   const far: Record<string, number> = await page.evaluate(() => ({ g0: game.FAR, s0: game.WHOLE, 'p0-1': game.besideIt() }));
@@ -667,6 +744,22 @@ test('M shows the galaxy as a flat map, and a drag or M again tilts it back', as
   await frames();
   await page.click('#flat');
   assert.equal(await page.evaluate(() => game.mapped()), 0);
+  // from somewhere closer it is a look at the map and back, and the selection is still kept in the middle
+  await page.evaluate(() => {
+    game.look('p4-7');
+    game.visit('p4-7');
+  });
+  await frames();
+  await page.keyboard.press('Shift+F');
+  await frames();
+  const was = await page.evaluate(() => [game.cam.d, ...game.cam.V]);
+  await page.keyboard.press('m');
+  await frames();
+  assert.equal(await page.evaluate(() => game.mapped()), 1);
+  await page.keyboard.press('m');
+  await frames();
+  near(await page.evaluate(() => [game.cam.d, ...game.cam.V]), was, 1e-6, 'back');
+  assert.deepEqual(await page.evaluate(() => [game.cam.at.b, game.cam.centered]), ['p4-7', true]);
   // going into a sector from the map tilts the view as well
   await page.keyboard.press('m');
   await page.evaluate(() => game.visit('g0'));
@@ -707,6 +800,108 @@ test('a sector is named and lights up its surroundings while you point at it, a 
   assert.deepEqual(errors, []);
 });
 
+test('moving does not change what you turn around, so an arrow turns the view the same way wherever you are', async () => {
+  const { page, frames } = await open();
+  for (const id of [null, 'g0', 's4']) {
+    for (const far of [0, 150, -300]) {
+      await page.evaluate((id) => (id ? game.visit(id) : game.flyOut()), id);
+      await page.evaluate((far) => game.go(0, far, 0), far);
+      await frames();
+      const at = await page.evaluate(() => game.origin());
+      assert.deepEqual(at, id ? { b: id, p: [0, 0, 0] } : { b: null, p: await page.evaluate(() => game.MIDDLE) }, `${id} ${far}`);
+      if (id !== 'g0') continue;
+      // what is in front of it goes one way and what is behind it the other
+      const ways = await page.evaluate(() => {
+        const x = () => game.STARS.map((s) => game.see(s.at)![0]),
+          was = x();
+        game.turn(-20, 0);
+        return x().map((to, i) => Math.sign(to - was[i]));
+      });
+      assert.ok(ways.filter((w) => w < 0).length > 2 && ways.filter((w) => w > 0).length > 2, `${far}: ${ways}`);
+    }
+  }
+  await page.keyboard.down('ArrowLeft');
+  assert.ok(await page.evaluate(() => !!game.turning()));
+  await page.keyboard.up('ArrowLeft');
+  assert.ok(await page.evaluate(() => !game.turning()));
+});
+
+test('the keys move you for as long as they are held, and the menu lists the shortcuts', async () => {
+  const { page, frames } = await open();
+  await page.evaluate(() => game.goTo({ b: 's4', p: [0, 0, 0] }, game.WHOLE, true));
+  await frames();
+  const spot = () => spotAt(page, 's4'),
+    [x, y] = await spot();
+  await page.keyboard.down('d');
+  await page.waitForTimeout(300);
+  await page.keyboard.up('d');
+  await frames();
+  const [x2, y2] = await spot();
+  assert.ok(x2 < x - 60 && Math.abs(y2 - y) < 5, String([x, y, x2, y2]));
+  await page.waitForTimeout(100);
+  assert.deepEqual(await spot(), [x2, y2]);
+  await page.keyboard.press('w');
+  await frames();
+  assert.ok((await spot())[1] > y2 + 3);
+  // every key moves you, level with the horizon or straight up and down, also where there is no grid. The arrows go round the middle
+  for (const at of [null, 'g0', 's4', 'p4-7']) {
+    const [w, d, e] = await page.evaluate((id) => {
+      const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+        // where the camera is, seen from what it looks at to begin with: to the right, forward and up
+        by = (act: () => void) => {
+          if (id) game.goTo({ b: id, p: [0, 0, 0] }, id[0] === 'p' ? game.besideIt() : game.cam.d, true);
+          else game.flyOut();
+          game.lookAt(game.spotOf(game.cam.at));
+          const { n, V, d } = game.cam,
+            R = game.R,
+            F = [n[1] * R[2] - n[2] * R[1], n[2] * R[0] - n[0] * R[2], n[0] * R[1] - n[1] * R[0]],
+            was = game.eye.map((x, i) => x - V[i] * d);
+          act();
+          const to = game.eye.map((x, i) => (x - game.cam.V[i] * game.cam.d - was[i]) / d);
+          return [R, F, n].map((o) => dot(to, o));
+        };
+      return [
+        by(() => game.go(0, 50, 0)),
+        by(() => game.go(50, 0, 0)),
+        by(() => game.go(0, 0, 50)),
+      ];
+    }, at);
+    const most = (v: number[], k: number, way: number) =>
+      assert.ok(v[k] * way > 0.01 && v.every((x, i) => i === k || Math.abs(x) < 1e-6), `${at}: ${v}`);
+    most(w, 1, 1);
+    most(d, 0, 1);
+    most(e, 2, 1);
+  }
+  // and the arrows take you round what you look at, so they go against a drag
+  const look = () => page.evaluate(() => game.cam.V);
+  for (const [key, dx, dy] of [
+    ['ArrowLeft', -1, 0],
+    ['ArrowRight', 1, 0],
+    ['ArrowUp', 0, -1],
+    ['ArrowDown', 0, 1],
+  ] as const) {
+    await page.evaluate(() => game.goTo({ b: 's4', p: [0, 0, 0] }, game.WHOLE, true, [0.6, 0.6, -0.53]));
+    await frames();
+    const was = await look();
+    await page.evaluate(([dx, dy]) => game.turn(dx * 10, dy * 10), [dx, dy]);
+    const dragged = await look();
+    await page.evaluate(() => game.goTo({ b: 's4', p: [0, 0, 0] }, game.WHOLE, true, [0.6, 0.6, -0.53]));
+    await frames();
+    await page.keyboard.press(key);
+    const pressed = await look(),
+      same = pressed.reduce((sum, x, i) => sum + (x - was[i]) * (dragged[i] - was[i]), 0);
+    assert.ok(same < 0, key);
+  }
+  await page.keyboard.press('Shift+?');
+  assert.ok(await page.isVisible('#keys'));
+  await page.keyboard.press('/');
+  assert.ok(await page.isHidden('#keys'));
+  await page.keyboard.press('/');
+  assert.ok(await page.isVisible('#keys'));
+  await page.keyboard.press('Escape');
+  assert.ok(await page.isHidden('#keys'));
+});
+
 test('layers and colors are remembered', async () => {
   const { page, frames, context } = await open();
   await page.keyboard.press('l');
@@ -724,7 +919,7 @@ test('the built site runs from the folder GitHub Pages serves it in', async () =
   await frames();
   await page.keyboard.press(' ');
   assert.match((await page.textContent('#time'))!, /^Day \d+, \d\d:\d\d$/);
-  assert.match((await page.textContent('#speed'))!, /^\d+×$/);
+  assert.match((await page.textContent('#speed'))!, /^[\d,]+×$/);
   assert.deepEqual(errors, []);
 });
 

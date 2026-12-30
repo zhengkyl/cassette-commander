@@ -3,7 +3,7 @@ import { C, LAY } from '../settings.ts';
 import { fill, TEXT } from '../text.ts';
 import { ball, showLevel } from './ball.ts';
 import { lights, showSpeed } from './clock.ts';
-import { doing } from './orders.ts';
+import { doing } from './facts.ts';
 import { center } from './selection.ts';
 import { showOrder } from './sentence.ts';
 import { cam, close, home, mapped } from '../view/camera.ts';

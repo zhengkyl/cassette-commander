@@ -11,7 +11,7 @@ import { KPC, SPECKS, thickness } from '../war/milkyway.ts';
 const sheet = $<HTMLCanvasElement>('dust'),
   gl = sheet.getContext('webgl', { antialias: false, depth: false });
 
-// nearer stars are bigger and brighter
+// nearer stars are bigger and brighter. Each gets bigger at a point of its own, or there would be an edge across the galaxy
 const POINTS = `
   attribute vec3 at;
   uniform vec3 eye, right, up, ahead;
@@ -23,7 +23,8 @@ const POINTS = `
     float w = dot(o, ahead) + far, close = far / w;
     shine = w < far * 0.04 ? 0.0 : clamp(light * (0.25 + close * 0.6), 0.0, 1.0);
     gl_Position = w < far * 0.04 ? vec4(2.0, 2.0, 0.0, 1.0) : vec4(lens.zw + lens.xy * vec2(dot(o, right), dot(o, up)) / w, 0.0, 1.0);
-    gl_PointSize = close > 1.6 ? 2.0 : 1.0;
+    float own = fract(sin(dot(at.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    gl_PointSize = close > 1.2 + own * 2.0 ? 2.0 : 1.0;
   }`,
   FILL = `
   precision mediump float;

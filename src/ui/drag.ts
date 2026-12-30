@@ -44,4 +44,10 @@ export const setHover = (at: [number, number] | null) => {
 // a press may still be a click, and select something else to turn around. It counts as turning once it moves or is held this long
 export const HOLD = 250;
 export const turning = () =>
-  drag?.kind === 'turn' && (drag.moved || performance.now() - drag.t >= HOLD) ? { about: drag.about, held: drag.held } : undefined;
+  drag?.kind === 'turn' && (drag.moved || performance.now() - drag.t >= HOLD) ? { about: drag.about, held: drag.held } : rounding;
+
+// the same while the arrow keys turn the view
+let rounding: { about: Anchor; held: Vec } | undefined;
+export const setRounding = (r?: typeof rounding) => {
+  rounding = r;
+};

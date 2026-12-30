@@ -5,9 +5,12 @@ import {
   type Anchor,
   besideIt,
   cam,
+  type Camera,
   eye,
   FAR,
   fly,
+  frame,
+  gone,
   home,
   lookAt,
   mapped,
@@ -21,19 +24,23 @@ import {
 import { redraw } from './stage.ts';
 import { MIDDLE, sectorOf } from '../war/milkyway.ts';
 
+let before: Camera | null = null; // where you were before the map
 export const goTo = (at: Anchor, d: number, quick?: boolean, facing?: Vec) => {
   const from: Anchor = { b: null, p: eye },
     far = len(sub(eye, spotOf(at))),
     l0 = Math.log(cam.d),
     l1 = Math.log(d);
   if (at.b !== selected()?.b) cam.centered = false;
+  before = null;
   cam.at = at;
   stopPush();
   redraw();
   if (quick || still.matches) {
-    cam.d = d;
-    if (facing) cam.V = facing;
     setFlight(null);
+    cam.d = d;
+    lookAt(spotOf(at));
+    frame(); // the horizon there first, since it takes the way you look along
+    if (facing) cam.V = facing;
     return;
   }
   const rise = Math.max(0, Math.log(far * 0.9 + 1e-9) - Math.max(l0, l1)),
@@ -79,8 +86,18 @@ export const visit = (id: string) => goTo({ b: id, p: [0, 0, 0] }, beside(id), f
 
 // the galaxy is flat, so it is shown from well above
 export const flyOut = () => goTo({ b: null, p: MIDDLE }, OUT, false, tilted(1.15));
-// straight down on it, with the cluster you play in at the bottom, or back
-export const flyMap = () => (mapped() ? flyOut() : goTo({ b: null, p: MIDDLE }, OUT, false, unit([0, 0.1, -1])));
+// straight down on it, with the cluster you play in at the bottom, or back to where you were
+export const flyMap = () => {
+  const was = before;
+  if (!mapped() && !(fly && was)) {
+    const here = { ...cam };
+    goTo({ b: null, p: MIDDLE }, OUT, false, unit([0, 0.1, -1]));
+    before = here;
+  } else if (was && !gone(was.at)) {
+    goTo(was.at, was.d, false, was.V);
+    if (was.at.b === selected()?.b) cam.centered = was.centered;
+  } else flyOut();
+};
 
 // from a planet or a fleet to its system, from a system to the cluster, and from the cluster to the galaxy
 export const back = () => {
