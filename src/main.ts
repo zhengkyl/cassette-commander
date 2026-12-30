@@ -12,6 +12,7 @@ import { cam, type Camera, coast, detach, EDGE, fly, frame, gone, lookAt, settle
 import { flying } from './view/flight.ts';
 import { draw } from './view/scene.ts';
 import { cv, dirty, drawn, redraw, size } from './view/stage.ts';
+import { playAhead } from './war/ahead.ts';
 import { step } from './war/time.ts';
 import { G, newWar, pack, setWar, unpack } from './war/war.ts';
 
@@ -25,6 +26,7 @@ const tick = (now: number) => {
     if (cam.d < EDGE) redraw(); // the war does not show from out in the galaxy
     if (G.over) ended();
   }
+  playAhead();
   if (gone(cam.at)) detach();
   if (!fly) lookAt(spotOf(cam.at));
   holding(dt);

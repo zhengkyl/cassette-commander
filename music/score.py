@@ -163,17 +163,17 @@ def piano():
     return [low, bow]
 
 
-def tick(pitch='D5', loud=84, wood=76):
+def tick(loud=84, wood=76):
     """one tick of a clock, on plucked strings"""
     plucked, under, block = Part(45, 110, 50), Part(45, 90, 80), Part(115, 84, 64)
-    plucked.play(0.05, 0.1, note(pitch), loud, 0)
+    plucked.play(0.05, 0.1, note('D5'), loud, 0)
     under.play(0.05, 0.1, note('D4'), 70, 0)
     block.play(0.05, 0.1, wood, 52, 0)
     return [plucked, under, block]
 
 
 def tock():
-    return tick('A4', 70, 72)
+    return tick(70, 72)
 
 
 # how many bars it loops over, or 0 for a single hit, how loud it is on average, in decibels, how much of the hall is in it, what is cut off
@@ -185,7 +185,7 @@ PARTS = {
     'heart': (heart, 0, -22.2, 0, 800, 1.5),
     'piano': (piano, 0, -30.7, 0, 4500, 2.6),
     'tick': (tick, 0, -32, 0, 16000, 0.9),
-    'tock': (tock, 0, -32, 0, 16000, 0.9),
+    'tock': (tock, 0, -33, 0, 16000, 0.9),
 }
 
 

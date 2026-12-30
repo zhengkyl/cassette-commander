@@ -1,5 +1,6 @@
-// ---------- the music. Calm is an orchestra with long rests. As a fight nears it fades, and a clock ticks. The fight is a heartbeat and a
-// low piano, and ears that ring louder and louder until it is decided. music/score.py makes the sounds
+// ---------- the music. Calm is an orchestra with long rests. As a fight between fleets nears it fades, and a clock ticks. The fight is a
+// heartbeat and a low piano, and near its end your ears ring louder and louder. A siege is only the calm, further away, and a heartbeat.
+// music/score.py makes the sounds
 import { $, store, stored } from '../page.ts';
 import calm from '../music/calm.mp3';
 import hall from '../music/hall.mp3';
@@ -9,35 +10,55 @@ import piano from '../music/piano.mp3';
 import ring from '../music/ring.mp3';
 import tick from '../music/tick.mp3';
 import tock from '../music/tock.mp3';
-import { pace } from './clock.ts';
+import { level, pace, speed } from './clock.ts';
+import { overAt } from '../war/ahead.ts';
 import { danger } from '../war/danger.ts';
+import { G } from '../war/war.ts';
+import type { World } from '../war/space.ts';
 
 const LEAD = 1, // seconds of a loop that are repeated on both ends of its file, since an MP3 starts and ends a little off
   LOOPS = { calm: 208, hum: 32, ring: 32 }, // seconds
   REST = 49, // the bar of the calm piece where the last rest is. It starts and comes back there, and grows into the softest phrase
   BAR = 4, // seconds
   WARNING = 20, // how many seconds before a fight the clock starts
-  LONGEST = 150, // but no more hours than this, or it would tick all the time from far out
-  CLIMB = 7, // the ringing takes at least this many seconds to get to the top, so a fight that is over in a moment is no shriek
-  STEP = 60 / 66 / 2; // seconds. The clock ticks on every step, and the heart beats on every other one, 66 times a minute
+  CLIMAX = 12, // the last seconds of a fight, when your ears ring
+  CLIMB = 7, // but the ringing takes at least this many to get to the top, so a fight that is over in a moment is no shriek
+  STEP = 60 / 66 / 2; // seconds. The clock and the piano play on every step, and the heart beats on every other one, 66 times a minute
 
-// The tunes, in half steps from D. The clock plays a note on every step, and the piano one with each heartbeat
-const CLOCK = [0, -5, 3, -5], // D A F A
-  PIANO = [0, -2, -4, -5]; // D C Bb A
+// The tunes, in half steps from D. Each goes through short sections of 2 to 4 notes, and then starts over
+const CLOCK = [
+    [0, -5, 3, -5],
+    [-2, -7, 2, -7],
+    [-4, 0, 3, 0],
+    [-5, -1, 2, -1],
+    [7, 5, 3],
+    [5, 3, 2],
+    [3, 0],
+    [-4, 0, -2, 2],
+    [7, 2, -1, 2],
+  ].flat(),
+  PIANO = [
+    [0, -5, 0, 3],
+    [-2, -7, -2, 2],
+    [-4, 0, -4, -7],
+    [-5, -5, -1, 2],
+    [7, 5, 3],
+    [5, 3, 2],
+    [3, 0],
+    [-4, -4, -2, -2],
+    [-5, -1, 2, -1],
+  ].flat(),
+  ACCENT = [1.2, 0.72, 0.94, 0.72]; // how loud the piano is next to the heart, step by step
 
-// how loud things are, in decibels, by how near a fight is or how close it is to being decided
+// how loud things are, in decibels, by how near a fight is or how near its end
 type Curve = [x: number, value: number][];
 const TICKS: Curve = [
     [0, -9],
     [1, -4],
   ],
-  HEART: Curve = [
+  BEATS: Curve = [
     [0, -9],
     [1, -5],
-  ],
-  LOW: Curve = [
-    [0, -13],
-    [1, -9],
   ],
   RING: Curve = [
     [0, -90],
@@ -47,12 +68,14 @@ const TICKS: Curve = [
     [0.88, -6],
     [1, 0],
   ],
+  SIEGE = 10 ** (-12 / 20),
   AFTER = 0.28, // how much of the ringing stays once a fight is over
   CALM: Curve = [
     [0, 1],
     [0.5, 0.3],
     [0.9, 0],
-  ]; // and this one is not in decibels, but by how much of the calm is gone
+  ], // and this one is not in decibels, but by how much of the calm is gone
+  AWAY = 0.36; // which is this much in a siege
 
 const at = (points: Curve, x: number) => {
   const i = points.findIndex((p) => p[0] >= x);
@@ -130,52 +153,65 @@ const orchestra = (loud: number) => {
 // the steps of the beat are planned a little ahead, since the page is not on time enough for one
 const AHEAD = 0.6;
 let next = 0, // when the next step is
-  count = 0;
-const strike = (buffer: AudioBuffer, up: number, loud: number) => {
+  count = 0; // and which one, since this kind of beat began
+const strike = (buffer: AudioBuffer, loud: number, up = 0, length = Infinity) => {
   const { ctx, beat } = playing!,
-    note = new AudioBufferSourceNode(ctx, { buffer, detune: up * 100 });
-  note.connect(new GainNode(ctx, { gain: loud })).connect(beat);
+    note = new AudioBufferSourceNode(ctx, { buffer, detune: up * 100 }),
+    gain = new GainNode(ctx, { gain: loud });
+  note.connect(gain).connect(beat);
   note.start(next);
+  if (length < Infinity) gain.gain.setTargetAtTime(0, next + length, 0.12);
 };
-const beat = (now: number, near: number, fight: boolean, end: number) => {
+type Beat = 'near' | 'fight' | 'siege' | '';
+const beat = (now: number, kind: Beat, near: number, close: number) => {
   const { heart, piano, tick, tock } = playing!;
   if (next < now) next = now + 0.05;
   for (; next < now + AHEAD; next += STEP) {
-    const odd = count % 2;
-    if (!fight)
-      strike(odd ? tock : tick, CLOCK[count % CLOCK.length] + (odd ? 5 : 0), gain(TICKS, near)); // the tock is an A
-    else if (!odd) {
-      strike(heart, 0, gain(HEART, end));
-      strike(piano, PIANO[(count / 2) % PIANO.length], gain(LOW, end));
-    }
+    const odd = count % 2,
+      loud = kind === 'siege' ? SIEGE : gain(BEATS, close);
+    if (kind === 'near') strike(odd ? tock : tick, gain(TICKS, near), CLOCK.at(count % CLOCK.length));
+    else if (!odd) strike(heart, loud);
+    // a note ends as the next one starts, or low ones would blur together
+    if (kind === 'fight') strike(piano, loud * ACCENT.at(count % 4)!, PIANO.at(count % PIANO.length), STEP);
     count++;
   }
 };
 
-let close = 0, // how close the fight is to being decided, as far as the ringing has climbed
+let followed: World | undefined, // the fight that the ringing goes by
+  close = 0, // how near its end is, as far as the ringing has climbed
   ringing = 0, // how loud your ears still ring
-  was = false; // whether there was a beat
+  was: Beat = '';
 export const play = (dt: number) => {
   if (!playing || playing.ctx.state !== 'running') return;
   const { ctx, hum, ring, beat: hits } = playing,
     now = ctx.currentTime,
-    { near, fight, end } = danger(Math.min(LONGEST, (WARNING * pace()) / 3600)),
-    tense = fight || near > 0,
-    towards = (from: number, to: number, seconds: number) => from + (to - from) * (1 - Math.exp(-dt / seconds));
-  gone = towards(gone, fight ? 1 : near, fight ? 0.8 : near > gone ? 3 : 5);
+    { near, fights, siege } = danger((WARNING * pace()) / 3600),
+    // out in the cluster everything is over in a moment, so it stays calm there
+    kind = level > 2 ? '' : fights.length ? 'fight' : near ? 'near' : siege ? 'siege' : '',
+    tense = kind === 'fight' || kind === 'near',
+    towards = (from: number, to: number, seconds: number) => from + (to - from) * (1 - Math.exp(-dt / seconds)),
+    away = { fight: 1, near, siege: AWAY, '': 0 }[kind];
+  gone = towards(gone, away, kind === 'fight' ? 0.8 : away > gone ? 3 : 5);
   orchestra(at(CALM, gone));
   hum.gain.setTargetAtTime(tense ? 1 : 0, now, tense ? 3 : 0.8);
-  // the ringing falls quickly once a fight is decided, but some of it stays in your ears for a while
-  close = fight ? Math.min(end, close + dt / CLIMB) : 0;
-  const loud = fight ? gain(RING, close) : 0;
+  // the ringing goes back down if the end moves further off, as when you pause or send help
+  followed = kind === 'fight' ? (fights.find((b) => b.id === followed?.id) ?? fights[0]) : undefined;
+  const end = followed && overAt(followed),
+    left = end === undefined ? Infinity : Math.max(1e-6, end - G.t) / speed(),
+    climb = Math.max(0, Math.min(1, 1 - (left - 1) / CLIMAX)) - close; // it gets there a second early, since it is heard a little late
+  close = followed ? close + Math.max(-dt / 3, Math.min(dt / CLIMB, climb)) : 0;
+  // the ringing falls quickly once a fight is over, but some of it stays in your ears for a while
+  const loud = followed ? gain(RING, close) : 0;
   ringing = Math.max(towards(ringing, 0, 3), loud * AFTER);
   ring.gain.setTargetAtTime(Math.max(loud, ringing), now, 0.3);
-  if (tense !== was) {
-    hits.gain.setTargetAtTime(tense ? 1 : 0, now, 0.03);
-    if (tense) [next, count] = [0, 0];
-    was = tense;
+  if (kind !== was) {
+    hits.gain.setTargetAtTime(kind ? 1 : 0, now, kind === 'siege' ? 1.5 : 0.03);
+    // every tune starts at its first note, but the heart does not skip a beat
+    count = was && count % 2 ? -1 : 0;
+    if (!was) next = 0;
+    was = kind;
   }
-  if (tense) beat(now, near, fight, close);
+  if (kind) beat(now, kind, near, close);
 };
 
 const lights = () => $('music').setAttribute('aria-pressed', String(on));

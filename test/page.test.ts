@@ -1040,16 +1040,19 @@ test('the music starts with the first click, follows danger, and stays off once 
   const loud = () => page.evaluate(() => (['calm', 'beat', 'ring'] as const).map((k) => game.playing![k].gain.value));
   await page.waitForFunction(() => game.playing!.calm.gain.value > 0.9);
   assert.deepEqual((await loud()).slice(1), [0, 0]);
-  // two fleets in one place, and a lead ship nearly lost
+  // two fleets in one place, and one of them has few ships left
   await page.evaluate(() => {
     const [f] = game.living('us'),
       [foe] = game.living('them');
     foe.in.fleets.splice(foe.in.fleets.indexOf(foe), 1);
     foe.in = f.in;
     f.in.fleets.push(foe);
-    f.ships[0].hp = 9;
+    foe.ships.length = 2;
+    // near enough that it does not go by in a moment
+    setInterval(() => (game.cam.d = 1.8), 50);
+    game.pause(false);
   });
-  await page.waitForFunction(() => game.playing!.ring.gain.value > 0.5);
+  await page.waitForFunction(() => game.playing!.ring.gain.value > 0.3);
   const [calm, beat] = await loud();
   assert.ok(calm < 0.05 && beat > 0.95, `calm ${calm}, beat ${beat}`);
   // it is over, and only the ringing is left
