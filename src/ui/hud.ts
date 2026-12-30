@@ -4,9 +4,9 @@ import { fill, TEXT } from '../text.ts';
 import { ball, showLevel } from './ball.ts';
 import { lights, showSpeed } from './clock.ts';
 import { doing } from './facts.ts';
-import { center } from './selection.ts';
+import { centering, switchCentering } from './selection.ts';
 import { showOrder } from './sentence.ts';
-import { cam, close, home, mapped } from '../view/camera.ts';
+import { close, home, mapped } from '../view/camera.ts';
 import { flyMap, flyOut, visit } from '../view/flight.ts';
 import { cv, redraw } from '../view/stage.ts';
 import { SHAPES } from '../war/fleets.ts';
@@ -69,7 +69,7 @@ interface Act {
 const acts = (l: Fleet[]) => {
   const z = close() > 0.5 && home().p?.field,
     list: Act[] = [
-      { name: T.center, on: !!cam.centered, set: () => center(!cam.centered) },
+      { name: T.center, on: centering, set: switchCentering },
       ...(l.length && l.every((f) => isField(f.in) && f.in === z)
         ? (Object.keys(SHAPES) as Shape[]).map((k) => ({
             name: TEXT.fleets.shapes[k],

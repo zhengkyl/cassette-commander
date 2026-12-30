@@ -25,7 +25,7 @@ ball.addEventListener('pointermove', (e) => {
   const dx = e.clientX - rolling.x;
   rolling.x = e.clientX;
   rolling.far += Math.abs(dx);
-  if (rolling.far > 4) roll(dx * 0.012);
+  if (rolling.far > 4) roll(-dx * 0.012); // the top of it goes the way you drag
 });
 ball.addEventListener('click', () => {
   if (!rolling || rolling.far <= 4) nextLevel();

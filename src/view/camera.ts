@@ -25,7 +25,6 @@ export interface Camera {
   V: Vec;
   n: Vec;
   level: Level;
-  centered?: boolean; // the selection stays in the middle, until you switch that off or move away
 }
 
 export const cam: Camera = { at: { b: null, p: [0, 0, 0] }, d: FAR, V: unit([0.53, 0.743, -0.408]), n: Z, level: 'Auto' };
@@ -108,7 +107,6 @@ export const gone = (at: Anchor) => !!at.b && !place(at.b);
 let last: Vec = [0, 0, 0]; // where the view was, for when what it goes along with is gone
 export const spotOf = (at: Anchor): Vec => (last = at.b ? add(place(at.b) ?? sub(last, at.p), at.p) : at.p);
 export const detach = () => {
-  cam.centered = false;
   cam.at = { b: null, p: eye };
   cam.at = loose(eye);
   fly = null;
@@ -128,6 +126,9 @@ const inReach = (at: Anchor) => {
   const q = see(spotOf(at));
   return onScreen(q) && q[3] < cam.d * 3;
 };
+
+// whether something is in the middle of the screen, or will be in a moment
+export const inMiddle = (id: string) => (fly ? cam.at.b === id : apart(eye, place(id) ?? eye) < cam.d * 0.02);
 
 // from far off a fleet at a planet is one mark with it
 export const markOf = (id: string) => (close() < 0.5 && fleetBy(id)?.in.world?.id) || id;
@@ -232,7 +233,7 @@ export const turn = (dx: number, dy: number, about = origin()) => {
   cam.V = unit(spin(spin(cam.V, R, pitch - to), cam.n, -dx * TURN));
   frame();
   redraw();
-  if (fly || cam.centered) return;
+  if (fly) return;
   // the origin keeps its place on screen. The horizon can lean with every step, so close in on it
   for (let i = 0; i < 3; i++) {
     eye = add(add(add(p, R, -x), U, -y), V, -z);
@@ -317,10 +318,6 @@ export const zoom = (k: number, x?: number, y?: number) => {
   redraw();
   if (fly) {
     fly.l1 = clamp(fly.l1 + Math.log(k), Math.log(CLOSEST), Math.log(farthest()));
-    return;
-  }
-  if (cam.centered) {
-    cam.d = clamp(cam.d * k, Math.min(cam.d, closest(cam.at)), farthest());
     return;
   }
   if (k > 1) {
