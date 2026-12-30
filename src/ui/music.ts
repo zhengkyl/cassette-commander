@@ -1,15 +1,17 @@
-// ---------- the music. Calm is an orchestra with long rests. As a fight between fleets nears it fades, and a clock ticks. The fight is a
-// heartbeat and a low piano, and near its end your ears ring louder and louder. A siege is only the calm, further away, and a heartbeat.
-// music/score.py makes the sounds
+// ---------- the music. Calm is an orchestra with long rests. As a fight between fleets nears it fades, and a clock ticks faster and faster.
+// The fight is a slow heartbeat and one low note on a piano, and near its end your ears ring louder and louder. If there is no fight after
+// all, the clock slows down and ends on a chord. A siege is only the calm, further away, and a heartbeat. music/score.py makes the sounds
 import { $, store, stored } from '../page.ts';
 import calm from '../music/calm.mp3';
 import hall from '../music/hall.mp3';
 import heart from '../music/heart.mp3';
+import home from '../music/home.mp3';
 import hum from '../music/hum.mp3';
 import piano from '../music/piano.mp3';
 import ring from '../music/ring.mp3';
 import tick from '../music/tick.mp3';
 import tock from '../music/tock.mp3';
+import { ramp } from '../maths.ts';
 import { level, pace, speed } from './clock.ts';
 import { overAt } from '../war/ahead.ts';
 import { danger } from '../war/danger.ts';
@@ -23,32 +25,13 @@ const LEAD = 1, // seconds of a loop that are repeated on both ends of its file,
   WARNING = 20, // how many seconds before a fight the clock starts
   CLIMAX = 12, // the last seconds of a fight, when your ears ring
   CLIMB = 7, // but the ringing takes at least this many to get to the top, so a fight that is over in a moment is no shriek
-  STEP = 60 / 66 / 2; // seconds. The clock and the piano play on every step, and the heart beats on every other one, 66 times a minute
-
-// The tunes, in half steps from D. Each goes through short sections of 2 to 4 notes, and then starts over
-const CLOCK = [
-    [0, -5, 3, -5],
-    [-2, -7, 2, -7],
-    [-4, 0, 3, 0],
-    [-5, -1, 2, -1],
-    [7, 5, 3],
-    [5, 3, 2],
-    [3, 0],
-    [-4, 0, -2, 2],
-    [7, 2, -1, 2],
-  ].flat(),
-  PIANO = [
-    [0, -5, 0, 3],
-    [-2, -7, -2, 2],
-    [-4, 0, -4, -7],
-    [-5, -5, -1, 2],
-    [7, 5, 3],
-    [5, 3, 2],
-    [3, 0],
-    [-4, -4, -2, -2],
-    [-5, -1, 2, -1],
-  ].flat(),
-  ACCENT = [1.2, 0.72, 0.94, 0.72]; // how loud the piano is next to the heart, step by step
+  STEP = 60 / 66 / 2, // seconds. The piano plays on every step, and the heart beats on every other one, 66 times a minute
+  HURRY = 3, // how many times as fast the clock goes by the time the fight starts
+  // tunes for the clock, in half steps from D. It goes round the first, and ends with the second if there is no fight
+  CLOCK = [0, -5, 3, -5], // D A F A
+  RESOLVE = [5, 2, -1, 0], // G E C# D
+  SLOW = 0.9, // seconds. Where the clock has slowed down to by the end of that
+  ACCENT = [1, 0.6, 0.78, 0.6]; // how hard the piano plays, step by step
 
 // how loud things are, in decibels, by how near a fight is or how near its end
 type Curve = [x: number, value: number][];
@@ -93,7 +76,9 @@ const loop = (ctx: AudioContext, buffer: AudioBuffer, length: number, from = 0) 
 };
 const tune = async () => {
   const ctx = new AudioContext({ sampleRate: 32000 }), // plenty for an orchestra, and a third less memory
-    [piece, room, low, ears, ...hits] = await Promise.all([calm, hall, hum, ring, heart, piano, tick, tock].map((url) => load(ctx, url))),
+    [piece, room, low, ears, ...hits] = await Promise.all(
+      [calm, hall, hum, ring, heart, piano, tick, tock, home].map((url) => load(ctx, url)),
+    ),
     silent = () => new GainNode(ctx, { gain: 0 }),
     band = {
       ctx,
@@ -101,11 +86,12 @@ const tune = async () => {
       calm: silent(),
       hum: silent(),
       ring: silent(),
-      beat: silent(),
+      beat: new GainNode(ctx),
       heart: hits[0],
       piano: hits[1],
       tick: hits[2],
       tock: hits[3],
+      home: hits[4],
     },
     out = silent(),
     // the echo of the hall. It was made at 48000 samples a second, and with fewer of them it is that much quieter
@@ -150,52 +136,66 @@ const orchestra = (loud: number) => {
   }
 };
 
-// the steps of the beat are planned a little ahead, since the page is not on time enough for one
+// notes are planned a little ahead, since the page is not on time enough for a beat
 const AHEAD = 0.6;
 let next = 0, // when the next step is
-  count = 0; // and which one, since this kind of beat began
-const strike = (buffer: AudioBuffer, loud: number, up = 0, length = Infinity) => {
+  count = 0, // and which one, since this kind of beat began
+  planned: { note: AudioBufferSourceNode; at: number }[] = [];
+const strike = (buffer: AudioBuffer, at: number, loud: number, up = 0) => {
   const { ctx, beat } = playing!,
-    note = new AudioBufferSourceNode(ctx, { buffer, detune: up * 100 }),
-    gain = new GainNode(ctx, { gain: loud });
-  note.connect(gain).connect(beat);
-  note.start(next);
-  if (length < Infinity) gain.gain.setTargetAtTime(0, next + length, 0.12);
+    note = new AudioBufferSourceNode(ctx, { buffer, detune: up * 100 });
+  note.connect(new GainNode(ctx, { gain: loud })).connect(beat);
+  note.start(at);
+  planned = [...planned.filter((x) => x.at > ctx.currentTime), { note, at }];
 };
-type Beat = 'near' | 'fight' | 'siege' | '';
-const beat = (now: number, kind: Beat, near: number, close: number) => {
-  const { heart, piano, tick, tock } = playing!;
-  if (next < now) next = now + 0.05;
-  for (; next < now + AHEAD; next += STEP) {
-    const odd = count % 2,
-      loud = kind === 'siege' ? SIEGE : gain(BEATS, close);
-    if (kind === 'near') strike(odd ? tock : tick, gain(TICKS, near), CLOCK.at(count % CLOCK.length));
-    else if (!odd) strike(heart, loud);
-    // a note ends as the next one starts, or low ones would blur together
-    if (kind === 'fight') strike(piano, loud * ACCENT.at(count % 4)!, PIANO.at(count % PIANO.length), STEP);
+// takes back what has not been heard yet, and says when the first of it was to be
+const takeBack = (now: number) => {
+  const late = planned.filter((x) => x.at > now + 0.02);
+  for (const { note } of late) note.stop();
+  planned = [];
+  return Math.min(next, ...late.map((x) => x.at));
+};
+const clock = (at: number, loud: number, up: number) => strike(count % 2 ? playing!.tock : playing!.tick, at, loud, up);
+// the clock slows down step by step, and its last note comes with a chord. Says when it is over
+const resolve = (at: number, step: number, loud: number) => {
+  RESOLVE.forEach((up, i) => {
+    clock(at, loud, up);
     count++;
-  }
+    if (i === RESOLVE.length - 1) strike(playing!.home, at, 0.6);
+    at += step + ((SLOW - step) * (i + 1)) / (RESOLVE.length - 1);
+  });
+  return at;
 };
 
+export let mood: 'near' | 'fight' | 'siege' | '' = '';
 let followed: World | undefined, // the fight that the ringing goes by
-  close = 0, // how near its end is, as far as the ringing has climbed
-  ringing = 0, // how loud your ears still ring
-  was: Beat = '';
+  near = 0, // how near a fight was when the clock last ticked, from 0 to 1
+  hurry = 0, // and how far the clock has sped up
+  close = 0, // how near the end of the fight is, as far as the ringing has climbed
+  ringing = 0; // how loud your ears still ring
 export const play = (dt: number) => {
   if (!playing || playing.ctx.state !== 'running') return;
-  const { ctx, hum, ring, beat: hits } = playing,
+  const { ctx, hum, ring, heart, piano } = playing,
     now = ctx.currentTime,
-    { near, fights, siege } = danger((WARNING * pace()) / 3600),
-    // out in the cluster everything is over in a moment, so it stays calm there
-    kind = level > 2 ? '' : fights.length ? 'fight' : near ? 'near' : siege ? 'siege' : '',
-    tense = kind === 'fight' || kind === 'near',
+    was = mood,
+    { until, fights, siege } = danger(),
     towards = (from: number, to: number, seconds: number) => from + (to - from) * (1 - Math.exp(-dt / seconds)),
-    away = { fight: 1, near, siege: AWAY, '': 0 }[kind];
-  gone = towards(gone, away, kind === 'fight' ? 0.8 : away > gone ? 3 : 5);
+    // seconds, as time runs without a stop to give orders. The clock goes on if you slow time down by zooming in, unless that is by a lot
+    wait = (until * 3600) / pace(),
+    soon = wait < WARNING * (was === 'near' ? 3 : 1);
+  // out in the cluster everything is over in a moment, so it stays calm there
+  mood = level > 2 ? '' : fights.length ? 'fight' : soon ? 'near' : siege ? 'siege' : '';
+  if (mood === 'near') near = ramp(WARNING, WARNING / 2, wait);
+  const tense = mood === 'fight' || mood === 'near',
+    away = { fight: 1, near, siege: AWAY, '': 0 }[mood],
+    // it speeds up more and more
+    step = () => STEP / (1 + (HURRY - 1) * hurry ** 3),
+    ticks = gain(TICKS, near);
+  gone = towards(gone, away, mood === 'fight' ? 0.8 : away > gone ? 3 : 5);
   orchestra(at(CALM, gone));
   hum.gain.setTargetAtTime(tense ? 1 : 0, now, tense ? 3 : 0.8);
   // the ringing goes back down if the end moves further off, as when you pause or send help
-  followed = kind === 'fight' ? (fights.find((b) => b.id === followed?.id) ?? fights[0]) : undefined;
+  followed = mood === 'fight' ? (fights.find((b) => b.id === followed?.id) ?? fights[0]) : undefined;
   const end = followed && overAt(followed),
     left = end === undefined ? Infinity : Math.max(1e-6, end - G.t) / speed(),
     climb = Math.max(0, Math.min(1, 1 - (left - 1) / CLIMAX)) - close; // it gets there a second early, since it is heard a little late
@@ -204,14 +204,22 @@ export const play = (dt: number) => {
   const loud = followed ? gain(RING, close) : 0;
   ringing = Math.max(towards(ringing, 0, 3), loud * AFTER);
   ring.gain.setTargetAtTime(Math.max(loud, ringing), now, 0.3);
-  if (kind !== was) {
-    hits.gain.setTargetAtTime(kind ? 1 : 0, now, kind === 'siege' ? 1.5 : 0.03);
-    // every tune starts at its first note, but the heart does not skip a beat
-    count = was && count % 2 ? -1 : 0;
-    if (!was) next = 0;
-    was = kind;
+
+  if (mood !== was) {
+    const from = takeBack(now);
+    // the first beat of a fight is there at once, whatever the clock was at
+    next = was === 'near' && mood !== 'fight' ? resolve(Math.max(from, now + 0.05), step(), ticks) : 0;
+    count = hurry = 0;
   }
-  if (kind) beat(now, kind, near, close);
+  if (!mood) return;
+  if (mood === 'near') hurry = towards(hurry, Math.max(0, Math.min(1, 1 - until / speed() / WARNING)), 0.3);
+  if (next < now) next = now + 0.05;
+  for (; next < now + AHEAD; next += step(), count++) {
+    const beats = mood === 'siege' ? SIEGE : gain(BEATS, close);
+    if (mood === 'near') clock(next, ticks, CLOCK[count % CLOCK.length]);
+    else if (count % 2 === 0) strike(heart, next, beats);
+    if (mood === 'fight') strike(piano, next, beats * ACCENT[count % ACCENT.length]);
+  }
 };
 
 const lights = () => $('music').setAttribute('aria-pressed', String(on));

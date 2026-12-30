@@ -1,12 +1,11 @@
 // ---------- how tense the war is for you right now. The music follows it
-import { ramp } from '../maths.ts';
 import { meeting } from './ahead.ts';
 import { bodies, type Fleet, foesIn, isWorld, type System, type World } from './space.ts';
 import { bound } from './systems.ts';
 import { G } from './war.ts';
 
 export interface Danger {
-  near: number; // how near a fight between fleets is, from 0 to 1
+  until: number; // how many hours there are until fleets meet for a fight
   fights: World[]; // where your ships fight theirs
   siege: boolean; // whether a planet has only its own guns against the fleets round it
 }
@@ -21,11 +20,10 @@ const meets = (f: Fleet, sys: System) => {
 };
 const besieged = ({ field: z }: World) => !!z.core?.own && foesIn(z, z.core.own).length > 0 && !meeting(z);
 
-// a fight is near when it starts in less than this many hours
-export const danger = (soon: number): Danger => {
-  if (G.over) return { near: 0, fights: [], siege: false };
+export const danger = (): Danger => {
+  if (G.over) return { until: Infinity, fights: [], siege: false };
   return {
-    near: ramp(soon, soon / 2, Math.min(...G.systems.flatMap((sys) => sys.fleets.map((f) => meets(f, sys))))),
+    until: Math.min(...G.systems.flatMap((sys) => sys.fleets.map((f) => meets(f, sys)))),
     fights: G.systems.flatMap((sys) => bodies(sys).filter((b) => meeting(b.field))),
     siege: G.systems.some((sys) => sys.worlds.some(besieged)),
   };

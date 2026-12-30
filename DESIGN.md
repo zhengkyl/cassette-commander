@@ -82,8 +82,9 @@ The whole game happens inside the 3D view, so the interface stays minimal: the d
 ## Music
 
 - **Calm is the normal state, and half of it is rests.** It is orchestral, slow and grand, like an old empire in space, in short phrases, so that the ears can relax. A rest is never complete silence, since the return from that is abrupt.
-- **Danger is a loud quiet, and only fights between fleets are danger.** The orchestra fades and leaves a deep hum. As a fight nears, a clock ticks on plucked strings. The fight itself is a heartbeat with a low piano, which plays on the beat and between beats. The speed is a steady 66 heartbeats a minute.
-- **No tune goes over and over.** The clock and the piano each go through short sections of 2 to 4 notes before they return to the first.
+- **Danger is a loud quiet, and only fights between fleets are danger.** The orchestra fades and leaves a deep hum.
+- **As a fight nears, a clock ticks faster and faster.** It goes round four notes on plucked strings, and speeds up the most at the end. If there is no fight after all, it slows down and comes to rest on a chord.
+- **The fight cuts in, dark and slow.** It is a steady heartbeat, 66 times a minute, and one low note on a piano, twice per heartbeat. Only the clock speeds up.
 - **The climax is the last 12 seconds of a fight.** Your ears ring, louder and louder, until it is over. Then the ringing falls in about a second, and a little of it stays for a while. `src/war/ahead.ts` plays the fight ahead on a copy of the war to know when that is.
 - **A siege is not that interesting.** Fleets against only a planet keep the calm music, further away, with a faint heartbeat.
 - Out in the cluster a fight is over in a moment, so it stays calm there.
@@ -91,7 +92,7 @@ The whole game happens inside the 3D view, so the interface stays minimal: the d
 - Calm comes back at the start of a rest, and grows from there.
 - It keeps its own time, since game time slows down and speeds up.
 - The sounds are stand-ins, written in `music/score.py` and played by sampled instruments.
-- Tried and dropped: drums, fast strings and brass that pile up in a battle, a beat that is uneven or speeds up, two low notes like a shark's, strings all through a fight, a hard cut at its end, and a horn for the tunes.
+- Tried and dropped: drums, fast strings and brass that pile up in a battle, a fight whose beat is uneven or speeds up, two low notes like a shark's, strings all through a fight, a hard cut at its end, a horn for the tunes, and tunes in many short sections for the clock and the piano.
 
 ## Sectors are creatures
 

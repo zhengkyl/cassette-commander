@@ -176,6 +176,20 @@ def tock():
     return tick(70, 72)
 
 
+def home():
+    """the chord that the clock ends on when there is no fight after all"""
+    harp, strings, basses = Part(46, 100, 40), Part(49, 90, 70), Part(43, 80, 64)
+    for i, pitch in enumerate(('D3', 'A3', 'D4', 'F#4', 'A4', 'D5')):
+        harp.play(0.05 + i * 0.09, 4, note(pitch), 74 - i * 4, 0)
+    for pitch in ('D3', 'A3', 'D4', 'F#4'):
+        strings.play(0.05, 4.5, note(pitch), 60, 0)
+    basses.play(0.05, 4.5, note('D2'), 60, 0)
+    for part in (strings, basses):
+        part.swell(0, 1.2, 25, 95)
+        part.swell(1.3, 4, 95, 8)
+    return [harp, strings, basses]
+
+
 # how many bars it loops over, or 0 for a single hit, how loud it is on average, in decibels, how much of the hall is in it, what is cut off
 # above, and for a hit how many seconds it lasts. The game adds the hall to those that have none
 PARTS = {
@@ -186,6 +200,7 @@ PARTS = {
     'piano': (piano, 0, -30.7, 0, 4500, 2.6),
     'tick': (tick, 0, -32, 0, 16000, 0.9),
     'tock': (tock, 0, -33, 0, 16000, 0.9),
+    'home': (home, 0, -30, 0, 16000, 6),
 }
 
 

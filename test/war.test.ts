@@ -174,24 +174,24 @@ test('a battle hurts both sides, and is over once one side is gone', () => {
 
 test('danger rises before a fight between fleets, and a siege is none', () => {
   war();
-  assert.deepEqual(danger(60), { near: 0, fights: [], siege: false });
+  assert.deepEqual(danger(), { until: Infinity, fights: [], siege: false });
   const [f] = G.fleets,
     [foe] = living('them');
   assert.ok(travel(foe, wayTo(foe.in.of.star, 1), f.in.world));
   let before = 0;
   run(5000, () => {
-    if (!danger(60).fights.length) before = danger(60).near;
-    return danger(60).fights.length > 0;
+    if (!danger().fights.length) before = danger().until;
+    return danger().fights.length > 0;
   });
-  assert.ok(before > 0.9, `${before} just before the fight`);
-  assert.deepEqual(danger(60).fights, [f.in.world]);
-  assert.equal(danger(60).siege, false);
+  assert.ok(before <= 1, `${before} hours just before the fight`);
+  assert.deepEqual(danger().fights, [f.in.world]);
+  assert.equal(danger().siege, false);
   // with yours gone, their fleet has only the planet left to fight
   const z = f.in;
   z.fleets = z.fleets.filter((g) => g.side === 'them');
-  assert.deepEqual([danger(60).fights.length, danger(60).siege], [0, true]);
+  assert.deepEqual([danger().fights.length, danger().siege], [0, true]);
   G.over = 'won';
-  assert.equal(danger(60).siege, false);
+  assert.equal(danger().siege, false);
 });
 
 test('a fight can be played ahead to know when it is over, and that changes nothing', () => {
@@ -216,7 +216,7 @@ test('a fight can be played ahead to know when it is over, and that changes noth
   run(1);
   const end = known();
   assert.notEqual(end, first);
-  while (danger(60).fights.length) step(TICK);
+  while (danger().fights.length) step(TICK);
   assert.equal(G.t, end);
 });
 
