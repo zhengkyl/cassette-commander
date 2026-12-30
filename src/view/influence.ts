@@ -4,8 +4,8 @@ import { C, LAY } from '../settings.ts';
 import { see, type Seen } from './camera.ts';
 import { ink } from './draw.ts';
 import { g, H, redraw, W } from './stage.ts';
-import { G } from '../war/fleets.ts';
 import { PLANETS, type Side, STARS } from '../war/galaxy.ts';
+import { ownerOf } from '../war/war.ts';
 
 type Points = (Seen | null)[]; // the stars on screen
 interface Shape {
@@ -37,7 +37,7 @@ const spread = () => {
   for (const side of ['us', 'them'] as const)
     STARS.forEach((_, i) => {
       const worlds = PLANETS.filter((p) => p.star === i),
-        n = worlds.filter((p) => G.own[p.id] === side).length / worlds.length;
+        n = worlds.filter((p) => ownerOf(p.id) === side).length / worlds.length;
       const now = reach[side][i],
         to = n ? 2.6 + 2.5 * n : 0;
       if (!settled || still.matches || Math.abs(to - now) < 0.01) reach[side][i] = to;

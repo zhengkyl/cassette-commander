@@ -1,59 +1,45 @@
+// ---------- one picture: the galaxy, the sector with its stars, the system you are in, and the battlefield you are close to
 import { add, clamp, cross, dot, len, mul, ramp, sub, TAU, unit, type Vec, X, Y, Z } from '../maths.ts';
 import { C, LAY } from '../settings.ts';
-import { ordering, turning } from '../ui/drag.ts';
-import {
-  type Anchor,
-  cam,
-  EDGE,
-  eye,
-  gone,
-  type Here,
-  home,
-  mapped,
-  onScreen,
-  see,
-  type Seen,
-  selected,
-  spotOf,
-  V,
-} from './camera.ts';
-import { APART, brackets, clearOf, disc, globe, ink, line, pieces, pointTo, ring, spot, SYSTEM } from './draw.ts';
+import { drag, hover, turning } from '../ui/drag.ts';
+import { setOver, think } from '../ui/preview.ts';
+import { covered } from '../ui/sentence.ts';
+import { targetAt } from '../ui/target.ts';
+import { type Anchor, cam, close, EDGE, eye, gone, home, mapped, onScreen, scale, see, type Seen, selected, spotOf, V } from './camera.ts';
+import { brackets, ink, line, loop, pen, pieces, pointTo, ring, spot } from './draw.ts';
 import { drawDust } from './dust.ts';
+import { drawField, drawLoose } from './field.ts';
+import { drawRoutes, rowOf, shares } from './fleets.ts';
+import { drawGrids } from './grid.ts';
 import { drawHorizon } from './horizon.ts';
 import { influence } from './influence.ts';
 import { labels } from './labels.ts';
-import { bodies, clearMarks, tag, tags } from './marks.ts';
-import { mesh } from './mesh.ts';
+import { within } from './local.ts';
+import { balls, bodies, clearMarks, suns, tag, tags, taken } from './marks.ts';
 import { drawGalaxy } from './milkyway.ts';
-import { drawCourses, drawFleetOrbits, drawFollowed, drawOrder, drawShips, gather } from './ships.ts';
-import { F, g, H, W } from './stage.ts';
-import { alive, centre, G, place, posOf, type Ship } from '../war/fleets.ts';
-import { BODY, DUST, type Planet, PLANETS, type Star, STARS, where } from '../war/galaxy.ts';
+import { clearGhosts, drawFar } from './plans.ts';
+import { g, H, W } from './stage.ts';
+import { drawSystem } from './system.ts';
+import { along, DUST, GLOBE, LAST, outOf, type Planet, PLANETS, type Star, STARS, UNIT, where } from '../war/galaxy.ts';
 import { nearestSector } from '../war/milkyway.ts';
-import { chosen } from '../war/names.ts';
+import { bodies as bodiesOf, EDGE as FIELD, fleetsOf } from '../war/space.ts';
+import { fought, strength } from '../war/systems.ts';
+import { chosen, G, ownerOf, place, systemAt } from '../war/war.ts';
 
-// a ship, where it is, and where that is on screen
-export interface Live {
-  s: Ship;
-  w: Vec;
-  q: Seen;
-}
-
-interface World {
-  p: Planet;
-  c: Vec;
-  z: Seen;
-}
+const SYSTEM = LAST * UNIT, // a system's size
+  WORLDS = STARS.map((s) => PLANETS.filter((p) => p.star === s.star));
 
 export const draw = () => {
-  const t = G.t,
-    here = home(),
+  const here = home().s,
     far = ramp(5, 14, cam.d), // 1 out in the cluster, 0 inside a system
     out = ramp(80, EDGE * 1.6, cam.d), // 1 out in the galaxy, 0 inside a sector
     near = 1 - ramp(80, EDGE, cam.d), // what belongs to one sector fades on the way out
-    sector = nearestSector(eye),
-    inside = cam.d < EDGE && !sector.i; // in the cluster, where the war is
+    sector = nearestSector(eye);
+  setOver(hover && !drag ? targetAt(...hover) : null); // by what was drawn last
+  think();
   clearMarks();
+  if (covered) taken.push(covered);
+  clearGhosts();
   g.globalAlpha = 1;
   g.clearRect(0, 0, W, H); // the background and the stars of the galaxy are behind
   g.lineJoin = 'round';
@@ -61,39 +47,31 @@ export const draw = () => {
   drawDust(out * (1 - mapped() * 0.55)); // the map is for reading
   if (LAY.sky && near) drawSky(far, near, sector.at);
   if (far && near && LAY.axes) drawAxes(far * near, sector.at);
-  if (far && near && LAY.guides) drawTies(far * near, t);
+  if (far && near && LAY.guides) drawTies(far * near);
   drawGalaxy(out);
-  if (inside) {
-    drawSystems(here, far, t);
-    drawBattles(t);
-  }
-  const live = G.ships
-      .filter((s) => inside && alive(s))
-      .flatMap((s): Live[] => {
-        const w = posOf(s, t),
-          q = see(w);
-        return q ? [{ s, w, q }] : [];
-      }),
-    picked = new Set(G.sel);
-  drawCourses(live, picked, t);
-  gather(live, 'us');
-  gather(live, 'them');
-  if (here.s && here.p) drawFleetOrbits(here.s, here.p, live, picked, t);
-  if (cam.d < 0.5) drawFire(live, t);
-  drawShips(picked);
-  const order = ordering();
-  if (order) drawOrder(order, t);
-  const body = G.look && disc(G.look),
-    pick = selected(),
+  // in the cluster, where the war is
+  if (cam.d < EDGE && !sector.i) drawStars(here, far, near);
+  const pick = selected(),
     turned = turning();
-  if (body) brackets(body.x, body.y, body.r + 7);
-  if (pick && !cam.at.fix && !onScreen(see(spotOf(pick)))) pointTo(spotOf(pick));
-  if (cam.at.fix) drawFollowed();
+  if (G.look) drawPicked(G.look);
+  if (pick && !onScreen(see(spotOf(pick)))) pointTo(spotOf(pick));
   if (turned?.about && turned.held) drawBall(turned.about, turned.held);
   labels(tags);
   if (LAY.horizon) drawHorizon();
 };
 
+const sizeOf = (id: string, k: number) => {
+  const mark = bodies.find((q) => q.b === id),
+    r = id[0] === 's' ? STARS[Number(id.slice(1))].r : id[0] === 'p' ? GLOBE * UNIT : 0;
+  return Math.max(mark?.r ?? 6, r * k);
+};
+// the frame round the star, planet or gate selected
+const drawPicked = (id: string) => {
+  const q = place(id) && see(place(id)!);
+  if (!q) return;
+  pen(C.names, 1, 1.5);
+  brackets(q[0], q[1], sizeOf(id, q[2]) + 7);
+};
 const BALL = 40; // its radius in pixels, at every zoom level
 
 // The ball a drag rolls: its outline and axis, and the point you hold with the lines through it. They keep their place in space,
@@ -163,9 +141,9 @@ const drawAxes = (far: number, mid: Vec) => {
 };
 
 // tie the chosen thing back to the axes, so its place in depth is plain
-const drawTies = (far: number, t: number) => {
-  const order = ordering(),
-    p = order ? place(order.to, t) : G.look && BODY[G.look] ? where(G.look, t) : chosen().length ? centre(chosen(), t) : null;
+const drawTies = (far: number) => {
+  const [f] = chosen(),
+    p = (G.look && place(G.look)) || (f && place('f' + f.id));
   if (!p) return;
   const foot: Vec = [p[0], p[1], 0];
   ink(C.guides, far * 0.9, 1.2, [2, 4]);
@@ -176,114 +154,116 @@ const drawTies = (far: number, t: number) => {
   g.stroke();
 };
 
-const drawSystems = (here: Here, far: number, t: number) => {
-  if (here.s && LAY.mesh) mesh(here.s, t, ramp(8.6, 5.5, cam.d) * ramp(2.55, 1.9, len(sub(eye, here.s.at))));
-  const list = STARS.map((s) => ({ s, q: see(s.at) })).filter((o) => o.q || o.s === here.s);
-  for (const { s, q } of list.sort((a, b) => (b.q?.[3] ?? -1) - (a.q?.[3] ?? -1))) drawSystem(s, q, here, far, t);
+// ---------- the stars of the cluster, with their planets and fleets
+const drawStars = (here: Star | null, far: number, near: number) => {
+  const inside = here ? ramp(9, 6.5, cam.d) : 0, // 1 once you see the system you are in, and not only its star
+    list = STARS.map((s) => ({ s, q: see(s.at) })).sort((a, b) => (b.q?.[3] ?? -1) - (a.q?.[3] ?? -1));
+  if (here && LAY.mesh) drawGrids(here, inside);
+  drawRoutes(1 - inside);
+  for (const { s, q } of list) if (s !== here && q) drawStar(s, q, far, here ? ramp(5, 9, cam.d) : 1, near);
+  if (here) {
+    const q = see(here.at);
+    drawOrbits(here, inside);
+    drawHere(here, q, far, inside, near);
+  }
+  drawFar(near);
 };
 
-const drawSystem = (s: Star, q: Seen | null, here: Here, far: number, t: number) => {
-  const mine = s === here.s,
-    wide = SYSTEM * (q ? q[2] : F / cam.d); // the system's size on screen
-  if (!mine && q && (q[0] < -wide - 60 || q[0] > W + wide + 60 || q[1] < -wide - 60 || q[1] > H + wide + 60)) return;
-  const a = ramp(16, 80, wide) * (here.s && !mine ? ramp(5, 9, cam.d) : 1),
-    worlds = PLANETS.filter((p) => p.star === s.star);
+const drawStar = (s: Star, q: Seen, far: number, light: number, near: number) => {
+  const wide = SYSTEM * q[2]; // the system's size on screen
+  if (q[0] < -wide - 60 || q[0] > W + wide + 60 || q[1] < -wide - 60 || q[1] > H + wide + 60) return;
+  const a = ramp(16, 80, wide) * light;
   if (a > 0) {
     if (LAY.orbits) {
-      ink(C.orbits, a * (0.95 - ramp(0.5, 0.12, cam.d) * 0.5), 1.4);
+      ink(C.orbits, a * 0.65, 1);
       g.beginPath();
-      for (const p of worlds) line(ring(s.at, s.u, s.v, p.R, cam.d < 0.6 ? 360 : 96));
+      for (const p of WORLDS[s.star]) line(round(s, p));
       g.stroke();
     }
-    // far worlds, then the star, then near worlds
-    const seen = worlds
-      .flatMap((p): World[] => {
-        const c = where(p.id, t),
-          z = see(c);
-        return z ? [{ p, c, z }] : [];
-      })
-      .sort((x, y) => y.z[3] - x.z[3]);
-    for (const o of seen) if (!q || o.z[3] >= q[3]) drawPlanet(o, a, wide, here, t);
-    if (q) drawStar(s, q, far);
-    for (const o of seen) if (q && o.z[3] < q[3]) drawPlanet(o, a, wide, here, t);
-  } else if (q) drawStar(s, q, far);
-  if (!q) return;
-  const own = worlds.map((p) => G.own[p.id]),
-    who = own.every((o) => o === own[0]) ? own[0] : 'mixed';
-  tag(q[0], q[1], Math.max(7, s.r * q[2]), s.name, 4, { short: s.code, holder: who, z: q[3] });
+    for (const p of WORLDS[s.star]) dotOf(p, a, see(where(p.id, G.t)));
+  }
+  drawSun(s, q, far);
+  starTag(s, q);
+  drawForces(s, q, light * near);
 };
+// an orbit from far off
+const round = (s: Star, p: Planet) => Array.from({ length: 73 }, (_, i) => outOf(s, mul(along(p.on, (i / 72) * TAU), p.R)));
 
-const drawStar = (s: Star, q: Seen, far: number) => {
+const starTag = (s: Star, q: Seen, a = 1) => {
+  const own = WORLDS[s.star].map((p) => ownerOf(p.id)),
+    who = own.every((o) => o === own[0]) ? own[0] : 'mixed';
+  tag(q[0], q[1], Math.max(7, s.r * q[2]), s.name, 4, { short: s.code, holder: who, z: q[3], a });
+};
+const drawSun = (s: Star, q: Seen, far: number) => {
   const px = s.r * q[2];
-  if (px > 5) globe(s.at, s.r, s, C.stars);
-  else spot(q[0], q[1], (2.6 + ramp(0, 5, px) * 2.4) * (1 + far * (clamp(cam.d / q[3], 0.7, 1.5) - 1)), C.stars);
+  spot(q[0], q[1], Math.max(px, (2.6 + ramp(0, 5, px) * 2.4) * (1 + far * (clamp(cam.d / q[3], 0.7, 1.5) - 1))), C.stars);
+  if (px > 5) {
+    balls.push([q[0], q[1], px, q[3]]);
+    suns.push({ x: q[0], y: q[1], r: px });
+  }
   bodies.push({ b: s.id, x: q[0], y: q[1], r: Math.max(6, px) });
 };
-
-const drawPlanet = ({ p, c, z }: World, a: number, wide: number, here: Here, t: number) => {
-  const r = p.r * z[2],
-    moon = ramp(60, 260, 0.06 * z[2]);
-  if (r < 200 && (z[0] < -200 || z[0] > W + 200 || z[1] < -200 || z[1] > H + 200)) return;
-  if (r > 4) {
-    globe(c, p.r, p.axis, C.planets);
-    if (p.ring && r > 12) {
-      ink(C.planets, 0.9, 1.3);
-      g.beginPath();
-      for (const k of [1.55, 1.75, 1.95]) pieces(ring(c, p.axis.u, p.axis.v, p.r * k, 90), clearOf(z, r));
-      g.stroke();
-    }
-  } else {
-    g.globalAlpha = a;
-    g.fillStyle = C.planets;
-    g.beginPath();
-    g.arc(z[0], z[1], 1.8 + ramp(0, 4, r) * 2.2, 0, TAU);
-    g.fill();
+// from out there the fleets in a system stand in rows under its star, and a ring round it says that they fight
+const drawForces = (s: Star, q: Seen, a: number) => {
+  if (a < 0.02) return;
+  const sys = systemAt(s.star),
+    r = Math.max(13, s.r * q[2] + 6),
+    fights = bodiesOf(sys).filter((b) => fought(b.field));
+  if (fights.length) {
+    const [us, them] = (['us', 'them'] as const).map((side) => fights.reduce((n, b) => n + strength(b.field, side), 0));
+    shares(q[0], q[1], r, us, them, a);
   }
-  if (p.moon && moon > 0) {
-    const w = p.ma + (TAU * t) / 170;
-    if (LAY.orbits) {
-      ink(C.orbits, moon * 0.5, 1);
-      g.beginPath();
-      line(ring(c, p.way.u, p.way.v, p.moon));
-      g.stroke();
-    }
-    globe(add(add(c, p.way.u, Math.cos(w) * p.moon), p.way.v, Math.sin(w) * p.moon), 0.0016, p.way, C.planets);
-  }
-  if (wide < APART) return; // too small to tell from its neighbours, so a click here means the star
-  bodies.push({ b: p.id, x: z[0], y: z[1], r: Math.max(6, r) });
-  tag(z[0], z[1], Math.max(7, r), p.name, here.p === p ? 5 : 3, { short: p.code, holder: G.own[p.id], a: ramp(APART, 300, wide) });
+  rowOf(fleetsOf(sys), q[0], q[1] + r + 9, () => a);
 };
-
-const drawBattles = (t: number) => {
-  for (const id in G.fights) {
-    const q = see(where(id, t));
-    if (!q) continue;
-    const r = Math.max(17, BODY[id].r * q[2] * 1.3);
-    ink(C.names, 1, 2);
+const dotOf = (p: Planet, a: number, q: Seen | null) => {
+  if (!q) return;
+  g.globalAlpha = a;
+  g.fillStyle = C.planets;
+  g.beginPath();
+  g.arc(q[0], q[1], 1.8 + ramp(0, 0.03, scale()) * 1.8, 0, TAU);
+  g.fill();
+  if (p.ring) {
+    ink(C.planets, a, 1);
     g.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const a = ((i + 0.5) / 8) * TAU,
-        x = Math.cos(a),
-        y = Math.sin(a);
-      g.moveTo(q[0] + x * r, q[1] + y * r);
-      g.lineTo(q[0] + x * (r + 8), q[1] + y * (r + 8));
-    }
+    g.ellipse(q[0], q[1], 6.5, 2, -0.4, 0, TAU);
     g.stroke();
   }
 };
 
-const drawFire = (live: Live[], t: number) => {
-  for (const side of ['us', 'them'] as const) {
-    ink(C[side], 0.9, 1.2);
-    g.beginPath();
-    for (const { s, q } of live)
-      if (s.side === side && s.tg >= 0 && s.loc.b && G.fights[s.loc.b] && (Math.floor(t * 9) + s.id * 7) % 4 === 0) {
-        const e = see(posOf(G.ships[s.tg], t));
-        if (e) {
-          g.moveTo(q[0], q[1]);
-          g.lineTo(e[0], e[1]);
-        }
-      }
-    g.stroke();
+// ---------- the system you are in
+// up close the orbits would all be at different heights, which tells you nothing. The farthest go first, and the one you are at goes last
+const drawOrbits = (s: Star, a: number) => {
+  if (!LAY.orbits) return;
+  const from = len(sub(eye, s.at)) / UNIT,
+    far = Math.min(1, Math.log((12.5 * 2.4) / Math.max(0.05, scale() * 5)) / Math.log(3));
+  for (const p of WORLDS[s.star]) {
+    const fits = Math.min(far, (0.9 - (Math.abs(from - p.R) * scale()) / W) / 0.4);
+    if (fits <= 0) continue;
+    pen(C.orbits, 0.65 * fits * a, 1);
+    loop((part) => outOf(s, mul(along(p.on, part * TAU), p.R)));
+  }
+};
+const drawHere = (s: Star, q: Seen | null, far: number, a: number, near: number) => {
+  const sys = systemAt(s.star),
+    up = close();
+  if (q) {
+    drawSun(s, q, far);
+    if (a < 1) starTag(s, q, 1 - a);
+    drawForces(s, q, (1 - a) * near);
+  }
+  for (const p of WORLDS[s.star]) {
+    const w = see(where(p.id, G.t));
+    if (up < 1) dotOf(p, Math.max(a, 0.3) * (1 - up), w);
+  }
+  if (up < 1) within(s, [0, 0, 0], () => drawSystem(sys, a * (1 - up)));
+  if (!up) return;
+  for (const b of bodiesOf(sys)) {
+    const w = see(outOf(s, b.pos)),
+      r = FIELD * scale() * 1.4;
+    if (w && w[0] > -r && w[0] < W + r && w[1] > -r && w[1] < H + r) drawField(b.field, up, s);
+  }
+  for (const f of sys.fleets) {
+    const w = see(outOf(s, f.pos));
+    if (onScreen(w)) drawLoose(f, up, s);
   }
 };

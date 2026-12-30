@@ -1,0 +1,357 @@
+{
+  "page": {
+    "language": "en",
+    "title": "Fleet command",
+    "search": "A real-time space war game drawn in glowing vector lines on black. You command fleets shown as labelled dots and zoom without a break from a whole star cluster, to a star system, to single ships around a planet. A small ball shows how you are tilted against the galaxy. Similar to an admiral's plotting table or a space grand strategy game.",
+    "map": "3D star map with your fleets"
+  },
+  "parts": {
+    "H": "[Head]",
+    "A": "[Antler]",
+    "B": "[Back]",
+    "R": "[Ribs]",
+    "T": "[Tail]",
+    "W": "[Wing]",
+    "C": "[Claw]",
+    "L": "[Leg]",
+    "P": "[Paw]",
+    "F": "[Fin]"
+  },
+  "fleets": {
+    "us": [
+      "First Fleet",
+      "Second Fleet",
+      "Third Fleet",
+      "[Fourth Fleet]"
+    ],
+    "them": [
+      "Hammer",
+      "Anvil",
+      "Tongs",
+      "[Bellows]"
+    ],
+    "shapes": {
+      "sphere": "[Sphere]",
+      "cone": "[Cone]",
+      "cylinder": "[Cylinder]"
+    },
+    "combine": "[Combine]",
+    "split": "[Split up]",
+    "some": "{first} and {more} more",
+    "count": "{fleet} {ships}",
+    "doing": {
+      "at": "At {place}",
+      "in": "[In {place}]",
+      "fighting": "Fighting at {place}",
+      "going": "To {place}, {time}",
+      "link": "[On the link {place}]",
+      "open": "[In open space]",
+      "gate": "[At the gate to {place}]"
+    },
+    "crews": "[{planet}, crews from {planets}]"
+  },
+  "ships": {
+    "us": [
+      "Resolute",
+      "Dauntless",
+      "Halcyon",
+      "Swift",
+      "Argus",
+      "Tamar",
+      "Bellona",
+      "Curlew",
+      "Merlin",
+      "Osprey",
+      "Petrel",
+      "Sandpiper",
+      "Alcyone",
+      "Thunderer",
+      "Hermes",
+      "Orion",
+      "Minotaur",
+      "Achilles",
+      "Ajax",
+      "Defiance",
+      "Prudent",
+      "Vanguard",
+      "Zealous",
+      "Goliath",
+      "Audacious",
+      "Majestic",
+      "Theseus",
+      "Leander",
+      "Culloden",
+      "Swiftsure",
+      "Spartan",
+      "Euryalus",
+      "Naiad",
+      "Phoebe",
+      "Sirius",
+      "Pickle"
+    ],
+    "them": [
+      "Adder",
+      "Badger",
+      "Cutter",
+      "Drover",
+      "Edge",
+      "Furnace",
+      "Grapnel",
+      "Hatchet",
+      "Ingot",
+      "Jackal",
+      "Kiln",
+      "Lathe",
+      "Mallet",
+      "Nail",
+      "Ore",
+      "Pike",
+      "Quench",
+      "Rasp",
+      "Spike",
+      "Tack",
+      "Umber",
+      "Vise",
+      "Welder",
+      "Axle",
+      "Bolt",
+      "Clamp",
+      "Drill",
+      "Etcher",
+      "File",
+      "Gouge",
+      "Hasp",
+      "Iron",
+      "Jig",
+      "Knurl",
+      "Latch",
+      "Mortar"
+    ]
+  },
+  "time": {
+    "pause": "Pause",
+    "speed": "{n}×",
+    "date": "Day {day}, {hour}:{minute}",
+    "days": "{d} d {h} h",
+    "hours": "{h} h",
+    "hoursMinutes": "{h} h {m} m",
+    "minutes": "{m} m"
+  },
+  "places": {
+    "trail": "Where you are",
+    "galaxy": "[Galaxy]",
+    "star": "{part} {number}",
+    "battle": "Battle at {place}",
+    "clash": "[Clash {letter}]",
+    "link": "{a}–{b}"
+  },
+  "galaxy": {
+    "arms": [
+      "[Norma Arm]",
+      "[Scutum-Centaurus Arm]",
+      "[Sagittarius Arm]",
+      "[Perseus Arm]"
+    ],
+    "sector": "[Sector {n}]",
+    "map": "[Map]"
+  },
+  "end": {
+    "won": "You won the war",
+    "lost": "You lost the war",
+    "score": "{date}. {yours} of {total} worlds are yours.",
+    "noEnemy": "No enemy ship is left.",
+    "noneLeft": "None of your ships are left.",
+    "again": "Start a new war"
+  },
+  "layers": {
+    "menu": "Layers",
+    "strength": "Strength",
+    "list": {
+      "infl": "Influence",
+      "axes": "Axes",
+      "sky": "Background stars",
+      "names": "Names",
+      "horizon": "Galactic horizon",
+      "mesh": "[Grid]",
+      "orbits": "Planet orbits",
+      "links": "[Crew links]",
+      "rings": "Fleet orbits",
+      "courses": "Courses",
+      "guides": "Guide lines"
+    }
+  },
+  "colors": {
+    "menu": "Colors",
+    "pick": "Pick any color",
+    "reset": "Reset",
+    "copy": "Copy colors",
+    "copied": "Copied",
+    "blocked": "Copy was blocked",
+    "list": {
+      "axes": "Axes",
+      "sky": "Background stars",
+      "stars": "Stars",
+      "planets": "Planets",
+      "orbits": "Orbits",
+      "mesh": "[Grid]",
+      "patch": "[Second grid]",
+      "gates": "[Jump gates]",
+      "us": "Your ships",
+      "them": "Enemy ships",
+      "orders": "Orders",
+      "names": "Names and marks",
+      "guides": "Guide lines",
+      "ui": "Controls",
+      "bg": "Background"
+    },
+    "swatches": {
+      "orange": "Orange",
+      "yellow": "Yellow",
+      "red": "Red",
+      "pink": "[Pink]",
+      "teal": "Teal",
+      "paleBlue": "Pale blue",
+      "blue": "Blue",
+      "darkBlue": "Dark blue",
+      "white": "White",
+      "black": "Black"
+    }
+  },
+  "shortcuts": {
+    "menu": "[Shortcuts]",
+    "lists": [
+      {
+        "Click": "Select object",
+        "Double-click": "[Go to object]",
+        "Right-click": "Deselect",
+        "Drag": "Rotate view",
+        "Right-drag": "Pan view",
+        "Wheel": "Zoom",
+        "[Drag ball]": "Roll"
+      },
+      {
+        "W A S D": "[Move view]",
+        "Q / E": "[Move down or up]",
+        "← ↑ ↓ →": "Rotate view",
+        "+ / -": "Zoom",
+        "F": "[Center selection, again to zoom in]",
+        "Shift F": "[Go back]",
+        "Y": "[Auto-center]",
+        "M": "[Galaxy map and back]",
+        "H": "Toggle auto-horizon"
+      },
+      {
+        "1 to 9": "[Select fleet, again to go there]",
+        "Shift 1 to 9": "[Add fleet]",
+        "Tab": "Next fleet",
+        "Enter": "[Send order]",
+        "Escape": "[Back]",
+        "Space": "Pause",
+        "L": "Layers",
+        "C": "Colors",
+        "/?": "[Shortcuts]"
+      }
+    ]
+  },
+  "horizon": {
+    "hint": "Horizon {does}",
+    "spoken": "Horizon: {name}, {does}",
+    "levels": {
+      "Auto": {
+        "name": "Auto",
+        "does": "levels to each system"
+      },
+      "Cluster": {
+        "name": "Cluster",
+        "does": "level with the cluster"
+      },
+      "Free": {
+        "name": "Free",
+        "does": "stays as you leave it"
+      }
+    }
+  },
+  "selection": {
+    "panel": "Selection",
+    "center": "[Auto-center]",
+    "yours": "Yours",
+    "enemy": "Enemy",
+    "unclaimed": "Unclaimed",
+    "system": "{total} worlds, {yours} yours, {enemy} enemy"
+  },
+  "orders": {
+    "panel": "[Order]",
+    "verbs": {
+      "take": "[take]",
+      "intercept": "[intercept]",
+      "cut": "[cut]",
+      "defend": "[defend]",
+      "attack": "[attack]",
+      "join": "[join]",
+      "leave": "[leave for]",
+      "go": "[go to]"
+    },
+    "none": {
+      "take": "[No planets left]",
+      "intercept": "[No enemies on the move]",
+      "cut": "[Nothing to cut]",
+      "defend": "[Nothing left to defend]",
+      "attack": "[No enemies out in space]",
+      "join": "[No fleets out in space]",
+      "leave": ""
+    },
+    "doWhat": "[do what?]",
+    "what": "[what?]",
+    "steps": {
+      "target": "[Target]",
+      "fleets": "[Fleets]"
+    },
+    "with": "[with {fleets}]",
+    "alone": "[alone]",
+    "nobody": "[with no one else]",
+    "back": "[Back]",
+    "send": "[Send]",
+    "and": "[and]",
+    "open": "[open space]",
+    "at": "[{fleets} at {place}]",
+    "in": "[{fleets} in {place}]",
+    "arrival": "[There in {time}]",
+    "now": "[Now: {order}, {time}]",
+    "here": "[Here]",
+    "already": "[Already there]",
+    "coming": "[{fleet} is coming to you]",
+    "noWay": "[No way to {place} in time]",
+    "noWayFor": "[No way there for {fleets}]",
+    "missed": "[Too late to catch {fleet} on its way]",
+    "waits": "[{fleet} waits {time}]",
+    "early": "[{time} early]",
+    "same": "[Same time as {fleet}]",
+    "before": "[{time} before {fleet}]",
+    "after": "[{time} after {fleet}]",
+    "together": "[You get there together]",
+    "youLate": "[You get there {time} after]",
+    "youEarly": "[You have {time} to spare]",
+    "theyWait": "[{fleets} wait {time} for you]",
+    "youSlow": "[You slow down, to arrive {time} later]",
+    "against": "[Against {fleets}]",
+    "nobodyThere": "[Nobody there]",
+    "sides": "[{yours} against {enemy}]",
+    "threat": "[{fleet} gets there in {time}]",
+    "noThreat": "[Nobody on the way there]",
+    "tooFar": "[Too far apart by then]",
+    "parts": "[They are too far apart in {time}]",
+    "noUse": "[Their crews can't use it, whoever takes {a} and {b}]",
+    "keeps": "[Keeps your crews going]",
+    "cuts": "[No more crews between {a} and {b}]",
+    "yourCrews": "[Your crews come from {planets}]",
+    "farCrews": "[Too far away for your crews]",
+    "noCrews": "[You have no crews yet]",
+    "crews": "[Crews come from {planets}]",
+    "stopped": "[You stop the crews from {planets}]",
+    "only": "[No crews but its own]",
+    "through": "[They get through while {fleets} are there]",
+    "faster": "[They mend it faster than you can break it]",
+    "from": "[from {time}]",
+    "until": "[until {time}]"
+  }
+}

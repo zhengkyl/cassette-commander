@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{page.language}}">
   <head>
     <meta charset="utf-8" />
-    <title>Fleet command</title>
+    <title>{{page.title}}</title>
     <meta
       name="claude:search"
-      content="A real-time space war game drawn in glowing vector lines on black. You command fleets shown as labelled dots and zoom without a break from a whole star cluster, to a star system, to single ships around a planet. Drag a dot to send it somewhere, double-click anything to lock the view onto it, and set how fast time runs. A small ball shows how you are tilted against the galaxy. Similar to an admiral's plotting table or a space grand strategy game."
+      content="{{page.search}}"
     />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lekton:wght@400;700&display=swap" />
@@ -13,34 +13,46 @@
   </head>
   <body>
     <canvas id="dust" aria-hidden="true"></canvas>
-    <canvas id="map" tabindex="0" aria-label="3D star map with your fleets"></canvas>
+    <canvas id="map" tabindex="0" aria-label="{{page.map}}"></canvas>
     <div id="top">
       <div id="time"></div>
-      <div id="spd" role="group" aria-label="Speed of time"></div>
+      <span id="speed"></span>
+      <button id="pause" type="button" aria-pressed="false">{{time.pause}}</button>
       <button id="fight" type="button" hidden></button>
     </div>
-    <nav id="crumbs" aria-label="Where you are">
-      <button id="cg" type="button">[Galaxy]</button><button id="c0" type="button" hidden></button
+    <nav id="crumbs" aria-label="{{places.trail}}">
+      <button id="cg" type="button">{{places.galaxy}}</button><button id="c0" type="button" hidden></button
       ><button id="c1" type="button" hidden></button><button id="c2" type="button" hidden></button>
     </nav>
-    <section id="sel" aria-label="Selection" aria-live="polite" hidden>
+    <p id="here"></p>
+    <section id="order" aria-label="{{orders.panel}}" hidden>
+      <p id="step"></p>
+      <p id="words"></p>
+      <p id="notes"></p>
+      <div id="rows"></div>
+      <div id="sends"><button id="back" type="button">{{orders.back}}</button><button id="send" type="button">{{orders.send}}</button></div>
+    </section>
+    <section id="sel" aria-label="{{selection.panel}}" aria-live="polite" hidden>
       <p id="sname"></p>
       <p id="sline"></p>
       <div id="hulls"></div>
+      <div id="acts"></div>
     </section>
     <section id="end" role="alertdialog" aria-labelledby="eh" hidden>
       <h2 id="eh"></h2>
       <p id="ep"></p>
-      <button id="again" type="button">Start a new war</button>
+      <button id="again" type="button">{{end.again}}</button>
     </section>
     <button id="ball" type="button"><span id="level"></span></button>
     <div id="opts">
-      <button id="flat" type="button" aria-pressed="false" hidden>[Map]</button
-      ><button id="layers-b" type="button" aria-expanded="false" aria-controls="layers">Layers</button
-      ><button id="colors-b" type="button" aria-expanded="false" aria-controls="colors">Colors</button>
+      <button id="flat" type="button" aria-pressed="false" hidden>{{galaxy.map}}</button
+      ><button id="layers-b" type="button" aria-expanded="false" aria-controls="layers">{{layers.menu}}</button
+      ><button id="colors-b" type="button" aria-expanded="false" aria-controls="colors">{{colors.menu}}</button
+      ><button id="keys-b" type="button" aria-expanded="false" aria-controls="keys">{{shortcuts.menu}}</button>
     </div>
-    <section id="layers" aria-label="Layers" hidden></section>
-    <section id="colors" aria-label="Colors" hidden></section>
+    <section id="layers" aria-label="{{layers.menu}}" hidden></section>
+    <section id="colors" aria-label="{{colors.menu}}" hidden></section>
+    <section id="keys" aria-label="{{shortcuts.menu}}" hidden></section>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

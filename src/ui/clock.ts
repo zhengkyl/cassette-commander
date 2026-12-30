@@ -1,44 +1,51 @@
-// ---------- how fast time runs
-import { $ } from '../page.ts';
-import { G } from '../war/fleets.ts';
+// ---------- how fast time runs, as a multiple of real time. It goes in steps, faster at each zoom level further out, and it is real time
+// while you choose where fleets go
+import { $, put } from '../page.ts';
+import { choosing } from './orders.ts';
+import { cam, scale, WHOLE } from '../view/camera.ts';
+import { fill, TEXT } from '../text.ts';
+import { battles, G } from '../war/war.ts';
 
-export const SPEED: [string, number][] = [
-    ['Pause', 0],
-    ['100×', 100],
-    ['1k×', 1e3],
-    ['10k×', 1e4],
-    ['100k×', 1e5],
-    ['1M×', 1e6],
-  ],
-  SLOW = 2;
-const TURTLE =
-  '<svg viewBox="0 0 22 14" aria-hidden="true"><path d="M3 10C3 5 6 2 10 2s7 3 7 8zM17 8l2-2h2v3l-4 1M5 10v3M14 10v3M3 10H1M7 10l1-4h4l1 4M8 6L7 3M12 6l1-3"/></svg>';
-$('spd').innerHTML =
-  SPEED.map(([n], i) => `<button type="button" data-i="${i}">${n}</button>`).join('') +
-  `<button type="button" id="turtle" aria-label="Slow down for battles" title="Slow down for battles">${TURTLE}</button>`;
+// powers of ten, with one step in between
+const SPEEDS = [1000, 3000, 10_000, 30_000, 100_000],
+  LEVELS = [0, 2, 3, 4], // the ones where you see ships, in part of a system, with all of it in view, and out in the cluster
+  SLACK = 1.15; // you have to zoom back this far past the edge of a level to undo it, so that it never flickers
 
-// turtle mode caps the speed while a battle is on, then lets it go again. Picking a speed mid-battle overrides it for that battle
-export const pace = () => (G.turtle && G.sp > SLOW && Object.keys(G.fights).some((id) => !G.skip[id]) ? SLOW : G.sp);
-export const lights = () => {
-  const p = pace();
-  $('spd')
-    .querySelectorAll('[data-i]')
-    .forEach((b, i) => b.setAttribute('aria-pressed', String(i === p)));
-  $('turtle').setAttribute('aria-pressed', String(G.turtle));
+let level = 0;
+export const pace = () => {
+  // where ships turn into marks, where a system is all in view, and where it turns into a star
+  const edges = [(scale() * cam.d) / 6, WHOLE * 0.7, 9];
+  level = edges.filter((d, i) => cam.d > (i < level ? d / SLACK : d * SLACK)).length;
+  // a battle of yours makes it one step slower
+  return SPEEDS[Math.max(0, LEVELS[level] - (battles().length ? 1 : 0))];
 };
 
-export const speed = (i: number) => {
-  if (i) G.keep = i;
-  G.sp = i;
-  if (i > SLOW) for (const id in G.fights) G.skip[id] = 1;
+const HOUR = 3600, // seconds
+  MINUTE = 1 / 60; // hours
+const stopped = () => G.paused || G.over;
+let flow = 1, // it takes a moment to slow down to real time and to go on
+  owed = 0;
+// the hours that pass in this many seconds
+export const passing = (dt: number) => {
+  flow = choosing() ? Math.max(0, flow - dt * 6) : Math.min(1, flow + dt * 3);
+  if (stopped()) return 0;
+  owed += (Math.max(1, pace() * flow) * dt) / HOUR;
+  // real time goes a minute at a time, or every order you look at would have to be worked out again for each picture
+  if (!flow && owed < MINUTE) return 0;
+  const hours = owed;
+  owed = 0;
+  return hours;
+};
+// it lights up for a moment when it changes
+export const showSpeed = () => {
+  const text = fill(TEXT.time.speed, { n: (stopped() ? 0 : choosing() ? 1 : pace()).toLocaleString(TEXT.page.language) });
+  if ($('speed').textContent === text) return;
+  put($('speed'), text);
+  $('speed').animate([{ color: 'var(--ui)' }, { color: 'var(--ui)' }, { color: 'var(--names)' }], 1200);
+};
+export const pause = (on: boolean) => {
+  G.paused = on;
   lights();
 };
-$('spd').onclick = (e) => {
-  const b = (e.target as Element).closest('button');
-  if (!b) return;
-  if (b.id === 'turtle') {
-    G.turtle = !G.turtle;
-    G.skip = {};
-    lights();
-  } else speed(Number(b.dataset.i));
-};
+export const lights = () => $('pause').setAttribute('aria-pressed', String(G.paused));
+$('pause').onclick = () => pause(!G.paused);

@@ -1,257 +1,244 @@
-import { add, clamp, cross, dot, len, mix, mul, ramp, spin, sub, TAU, unit, type Vec, X, Y, Z } from '../maths.ts';
-import { BODY, isStar, L, nearest, PLANETS, type Side, STARS, where } from './galaxy.ts';
+// ---------- fleets: how they fly, and the shapes they fly in. Their speed never jumps, whatever they do next
+import { add, angle, apart, cross, dot, len, mul, square, sub, TAU, towards, unit, type Vec } from '../maths.ts';
+import { amend, course, courses, onCourse, setOff } from './courses.ts';
+import { type Side } from './galaxy.ts';
+import { type Core, type Course, type Fleet, foesIn, gap, isField, isSystem, onRing, ringFor, type Shape, type Ship, type Space, type Target } from './space.ts';
+import { follow, landfall } from './systems.ts';
 
-// a place: beside a body, or a spot in space when b is null
-export interface Loc {
-  b: string | null;
-  p: Vec;
-  // on a ring around a planet: the way it is tilted, its first point, how fast it turns and since when
-  n?: Vec;
-  c?: Vec;
-  w?: number;
-  t?: number;
-  k?: number | string; // ships with the same k share a ring
-}
-
-export interface Move {
-  from: Loc;
-  t0: number;
-  t1: number;
-  n: Vec;
-  o: number; // ships sent together share a number
-}
-
-export interface Ship {
-  id: number;
-  name: string;
-  fleet: number;
-  squad: number;
-  side: Side;
-  hull: number;
-  mv: Move | null;
-  loc: Loc; // where it is, or where it is going
-  tg: number; // the ship it is firing at, or -1
-}
-
-export type Moving = Ship & { mv: Move };
-export const moving = (s: Ship): s is Moving => !!s.mv;
-
-// where ships are sent. A body with no offset means the usual formation there
-export type Destination = { b: string; p?: Vec } | { b: null; p: Vec };
-export interface War {
-  v: number;
-  t: number; // hours
-  sp: number; // the speed chosen, and the one to go back to after a pause
-  keep: number;
-  turtle: boolean;
-  skip: Record<string, number>; // battles where turtle mode was overridden
-  look: string | null; // the body or sector selected
-  sel: number[]; // the ships selected
-  fights: Record<string, { t0: number }>;
-  hold: Record<string, { side: Side; h: number }>;
-  ai: number; // when the enemy next moves
-  oid: number;
-  own: Record<string, Side | ''>;
-  ships: Ship[];
-  over?: 'won' | 'lost';
-}
-
-// ---------- the fleets: 3 a side, each 3 squadrons of 4 ships
-const HOMES: [string, Side, string][] = [
-  ['First Fleet', 'us', 'p0-1'],
-  ['Second Fleet', 'us', 'p1-0'],
-  ['Third Fleet', 'us', 'p2-1'],
-  ['Hammer', 'them', 'p11-1'],
-  ['Anvil', 'them', 'p12-1'],
-  ['Tongs', 'them', 'p13-0'],
-];
-export const FLEETS = HOMES.map(([name, side, at], id) => ({ id, name, side, at }));
-export const SQUADS = [
-  'Ash',
-  'Birch',
-  'Cedar',
-  'Dawn',
-  'Ember',
-  'Frost',
-  'Gale',
-  'Harbour',
-  'Isle',
-  'Slag',
-  'Flint',
-  'Coke',
-  'Rivet',
-  'Forge',
-  'Bellows',
-  'Tine',
-  'Wedge',
-  'Burr',
-];
-const NAMES =
-  'Resolute Dauntless Halcyon Swift Argus Tamar Bellona Curlew Merlin Osprey Petrel Sandpiper Alcyone Thunderer Hermes Orion Minotaur Achilles Ajax Defiance Prudent Vanguard Zealous Goliath Audacious Majestic Theseus Leander Culloden Swiftsure Spartan Euryalus Naiad Phoebe Sirius Pickle Adder Badger Cutter Drover Edge Furnace Grapnel Hatchet Ingot Jackal Kiln Lathe Mallet Nail Ore Pike Quench Rasp Spike Tack Umber Vise Welder Axle Bolt Clamp Drill Etcher File Gouge Hasp Iron Jig Knurl Latch Mortar'.split(
-    ' ',
-  );
-const SPOT: Vec[] = [
-    [0.42, 0, 0],
-    [0, 0.42, 0.12],
-    [0, -0.42, -0.12],
-    [-0.42, 0, 0.16],
-  ],
-  SQ: Vec[] = [
-    [1, 0, 0],
-    [-0.8, 1.15, 0.5],
-    [-0.8, -1.15, -0.4],
+export const SMALL = { hp: 10, dmg: 1, range: 4 },
+  FLAG = { hp: 70, dmg: 3, range: 4.2 },
+  // the defences a planet can have. `belt` is how far from its middle its guns reach, as an angle, so that its poles are open
+  GUNS = [
+    { hp: 100, dmg: 1.2, belt: 0.35 },
+    { hp: 200, dmg: 2.2, belt: 0.6 },
+    { hp: 350, dmg: 3.6, belt: 0.9 },
   ];
 
-// around a planet every ship is in orbit. A fleet's ring can be tilted any way at all; ships keep formation along it
-const HOLD = (
-    [
-      [0.75, 0.35, 0.55],
-      [-0.55, 0.75, 0.3],
-      [0.1, -0.85, 0.6],
-      [-0.8, -0.35, 0.45],
-      [0.45, 0.8, -0.1],
-      [-0.15, -0.6, -0.5],
-    ] as Vec[]
-  ).map(unit),
-  TILT = (
-    [
-      [-0.3, 0.2, 1],
-      [0.8, 0.3, 0.6],
-      [1, 0.2, -0.1],
-      [0.2, 0.9, 0.5],
-      [-0.6, 0.1, 0.9],
-      [0.9, -0.5, 0.2],
-    ] as Vec[]
-  ).map(unit);
-export const orbit = (b: string, fleet: number, at?: Vec | null) => {
-  const c = at || mul(HOLD[fleet], 5 * L + BODY[b].r * 1.4),
-    r = len(c),
-    o = unit(c),
-    n = unit(sub(TILT[fleet], mul(o, dot(TILT[fleet], o))));
-  return { c, n, w: (TAU / 120) * clamp((0.036 / r) ** 1.5, 0.2, 2) };
-};
-
-// berths for a group arriving at time t at {b: body or null, p: offset or point}
-const berths = (list: Ship[], to: Destination, t: number, k: number | string): Loc[] => {
-  const planet = to.b && !isStar(BODY[to.b]),
-    many = new Set(list.map((s) => s.fleet)).size > 1,
-    shape = list.map((s): Vec => {
-      const q = planet
-          ? [
-              [1.7, 0, 0],
-              [0, 0, 0],
-              [-1.7, 0, 0],
-            ][s.squad % 3]
-          : SQ[s.squad % 3],
-        w = SPOT[s.id % 4];
-      return [q[0] + w[0], q[1] + w[1], q[2] + w[2] + (many && to.p ? (s.fleet % 3) * 3.4 : 0)];
-    }),
-    mid = to.p
-      ? mul(
-          shape.reduce((a, q) => add(a, q)),
-          1 / shape.length,
-        )
-      : ([0, 0, 0] as Vec);
-  return list.map((s, i) => {
-    const o = to.b && planet ? orbit(to.b, to.p ? list[0].fleet : s.fleet, to.p) : null,
-      c = o ? o.c : to.p || mul(HOLD[s.fleet], 10 * L + BODY[to.b!].r),
-      y = o ? unit(o.c) : Y,
-      z = o ? o.n : Z,
-      x = o ? cross(z, y) : X,
-      q = mul(sub(shape[i], mid), L),
-      p = o ? spin(add(add(c, y, q[1]), z, q[2]), z, -q[0] / len(c)) : add(add(add(c, x, q[0]), y, q[1]), z, q[2]);
-    return o ? { b: to.b, p, n: o.n, c: o.c, w: o.w, t, k: to.p ? k : 'f' + s.fleet } : { b: to.b, p };
-  });
-};
-
-export const GOAL = Math.ceil((PLANETS.length * 2) / 3);
-export let G: War; // everything that changes, as plain data
-export const setWar = (war: War) => {
-  G = war;
-};
-
-export const fresh = (): War => ({
-  v: 3,
-  t: 24 * 11 + 9,
-  sp: 3,
-  keep: 3,
-  turtle: true,
-  skip: {},
-  look: null,
-  sel: [],
-  fights: {},
-  hold: {},
-  ai: 24 * 13,
-  oid: 1,
-  own: Object.fromEntries(PLANETS.map((p) => [p.id, STARS[p.star].side || ''])),
-  ships: NAMES.slice(0, 72).map((name, id) => {
-    const fleet = Math.floor(id / 12),
-      squad = Math.floor(id / 4),
-      f = FLEETS[fleet],
-      s: Ship = { id, name, fleet, squad, side: f.side, hull: 100, mv: null, tg: -1, loc: { b: null, p: [0, 0, 0] } };
-    s.loc = berths([s], { b: f.at }, 273, 0)[0];
-    return s;
-  }),
+export const recruit = (name: string, off: Vec = [0, 0, 0]): Ship => ({
+  name,
+  hp: SMALL.hp,
+  max: SMALL.hp,
+  cd: Math.random(),
+  off,
+  pos: [0, 0, 0],
+  lead: false,
+});
+export const raise = (id: number, side: Side, name: string, ships: string[], z: Space): Fleet => ({
+  kind: 'fleet',
+  id,
+  side,
+  name,
+  in: z,
+  ships: ships.map((s, i) => ({ ...recruit(s), ...(i ? {} : { hp: FLAG.hp, max: FLAG.hp, lead: true }) })),
+  shape: 'sphere',
+  pos: [0, 0, 0],
+  v: [0, 0, 0],
+  axis: [1, 0, 0],
+  u: [0, 0, 1],
+  lift: 0,
+  plan: null,
+  with: null,
+  ring: null,
+  foe: null,
+  stay: false,
+  placed: false,
+  post: null,
+  next: null,
+  clash: null,
+  team: null,
+  trip: null,
 });
 
-export const place = (loc: { b?: string | null; p: Vec; n?: Vec; w?: number; t?: number }, t: number): Vec =>
-  loc.b ? add(where(loc.b, t), loc.n ? spin(loc.p, loc.n, loc.w! * (t - loc.t!)) : loc.p) : loc.p;
-export const alive = (s: Ship) => s.hull > 0;
-export const pathAt = (s: Moving, e: number, t: number) => mix(place(s.mv.from, t), place(s.loc, t), e);
-export const prog = (s: Moving, t: number) => ramp(0, 1, (t - s.mv.t0) / (s.mv.t1 - s.mv.t0));
-export const posOf = (s: Ship, t: number) => (moving(s) ? pathAt(s, prog(s, t), t) : place(s.loc, t));
-export const centre = (list: Ship[], t: number) =>
-  mul(
-    list.reduce((q, s) => add(q, posOf(s, t)), [0, 0, 0] as Vec),
-    1 / list.length,
-  );
-export const hours = (d: number) => Math.max(1, 40 * d ** 0.77);
-
-// the way up along a course
-export const normalFor = (a: Vec, b: Vec, t: number) => {
-  const [s, d] = nearest(STARS, a, t),
-    [q, e] = nearest(STARS, b, t);
-  return s === q && d < 2.5 && e < 2.5 ? s.n : Z;
+// ---------- orders
+const friendly = (f: Fleet, to: Target) => to.kind === 'core' && to.own === f.side;
+const gone = (z: Space, to: Target) => to.kind === 'fleet' && !z.fleets.includes(to);
+export const circleRound = (f: Fleet) => {
+  f.plan = f.with = null;
+  f.ring = ringFor(f.in, f.pos, f.v);
 };
-
-// a point beside a planet moves along with it
-export const nearby = (p: Vec, t: number): Loc => {
-  const [b, d] = nearest(PLANETS, p, t);
-  return d < 0.1 ? { b: b.id, p: sub(p, where(b.id, t)) } : { b: null, p };
-};
-
-// give ships an order. Returns how many hours it takes
-export const send = (list: Ship[], to: Destination) => {
-  if (!list.length) return;
-  const t = G.t,
-    c = centre(list, t),
-    aim = place({ b: to.b, p: to.p || [0, 0, 0] }, t),
-    d = len(sub(aim, c)),
-    T = hours(d),
-    n = normalFor(c, aim, t),
-    id = G.oid++;
-  const spots = berths(list, to, t + T, id);
-  list.forEach((s, i) => {
-    s.mv = { from: s.mv ? nearby(posOf(s, t), t) : s.loc, t0: t, t1: t + T, n, o: id };
-    s.loc = spots[i];
-    s.tg = -1;
-  });
-  return T;
-};
-
-// one fleet on each side is already under way when a war begins
-export const newWar = () => {
-  G = fresh();
-  const t = G.t;
-  for (const [f, b, ago] of [
-    [2, 'p4-1', 60],
-    [4, 'p7-0', 40],
-  ] as const) {
-    G.t = t - ago;
-    send(
-      G.ships.filter((s) => s.fleet === f),
-      { b },
-    );
+export const hold = (f: Fleet, to: Target, want: Vec) => Object.assign(f, { with: { to, d: unit(sub(f.pos, to.pos)), want }, ring: null, plan: null });
+// two fleets cannot both steer by each other. Whoever is already on the way here flies on to where it was going
+const untie = (f: Fleet, to: Target) => {
+  let g: Target | null = to;
+  for (let i = 0; g?.kind === 'fleet' && i < 9; i++) {
+    const next: Target | null = g.with?.to ?? (g.plan?.alone ? null : (g.plan?.to ?? null));
+    if (next === f) {
+      if (g.with) circleRound(g);
+      else g.plan!.alone = true;
+      return;
+    }
+    g = next;
   }
-  G.t = t;
 };
+// go to one side of a fleet or a planet, or to a place
+export const order = (f: Fleet, to: Target, dir: Vec, planned?: Course | null): boolean => {
+  // round a planet of its own it just circles
+  if (friendly(f, to)) [to, dir] = [{ kind: 'place', pos: mul(dir, 6), v: [0, 0, 0] }, [0, 0, 0]];
+  if (f.with?.to === to) f.with.want = dir;
+  // it holds on to this fleet already, so they go round each other
+  else if (to.kind === 'fleet' && to.with?.to === f) to.with.want = mul(dir, -1);
+  else if ((to.kind === 'fleet' || to.kind === 'core') && !isSystem(f.in) && apart(to.pos, f.pos) < gap(to) + 1.2) {
+    untie(f, to);
+    hold(f, to, dir);
+  } else {
+    const c = planned ?? course(f, to, dir);
+    if (!c) return false;
+    untie(f, to);
+    setOff(f, c);
+  }
+  return true;
+};
+export const orderAll = (list: Fleet[], to: Target, dirs: Vec[]) => {
+  const all = courses(list, to, dirs);
+  list.forEach((f, i) => order(f, to, dirs[i], all[i]));
+};
+const arrive = (f: Fleet) => {
+  const { to, dir } = f.plan!;
+  if (isSystem(f.in)) return landfall(f, to, dir);
+  const holds = (to.kind === 'core' || to.kind === 'fleet') && !friendly(f, to) && apart(f.pos, to.pos) <= gap(to) + 2;
+  if (!holds || (to.kind === 'fleet' && to.with?.to === f)) return circleRound(f);
+  untie(f, to);
+  hold(f, to, dir);
+};
+
+export const move = (f: Fleet, dt: number) => {
+  const z = f.in,
+    across = isSystem(z);
+  if (f.with && (gone(z, f.with.to) || friendly(f, f.with.to))) circleRound(f);
+  if (f.plan && gone(z, f.plan.to)) across ? follow(f) : circleRound(f);
+  // fleets and moons it has no business with keep it off
+  let push: Vec = [0, 0, 0];
+  const off = (pos: Vec, room: number) => {
+    const d = sub(f.pos, pos),
+      l = len(d);
+    if (l < room && l > 0.01) push = add(push, d, Math.min(5, 6 * (room - l)) / l);
+  };
+  const mine = [f.with?.to, f.plan?.to];
+  for (const g of z.fleets) if (g !== f && !mine.includes(g) && g.with?.to !== f && g.plan?.to !== f) off(g.pos, across ? 5 : 2.6);
+  if (isField(z)) for (const m of z.moons) off(m.pos, 2);
+  if (f.plan) {
+    // on a course it is only nudged aside a little, and drifts back
+    const { plan } = f,
+      at = (z.t - plan.since) / z.tick,
+      { p, v } = onCourse(plan, at);
+    plan.pace = add(plan.pace, add(add(push, plan.aside, -3), plan.pace, -3.5), dt);
+    plan.aside = add(plan.aside, plan.pace, dt);
+    f.pos = add(p, plan.aside);
+    f.v = add(v, plan.pace);
+    if (at >= plan.path.length - 1) arrive(f);
+    else if (!plan.alone && (plan.checked ?? plan.since) < z.t - 0.2) {
+      plan.checked = z.t;
+      amend(f);
+    }
+    return;
+  }
+  // everything else is a pull towards where it should be, that dies away as it gets there
+  let goal: Vec, speed: Vec;
+  if (f.with) {
+    const { to, d, want } = f.with,
+      next = unit(towards(d, want, 0.7 * dt));
+    goal = add(to.pos, next, gap(to));
+    speed = add(to.kind === 'gate' ? [0, 0, 0] : to.v, sub(next, d), gap(to) / dt);
+    f.with.d = next;
+  } else {
+    const ring = f.ring!,
+      { u, w, p, v } = onRing(z, ring, f.pos);
+    [goal, speed] = [p, v];
+    push = add(push, u, -w * w * ring.R);
+  }
+  push = add(add(push, sub(goal, f.pos), 5), sub(speed, f.v), 4.5);
+  f.v = add(f.v, push, dt * Math.min(1, 6 / Math.max(len(push), 1e-6)));
+  f.pos = add(f.pos, f.v, dt);
+};
+
+// ---------- shapes. Each says where its ships fly round an axis, as [ahead, aside, round], and how it does in each direction: `hit` is
+// what it deals that way and `take` what it suffers from there, by the angle from the axis
+const GOLD = 2.39996;
+const places = (n: number, at: (k: number) => [number, number]) =>
+  Array.from({ length: n }, (_, k): Vec => {
+    const [ahead, aside] = at(k);
+    return [ahead, aside, k * GOLD];
+  });
+export const SHAPES: Record<
+  Shape,
+  {
+    at: (n: number) => Vec[];
+    back: number; // where the lead is
+    hit: (a: number) => number;
+    take: (a: number) => number;
+    weak: number[]; // the ends that are weak
+    soft: number; // and how wide that is, from the middle of it
+  }
+> = {
+  sphere: {
+    at: (n) =>
+      places(n, (k) => {
+        const h = 1 - (2 * (k + 0.5)) / n,
+          r = 0.45 + 0.24 * Math.sqrt(n);
+        return [h * r, Math.sqrt(1 - h * h) * r];
+      }),
+    back: 0,
+    hit: () => 1,
+    take: () => 0.64,
+    weak: [],
+    soft: 0,
+  },
+  cone: {
+    at: (n) =>
+      places(n, (k) => {
+        const s = Math.sqrt((k + 0.7) / n);
+        return [1.5 - s * 2.6, s * 1.25];
+      }),
+    back: -0.8,
+    hit: (a) => (a < 0.9 ? 1.35 : a < 1.9 ? 0.9 : 0.5),
+    take: (a) => (a < 0.9 ? 0.8 : a < 1.9 ? 1.1 : 2.2),
+    weak: [-1],
+    soft: 1.24,
+  },
+  cylinder: {
+    at: (n) => places(n, (k) => [-1.6 + (3.2 * (k + 0.5)) / n, 0.8]),
+    back: 0,
+    hit: (a) => (Math.abs(a - TAU / 4) < 0.75 ? 1.18 : 0.5),
+    take: (a) => (Math.abs(a - TAU / 4) < 0.75 ? 0.81 : 2.2),
+    weak: [1, -1],
+    soft: 0.82,
+  },
+};
+// it keeps facing the same enemy until another is clearly nearer
+const nearestFoe = (f: Fleet): Fleet | null => {
+  const far = (g: Fleet) => apart(g.pos, f.pos) - (g === f.foe ? 1.5 : 0);
+  return foesIn(f.in, f.side).reduce<Fleet | null>((a, b) => (a && far(a) <= far(b) ? a : b), null);
+};
+// flies its ships into their places, and turns the shape to face the nearest enemy, but slowly
+export const settleShips = (f: Fleet, dt: number) => {
+  const foe = (f.foe = nearestFoe(f)),
+    slow = Math.min(dt, 1);
+  if (foe && apart(foe.pos, f.pos) < 11) {
+    const d = unit(sub(foe.pos, f.pos));
+    f.axis = unit(towards(f.axis, f.shape === 'cylinder' ? square(d, f.axis) : d, 0.4 * slow));
+  } else if (len(f.v) > 0.3) f.axis = unit(towards(f.axis, unit(f.v), 0.8 * slow));
+  f.u = square(f.axis, f.u);
+  const w = cross(f.axis, f.u),
+    { at, back } = SHAPES[f.shape],
+    spots: Vec[] = [[back, 0, 0], ...at(f.ships.length - 1)];
+  f.ships.forEach((s, k) => {
+    const [x, r, a] = spots[k],
+      turn = a + f.in.t * 0.3,
+      to = add(add(mul(f.axis, x), f.u, Math.cos(turn) * r), w, Math.sin(turn) * r),
+      d = sub(to, s.off),
+      l = len(d);
+    s.off = add(s.off, d, l > 1e-6 ? Math.min(1, dt * 3, (5 * dt) / l) : 1);
+    s.pos = add(f.pos, s.off);
+  });
+};
+
+// the sides worth attacking from: where a shape is weak, or over a planet's poles
+export const weakSides = (o: Fleet | Core): Vec[] =>
+  o.kind === 'core' ? (o.own ? [o.axis, mul(o.axis, -1)] : []) : SHAPES[o.shape].weak.map((k) => mul(o.axis, k));
+export const firstWeak = (o: Fleet | Core): Vec | undefined => weakSides(o)[0];
+export const sideFor = (f: Fleet, to: Fleet | Core) => {
+  const here = unit(sub(f.pos, to.pos));
+  return weakSides(to).sort((a, b) => angle(a, here) - angle(b, here))[0] ?? here;
+};
+// how far out over a pole a direction is
+export const overPole = (dir: Vec, axis: Vec) => Math.abs(Math.asin(Math.max(-1, Math.min(1, dot(dir, axis)))));

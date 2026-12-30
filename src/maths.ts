@@ -38,3 +38,18 @@ export const spin = (p: Vec, n: Vec, a: number): Vec => {
     s = Math.sin(a);
   return add(add(mul(p, c), cross(n, p), s), n, dot(n, p) * (1 - c));
 };
+
+// ---------- directions, for courses and battles
+export const apart = (a: Vec, b: Vec) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+// the angle between two directions
+export const angle = (a: Vec, b: Vec) => Math.acos(clamp(dot(a, b), -1, 1));
+// a direction on the level plane
+export const level = (a: number): Vec => [Math.cos(a), Math.sin(a), 0];
+// a direction square to another, as near as it can be to a third
+export const square = (n: Vec, like: Vec): Vec => {
+  const q = sub(like, mul(n, dot(n, like)));
+  return len(q) > 1e-3 ? unit(q) : unit(cross(n, Math.abs(n[2]) < 0.9 ? Z : X));
+};
+// one direction turned towards another, by no more than an angle
+export const towards = (from: Vec, to: Vec, by: number): Vec =>
+  angle(from, to) <= by ? to : add(mul(from, Math.cos(by)), square(from, to), Math.sin(by));

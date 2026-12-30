@@ -1,32 +1,24 @@
-// ---------- names for whatever a dot stands for
-import { alive, FLEETS, G, type Loc, type Ship, SQUADS } from './fleets.ts';
-import { BODY, nearest, STARS } from './galaxy.ts';
+// ---------- names and times, in words
+import { fill, TEXT } from '../text.ts';
+import { type Side } from './galaxy.ts';
+import { G, living } from './war.ts';
 
-export const title = (list: Ship[]) => {
-  const fl = [...new Set(list.map((s) => s.fleet))];
-  if (fl.length > 2) return fl.length + ' fleets';
-  if (fl.length === 2) return fl.map((f) => FLEETS[f].name.replace(' Fleet', '')).join(' and ') + (list[0].side === 'us' ? ' Fleets' : '');
-  const all = G.ships.filter((s) => s.fleet === fl[0] && alive(s));
-  if (all.length === list.length && list.length) return FLEETS[fl[0]].name;
-  if (list.length === 1) return list[0].name;
-  const sq = [...new Set(list.map((s) => s.squad))];
-  if (sq.length === 1 && G.ships.filter((s) => s.squad === sq[0] && alive(s)).length === list.length) return SQUADS[sq[0]] + ' Squadron';
-  return FLEETS[fl[0]].name + ', ' + list.length + ' ships';
+// a new ship gets a name that no ship of its side has now
+export const shipName = (side: Side): string => {
+  const used = new Set(living(side).flatMap((f) => f.ships.map((s) => s.name))),
+    all = TEXT.ships[side];
+  for (let n = 1; ; n++)
+    for (let i = 0; i < all.length; i++) {
+      const name = all[G.names[side]++ % all.length] + (n > 1 ? ' ' + n : '');
+      if (!used.has(name)) return name;
+    }
 };
 
-export const chosen = () => G.sel.map((i) => G.ships[i]).filter(alive);
 export const span = (h: number) => {
-  h = Math.max(0, h);
-  const d = Math.floor(h / 24),
-    r = Math.floor(h % 24),
-    m = Math.floor((h * 6) % 6) * 10;
-  return d ? d + ' d ' + r + ' h' : r ? r + ' h' + (h < 6 && m ? ' ' + m + ' m' : '') : Math.max(10, m) + ' m';
+  const d = Math.floor(Math.max(0, h) / 24),
+    r = Math.floor(Math.max(0, h) % 24),
+    m = Math.max(d || r ? 0 : 10, Math.floor((h * 6) % 6) * 10);
+  return d ? fill(TEXT.time.days, { d, h: r }) : r ? fill(h < 6 && m ? TEXT.time.hoursMinutes : TEXT.time.hours, { h: r, m }) : fill(TEXT.time.minutes, { m });
 };
-
-export const stamp = (t: number) =>
-  'Day ' + (1 + Math.floor(t / 24)) + ', ' + String(Math.floor(t % 24)).padStart(2, '0') + ':' + Math.floor((t * 6) % 6) + '0';
-export const placeName = (loc: Loc) => {
-  if (loc.b) return BODY[loc.b].name;
-  const [s, d] = nearest(STARS, loc.p, 0);
-  return d < 2.5 ? 'space near ' + s.name : 'deep space';
-};
+const two = (n: number) => String(Math.floor(n)).padStart(2, '0');
+export const stamp = (t: number) => fill(TEXT.time.date, { day: 1 + Math.floor(t / 24), hour: two(t % 24), minute: Math.floor((t * 6) % 6) + '0' });

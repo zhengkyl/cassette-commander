@@ -1,89 +1,142 @@
 import { $, put } from '../page.ts';
 import { C, LAY } from '../settings.ts';
+import { fill, TEXT } from '../text.ts';
 import { ball, showLevel } from './ball.ts';
-import { lights, speed } from './clock.ts';
-import { home, mapped } from '../view/camera.ts';
+import { lights, showSpeed } from './clock.ts';
+import { doing } from './facts.ts';
+import { centering, switchCentering } from './selection.ts';
+import { showOrder } from './sentence.ts';
+import { close, home, mapped } from '../view/camera.ts';
 import { flyMap, flyOut, visit } from '../view/flight.ts';
-import { cv } from '../view/stage.ts';
-import { alive, G, moving, newWar, type Ship, SQUADS } from '../war/fleets.ts';
-import { type Body, BODY, isStar, PLANETS, type Side } from '../war/galaxy.ts';
+import { cv, redraw } from '../view/stage.ts';
+import { SHAPES } from '../war/fleets.ts';
+import { BODY, isGate, isStar, PLANETS, STARS } from '../war/galaxy.ts';
 import { sectorOf, SECTORS } from '../war/milkyway.ts';
-import { chosen, placeName, span, stamp, title } from '../war/names.ts';
+import { stamp } from '../war/names.ts';
+import { type Fleet, isField, type Shape, type World } from '../war/space.ts';
+import { band, combine } from '../war/systems.ts';
+import { battles, chosen, fleetBy, G, held, living, newWar, ownerOf, worldBy } from '../war/war.ts';
 
-// what is selected, bottom left
-const doing = (l: Ship[]) => {
-  const m = l.find(moving),
-    b = l[0].loc.b;
-  return m ? 'To ' + placeName(m.loc) + ', ' + span(m.mv.t1 - G.t) : (b && G.fights[b] ? 'Fighting at ' : 'At ') + placeName(l[0].loc);
+// ---------- what is selected, bottom left
+const names = (l: Fleet[]) => (l.length > 1 ? fill(TEXT.fleets.some, { first: l[0].name, more: l.length - 1 }) : l[0].name);
+const T = TEXT.selection,
+  whose = { us: T.yours, them: T.enemy, '': T.unclaimed };
+// what there is to say about a star, a planet or a sector
+const about = (id: string): [name: string, line: string] => {
+  const b = BODY[id];
+  if (!b) return [sectorOf(id)?.name ?? worldBy(id)?.name ?? '', ''];
+  if (isGate(b)) return [b.name, ''];
+  if (!isStar(b)) return [b.name, whose[ownerOf(id) as keyof typeof whose]];
+  const own = PLANETS.filter((p) => p.star === b.star).map((p) => ownerOf(p.id)),
+    many = (side: string) => own.filter((o) => o === side).length;
+  return [b.name, fill(T.system, { total: own.length, yours: many('us'), enemy: many('them') })];
 };
 
-const holding = (b: Body) => {
-  if (!isStar(b)) return { us: 'Yours', them: 'Enemy', '': 'Unclaimed' }[G.own[b.id]];
-  const w = PLANETS.filter((p) => p.star === b.star),
-    n = (x: Side) => w.filter((p) => G.own[p.id] === x).length;
-  return w.length + ' worlds, ' + n('us') + ' yours, ' + n('them') + ' enemy';
-};
-
-type Row = [name: string, ships: Ship[]];
+type Row = [name: string, hulls: number[]];
 let shown = '';
-export const panel = () => {
-  const l = chosen(),
-    sector = sectorOf(G.look),
-    b = sector ?? (G.look && BODY[G.look]);
-  $('sel').hidden = !b && !l.length;
+const panel = () => {
+  const foe = G.look ? fleetBy(G.look) : undefined,
+    l = foe ? [foe] : chosen();
+  $('sel').hidden = !l.length && !G.look;
   if ($('sel').hidden) return;
-  $('sname').style.color = $('hulls').style.color = b ? C.names : C[l[0].side];
-  put($('sname'), b ? b.name : title(l));
-  put($('sline'), sector ? '' : b ? holding(b as Body) : doing(l));
-  // a fleet lists its squadrons, a squadron its ships
-  const squads = [...new Set(l.map((s) => s.squad))],
-    rows =
-      squads.length > 1
-        ? squads.map((q): Row => [SQUADS[q], l.filter((s) => s.squad === q)])
-        : l.map((s): Row => [l.length > 1 ? s.name : 'Hull', [s]]);
-  const key = rows.map(([n, m]) => n + m.map((s) => s.id)).join();
-  if (key !== shown) $('hulls').innerHTML = rows.map(([n, m]) => `<span>${n}</span><i>${'<b></b>'.repeat(m.length)}</i>`).join('');
+  const [name, line] = l.length ? [names(l), l.length > 1 && band(l[0]).length < l.length ? '' : doing(l[0])] : about(G.look!),
+    // up close a fleet lists its ships, and several fleets are one line each
+    rows: Row[] = close() < 0.5 ? [] : l.length > 1 ? l.map((f) => [f.name, f.ships.map((s) => s.hp / s.max)]) : (l[0]?.ships ?? []).map((s) => [s.name, [s.hp / s.max]]),
+    key = rows.map(([n, m]) => n + m.length).join();
+  $('sname').style.color = $('hulls').style.color = l.length ? C[l[0].side] : C.names;
+  put($('sname'), name);
+  put($('sline'), line);
+  if (key !== shown)
+    $('hulls').replaceChildren(
+      ...rows.flatMap(([n, m]) => {
+        const [span, i] = ['span', 'i'].map((t) => document.createElement(t));
+        span.textContent = n;
+        i.append(...m.map(() => document.createElement('b')));
+        return [span, i];
+      }),
+    );
   shown = key;
   const bars = $('hulls').querySelectorAll('b');
-  rows.flatMap((x) => x[1]).forEach((s, i) => bars[i].style.setProperty('--h', Math.round(s.hull) + '%'));
+  rows.flatMap((r) => r[1]).forEach((h, i) => bars[i].style.setProperty('--h', Math.round(h * 100) + '%'));
+  acts(foe ? [] : l);
 };
+// what you can do with what is selected, apart from sending it
+interface Act {
+  name: string;
+  on?: boolean;
+  set: () => void;
+}
+const acts = (l: Fleet[]) => {
+  const z = close() > 0.5 && home().p?.field,
+    list: Act[] = [
+      { name: T.center, on: centering, set: switchCentering },
+      ...(l.length && l.every((f) => isField(f.in) && f.in === z)
+        ? (Object.keys(SHAPES) as Shape[]).map((k) => ({
+            name: TEXT.fleets.shapes[k],
+            on: l.every((f) => f.shape === k),
+            set: () => l.forEach((f) => (f.shape = k)),
+          }))
+        : []),
+      ...(l.length > 1
+        ? [
+            band(l[0]).length === l.length
+              ? { name: TEXT.fleets.split, set: () => l.forEach((f) => (f.team = null)) }
+              : { name: TEXT.fleets.combine, set: () => combine(l) },
+          ]
+        : []),
+    ],
+    el = $('acts');
+  if (el.children.length !== list.length)
+    el.replaceChildren(...list.map(() => Object.assign(document.createElement('button'), { type: 'button' })));
+  list.forEach(({ name, on, set }, i) => {
+    const b = el.children[i] as HTMLButtonElement;
+    put(b, name);
+    if (on === undefined) b.removeAttribute('aria-pressed');
+    else b.setAttribute('aria-pressed', String(on));
+    b.onclick = () => {
+      set();
+      hud();
+      redraw();
+    };
+  });
+};
+
+// ---------- where you are, and the date
 $('cg').onclick = flyOut;
 $('flat').onclick = flyMap;
-$('c0').onclick = () => {
-  const { g } = home();
-  if (g) visit(g.id);
-};
-$('c1').onclick = () => {
-  const { s } = home();
-  if (s) visit(s.id);
-};
-$('c2').onclick = () => {
-  const { p } = home();
-  if (p) visit(p.id);
-};
+(['g', 's', 'p'] as const).forEach((k, i) => {
+  $('c' + i).onclick = () => {
+    const at = home()[k];
+    if (at) visit(at.id);
+  };
+});
 $('fight').onclick = () => {
-  const id = Object.keys(G.fights)[0];
-  if (id) visit(id);
+  const [b] = battles();
+  if (b) visit(b.id);
 };
+const fullName = (b: World) => (b.kind === 'clash' ? b.name : `${STARS[b.field.of.star].code} ${b.name}`);
 
 export const hud = () => {
   const { g, s, p } = home(),
-    id = Object.keys(G.fights)[0];
+    [fight] = battles();
   put($('time'), stamp(G.t));
+  showSpeed();
   lights();
   showLevel();
   panel();
-  $('c0').hidden = !g;
-  $('c1').hidden = !s;
-  $('c2').hidden = !p;
-  $('fight').hidden = !id;
+  showOrder();
+  [g, s, p].forEach((at, i) => {
+    $('c' + i).hidden = !at;
+    if (at) put($('c' + i), '/ ' + at.name);
+  });
+  // and what there is to say about it, unless that is selected and says so already
+  const here = p ?? s;
+  put($('here'), here && here.id !== G.look ? about(here.id)[1] : '');
+  $('fight').hidden = !fight;
+  if (fight) put($('fight'), fill(TEXT.places.battle, { place: fullName(fight) }));
   $('flat').hidden = !!g;
   $('flat').setAttribute('aria-pressed', String(mapped() > 0.5));
   ball.hidden = !LAY.horizon;
-  if (g) put($('c0'), '/ ' + g.name);
-  if (s) put($('c1'), '/ ' + s.name);
-  if (p) put($('c2'), '/ ' + p.name.split(' ').pop());
-  if (id) put($('fight'), 'Battle at ' + BODY[id].name);
   ['cg', 'c0', 'c1', 'c2'].forEach((c, i) => $(c).classList.toggle('on', i === (p ? 3 : s ? 2 : g ? 1 : 0)));
 };
 
@@ -91,24 +144,18 @@ export const ended = () => {
   $('end').hidden = !G.over;
   if (!G.over) return;
   const won = G.over === 'won',
-    left = G.ships.some((s) => s.side === (won ? 'them' : 'us') && alive(s));
-  put($('eh'), won ? 'You won the war' : 'You lost the war');
+    T = TEXT.end,
+    left = living(won ? 'them' : 'us').length;
+  put($('eh'), T[G.over]);
   put(
     $('ep'),
-    stamp(G.t) +
-      '. ' +
-      PLANETS.filter((p) => G.own[p.id] === 'us').length +
-      ' of ' +
-      PLANETS.length +
-      ' worlds are yours. ' +
-      (left ? '' : won ? 'No enemy ship is left.' : 'None of your ships are left.'),
+    [fill(T.score, { date: stamp(G.t), yours: held('us'), total: PLANETS.length }), left ? '' : won ? T.noEnemy : T.noneLeft].join(' ').trim(),
   );
   $('again').focus();
 };
 $('again').onclick = () => {
   newWar();
   $('end').hidden = true;
-  speed(G.sp);
   visit(SECTORS[0].id);
   cv.focus();
 };

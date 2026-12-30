@@ -1,6 +1,7 @@
 // ---------- the galaxy: a disc of sectors joined by jump gates. The sector you play in is the first, and sits where the Sun does.
 // The arms and the bar follow the real ones. Sectors are still drawn far too big, or there would be nothing between them and a star
 import { add, len, mul, sub, TAU, type Vec } from '../maths.ts';
+import { fill, TEXT } from '../text.ts';
 import { CREATURES, linksOf, starsOf } from './creatures.ts';
 import { fits, linksFor } from './links.ts';
 
@@ -43,7 +44,7 @@ const aside = (arm: number, r: number, b: number) => {
   const off = b - along(arm, r);
   return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) * r * Math.sin(WINDS[arm][2] * DEG);
 };
-const ARM = ['[Norma Arm]', '[Scutum-Centaurus Arm]', '[Sagittarius Arm]', '[Perseus Arm]'];
+const ARM = TEXT.galaxy.arms;
 export const ARMS = [11.5, 11.4, 9.6, 12.4].map((r, i) => ({ name: ARM[i], at: disc(along(i, r), r) }));
 
 // how thick with stars the disc is at a point, 0 to 1
@@ -82,7 +83,7 @@ for (let apart = 1.15 * KPC; spots.length < COUNT; apart *= 0.9995) {
 export const SECTORS: Sector[] = spots.map((at, i) => ({
   id: 'g' + i,
   i,
-  name: `[Sector ${i + 1}]`,
+  name: fill(TEXT.galaxy.sector, { n: i + 1 }),
   at,
   stars: Array.from({ length: 14 }, () => mul([bell(), bell(), bell()], WIDE / 1.2)),
   bones: [],
