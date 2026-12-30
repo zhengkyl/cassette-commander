@@ -769,7 +769,7 @@ test('the keys move you for as long as they are held, and the menu lists the sho
   assert.ok((await spot())[1] > y2 + 3);
   // every key moves you, level with the horizon or straight up and down, also where there is no grid. The arrows go round the middle
   for (const at of [null, 'g0', 's4', 'p4-7']) {
-    const [w, d, e, left, up] = await page.evaluate((id) => {
+    const [w, d, e] = await page.evaluate((id) => {
       const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
         // where the camera is, seen from what it looks at to begin with: to the right, forward and up
         by = (act: () => void) => {
@@ -788,8 +788,6 @@ test('the keys move you for as long as they are held, and the menu lists the sho
         by(() => game.go(0, 50, 0)),
         by(() => game.go(50, 0, 0)),
         by(() => game.go(0, 0, 50)),
-        by(() => game.turn(50, 0)),
-        by(() => game.turn(0, 20)),
       ];
     }, at);
     const most = (v: number[], k: number, way: number) =>
@@ -797,8 +795,26 @@ test('the keys move you for as long as they are held, and the menu lists the sho
     most(w, 1, 1);
     most(d, 0, 1);
     most(e, 2, 1);
-    assert.ok(left[0] < -0.05, `${at}: the left arrow goes ${left}`);
-    assert.ok(up[2] > 0.01, `${at}: the up arrow goes ${up}`);
+  }
+  // and the arrows turn what you look at the way a drag does
+  const look = () => page.evaluate(() => game.cam.V);
+  for (const [key, dx, dy] of [
+    ['ArrowLeft', -1, 0],
+    ['ArrowRight', 1, 0],
+    ['ArrowUp', 0, -1],
+    ['ArrowDown', 0, 1],
+  ] as const) {
+    await page.evaluate(() => game.goTo({ b: 's4', p: [0, 0, 0] }, game.WHOLE, true, [0.6, 0.6, -0.53]));
+    await frames();
+    const was = await look();
+    await page.evaluate(([dx, dy]) => game.turn(dx * 10, dy * 10), [dx, dy]);
+    const dragged = await look();
+    await page.evaluate(() => game.goTo({ b: 's4', p: [0, 0, 0] }, game.WHOLE, true, [0.6, 0.6, -0.53]));
+    await frames();
+    await page.keyboard.press(key);
+    const pressed = await look(),
+      same = pressed.reduce((sum, x, i) => sum + (x - was[i]) * (dragged[i] - was[i]), 0);
+    assert.ok(same > 0, key);
   }
   await page.keyboard.press('Shift+?');
   assert.ok(await page.isVisible('#keys'));
