@@ -171,8 +171,34 @@ test('time runs in one step for each zoom level, and does not flicker between tw
     at(30);
     return { steps: all.filter((n, i) => n !== all[i - 1]), edge: [at(8.7), at(9.3), at(8.7), at(5), at(8.7), at(9.3)] };
   });
-  assert.deepEqual(seen.steps, [3600, 28800, 115200, 28800, 3600]);
-  assert.deepEqual(seen.edge, [115200, 115200, 115200, 28800, 28800, 28800]);
+  assert.deepEqual(seen.steps, [1000, 10_000, 30_000, 100_000, 30_000, 10_000, 1000]);
+  assert.deepEqual(seen.edge, [100_000, 100_000, 100_000, 30_000, 30_000, 30_000]);
+});
+
+test('time runs at 1 while you choose where fleets go, and stops only when paused', async () => {
+  const { page, frames } = await open();
+  await page.evaluate(() => {
+    game.visit('s1');
+    game.pick(game.living('us')[0]);
+  });
+  await frames();
+  const [moved, paused] = await page.evaluate(() => {
+    const over = (seconds: number) => {
+      let hours = 0;
+      for (let t = 0; t < seconds; t += 0.1) hours += game.passing(0.1);
+      return hours;
+    };
+    const stopped = over(100);
+    game.G.paused = false;
+    over(1);
+    const moved = over(3600);
+    game.G.paused = true;
+    return [moved, stopped];
+  });
+  assert.equal(paused, 0);
+  assert.ok(Math.abs(moved - 1) < 0.03, `${moved} hours in an hour`);
+  await page.evaluate(() => game.pause(false));
+  await page.waitForFunction(() => document.getElementById('speed')!.textContent === '1×');
 });
 
 test('coming closer to a planet ends up at it, whoever holds it', async () => {

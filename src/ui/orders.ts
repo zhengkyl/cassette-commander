@@ -39,7 +39,7 @@ let step: Step = 'target',
   seen = -1; // the time of the last picture
 
 export const making = () => !!trip?.changed;
-// time stops while you choose where fleets go, but not in the middle of a battle
+// time slows down to real time while you choose where fleets go, but not in the middle of a battle
 export const choosing = () => G.sel.length > 0 && !G.over && (close() < 0.5 || making());
 
 export const listed = (l: { name: string }[]) =>
@@ -130,7 +130,7 @@ const lookUp = (list: Fleet[]): Trip | null => {
     goal = next?.kind === 'fleet' ? next : (prey(to) ?? to);
   return { goal, to: goal, spot: to, at: to.kind === 'place' ? to.wait?.at : undefined, ways: [], low: 0, n, ideas: all, far: [], sync, t, changed: false };
 };
-// keeps the trip up with the fleets selected, and with time, which takes a moment to stop
+// keeps the trip up with the fleets selected, and with time, which still goes on slowly
 export const keepUp = (list: Fleet[]) => {
   if (crew.length !== list.length || crew.some((f, i) => f !== list[i])) {
     const go = trip?.changed && list.some((f) => crew.includes(f)) ? trip : null;
