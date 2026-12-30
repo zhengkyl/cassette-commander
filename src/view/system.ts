@@ -2,7 +2,8 @@
 // happens up close in field.ts
 import { add, apart, cross, mix, mul, square, TAU, type Vec } from '../maths.ts';
 import { C, LAY } from '../settings.ts';
-import { making, type Option, objects, trip, verb } from '../ui/orders.ts';
+import { type Option, objects } from '../ui/choices.ts';
+import { making, trip, verb } from '../ui/orders.ts';
 import { scale } from './camera.ts';
 import { circle, fading, pen, pinch, stamp, trace } from './draw.ts';
 import { drawFleet, rowOf, shares } from './fleets.ts';

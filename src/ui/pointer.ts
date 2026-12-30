@@ -1,16 +1,18 @@
 // ---------- pointer. A click selects and never moves the view, a double-click goes there. Drag turns, the wheel
 // zooms, right-drag moves, a right-click deselects. With fleets of yours selected, a click on anything else is where they go
 import { clamp } from '../maths.ts';
+import { dot } from '../maths.ts';
 import { drag, HOLD, type Pinch, setDrag, setHover } from './drag.ts';
 import { hud } from './hud.ts';
-import { act, type Aim, aimAt, making, raise } from './orders.ts';
+import { aimAt, making, raise } from './orders.ts';
+import { act } from './preview.ts';
 import { look, pick } from './selection.ts';
 import { overPlace, targetAt } from './target.ts';
 import { cam, along, facing, home, origin, pan, push, roll, scale, turn, U, zoom } from '../view/camera.ts';
 import { visit } from '../view/flight.ts';
 import { under } from '../view/marks.ts';
 import { cv, redraw } from '../view/stage.ts';
-import { dot } from '../maths.ts';
+import { type Aim } from '../war/routes.ts';
 import { chosen } from '../war/war.ts';
 
 const TWICE = 380; // how long a double-click takes at most, in ms

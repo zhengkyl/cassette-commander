@@ -15,6 +15,7 @@ type Game = typeof import('../src/view/camera.ts') &
   typeof import('../src/ui/clock.ts') &
   typeof import('../src/ui/drag.ts') &
   typeof import('../src/ui/orders.ts') &
+  typeof import('../src/ui/preview.ts') &
   typeof import('../src/ui/selection.ts') &
   typeof import('../src/war/time.ts') &
   typeof import('../src/war/war.ts');
@@ -26,6 +27,7 @@ const MODULES = [
   'view/stage',
   'ui/drag',
   'ui/orders',
+  'ui/preview',
   'war/galaxy',
   'war/milkyway',
   'war/war',
@@ -65,7 +67,7 @@ const open = async (context?: BrowserContext, url = server.resolvedUrls!.local[0
   return { page, errors, frames, context };
 };
 const near = (a: number[], b: number[], by: number, what: string) =>
-  assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) <= by, `${what}: ${a} is not ${b}`);
+  assert.ok(Math.hypot(...b.map((x, i) => x - a[i])) <= by, `${what}: ${a} is not ${b}`);
 
 test('it starts, draws and logs no errors at every zoom level', async () => {
   const { page, errors, frames } = await open();
@@ -692,6 +694,22 @@ test('M shows the galaxy as a flat map, and a drag or M again tilts it back', as
   await frames();
   await page.click('#flat');
   assert.equal(await page.evaluate(() => game.mapped()), 0);
+  // from somewhere closer it is a look at the map and back, and the selection is still kept in the middle
+  await page.evaluate(() => {
+    game.look('p4-7');
+    game.visit('p4-7');
+  });
+  await frames();
+  await page.keyboard.press('Shift+F');
+  await frames();
+  const was = await page.evaluate(() => [game.cam.d, ...game.cam.V]);
+  await page.keyboard.press('m');
+  await frames();
+  assert.equal(await page.evaluate(() => game.mapped()), 1);
+  await page.keyboard.press('m');
+  await frames();
+  near(await page.evaluate(() => [game.cam.d, ...game.cam.V]), was, 1e-6, 'back');
+  assert.deepEqual(await page.evaluate(() => [game.cam.at.b, game.cam.centered]), ['p4-7', true]);
   // going into a sector from the map tilts the view as well
   await page.keyboard.press('m');
   await page.evaluate(() => game.visit('g0'));
@@ -730,6 +748,29 @@ test('a sector is named and lights up its surroundings while you point at it, a 
   await page.keyboard.press('Tab');
   await page.waitForFunction(() => document.getElementById('c0')!.textContent === '/ Scorpion');
   assert.deepEqual(errors, []);
+});
+
+test('W A S D pan for as long as they are held, and the menu lists the shortcuts', async () => {
+  const { page, frames } = await open();
+  await page.evaluate(() => game.goTo({ b: 's4', p: [0, 0, 0] }, game.WHOLE, true));
+  await frames();
+  const spot = () => spotAt(page, 's4'),
+    [x, y] = await spot();
+  await page.keyboard.down('d');
+  await page.waitForTimeout(300);
+  await page.keyboard.up('d');
+  await frames();
+  const [x2, y2] = await spot();
+  assert.ok(x2 < x - 60 && Math.abs(y2 - y) < 5, String([x, y, x2, y2]));
+  await page.waitForTimeout(100);
+  assert.deepEqual(await spot(), [x2, y2]);
+  await page.keyboard.press('w');
+  await frames();
+  assert.ok((await spot())[1] > y2 + 3);
+  await page.keyboard.press('Shift+?');
+  assert.ok(await page.isVisible('#keys'));
+  await page.keyboard.press('Escape');
+  assert.ok(await page.isHidden('#keys'));
 });
 
 test('layers and colors are remembered', async () => {

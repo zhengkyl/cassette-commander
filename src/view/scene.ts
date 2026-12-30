@@ -2,7 +2,7 @@
 import { add, clamp, cross, dot, len, mul, ramp, sub, TAU, unit, type Vec, X, Y, Z } from '../maths.ts';
 import { C, LAY } from '../settings.ts';
 import { drag, hover, turning } from '../ui/drag.ts';
-import { setOver, think } from '../ui/orders.ts';
+import { setOver, think } from '../ui/preview.ts';
 import { covered } from '../ui/sentence.ts';
 import { targetAt } from '../ui/target.ts';
 import { type Anchor, cam, close, EDGE, eye, gone, home, mapped, onScreen, scale, see, type Seen, selected, spotOf, V } from './camera.ts';

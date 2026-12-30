@@ -4,27 +4,10 @@ import { add, clamp, mix, sub, TAU, unit, type Vec } from '../maths.ts';
 import { still } from '../page.ts';
 import { C } from '../settings.ts';
 import { fill, TEXT } from '../text.ts';
-import {
-  type Aim,
-  bentFrom,
-  far,
-  type Goal,
-  hoursOf,
-  type Idea,
-  ideas,
-  isOpen,
-  making,
-  mates,
-  meets,
-  meetups,
-  nameOf,
-  over,
-  pathShown,
-  starOf,
-  thought,
-  trip,
-  turned,
-} from '../ui/orders.ts';
+import { hoursOf, meets, meetups } from '../ui/facts.ts';
+import { making, mates, nameOf, trip, turned } from '../ui/orders.ts';
+import { bentFrom, far, ideas, over, pathShown, thought } from '../ui/preview.ts';
+import { type Aim, type Goal, type Idea, isOpen, starOf } from '../war/routes.ts';
 import { scale } from './camera.ts';
 import { type At, brackets, circle, disc, pen, pinch, stamp, trace } from './draw.ts';
 import { look, points } from './local.ts';
@@ -139,7 +122,7 @@ export const drawPlans = (sys: System, a: number) => {
       const m = markOf('f' + id);
       return m ? [m.x, m.y] : null;
     },
-    here = goal && goal.kind !== 'star' && starOf(goal) === sys.star ? goal : null,
+    here = goal && goal.kind !== 'star' && starOf(goal, chosen()) === sys.star ? goal : null,
     n = picks && trip!.spot ? meets(trip!, sys) : Math.max(0, ...sending.map((i) => i.c.n)),
     when = (picks ? trip?.when : aim?.when) ?? 0,
     now = here && look(when ? later(sys, here as Target, (when - sys.t) / sys.tick) : here.kind === 'fleet' && here.in.world ? here.in.world.pos : here.pos);
@@ -167,7 +150,7 @@ export const drawPlans = (sys: System, a: number) => {
   // those that leave go to a gate, and on from there
   for (const { c } of far) {
     pen(C.orders, 0.9 * a, 1.4);
-    if (c.to.kind === 'gate' && starOf(c.to) === sys.star) trace(c.path.map(look));
+    if (c.to.kind === 'gate' && c.to.star === sys.star) trace(c.path.map(look));
   }
   if (first && here && (picks || (e && !aim?.sync))) drawGhost(sys, first.to, n * e, C.orders, a, nameOf(goal!), n * sys.tick);
   // everyone else has a ghost that says where they are going. With a fleet selected it is a button
@@ -198,13 +181,13 @@ export const drawFar = (a: number) => {
       } else chevrons(p, q, a, 10, 10);
     }
   }
-  const end = goal && star(starOf(goal));
+  const end = goal && star(starOf(goal, chosen()));
   if (!end || !goal) return;
   pen(C.orders, a, 1.4);
   brackets(end[0], end[1], 13);
   const hours = hoursOf({ n: 0, far }, far[0].f.in.of),
     // a star has its name by it already
-    name = goal.kind === 'star' ? '' : `${STARS[starOf(goal)].code} ${nameOf(goal)}, `;
+    name = goal.kind === 'star' ? '' : `${STARS[starOf(goal, chosen())].code} ${nameOf(goal)}, `;
   tag(end[0], end[1], 15, name + span(hours), 8, { key: 'far', col: C.orders, hops: true });
 };
 
@@ -292,7 +275,7 @@ const drawAhead = (sys: System, to: World, hours: number, a: number) => {
 export const drawBands = (sys: System, a: number) => {
   const goal = goalOf() ?? over?.to,
     about = goal?.kind === 'fleet' && goal.in.world ? goal.in.world : goal;
-  if (!about || about.kind === 'star' || starOf(about) !== sys.star) return;
+  if (!about || about.kind === 'star' || starOf(about, chosen()) !== sys.star) return;
   if (about.kind === 'link') {
     if (inReach(sys, about as Link)) for (const b of [about.a, about.b]) drawStretch(sys, b, spans(sys, about, ahead(b))[0], a, true);
   } else if (about.kind === 'planet') drawAhead(sys, about, Math.max(0, ...ideas.map((i) => (i.c && !i.z ? i.c.n : 0))) * sys.tick, a);

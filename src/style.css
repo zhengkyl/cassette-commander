@@ -339,6 +339,30 @@ canvas:focus-visible {
   background: var(--ui);
   border-color: var(--ui);
 }
+#keys {
+  position: absolute;
+  right: 16px;
+  bottom: 44px;
+  max-height: calc(100% - 130px);
+  overflow-y: auto;
+  background: var(--bg);
+  border: 1.5px solid var(--ui);
+  padding: 10px 12px;
+  font-size: 14px;
+}
+#keys dl {
+  display: grid;
+  grid-template-columns: 104px auto;
+  gap: 3px 14px;
+  margin: 0;
+}
+#keys dl + dl {
+  margin-top: 12px;
+}
+#keys dd {
+  margin: 0;
+  color: var(--dim);
+}
 #colors {
   position: absolute;
   right: 16px;

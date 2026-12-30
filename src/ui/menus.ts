@@ -1,17 +1,17 @@
 import { $ } from '../page.ts';
 
-// open one panel and close the other, or with no name close both
+const PANELS = ['layers', 'colors', 'keys'];
+// open one panel and close the others, or with no name close them all
 export const show = (id?: string) => {
-  for (const p of ['layers', 'colors']) {
+  for (const p of PANELS) {
     $(p).hidden = p !== id || !$(p).hidden;
     $(p + '-b').setAttribute('aria-expanded', String(!$(p).hidden));
   }
 };
 // whether there was one to close
 export const closed = () => {
-  const open = !$('layers').hidden || !$('colors').hidden;
+  const open = PANELS.some((p) => !$(p).hidden);
   show();
   return open;
 };
-$('layers-b').onclick = () => show('layers');
-$('colors-b').onclick = () => show('colors');
+for (const p of PANELS) $(p + '-b').onclick = () => show(p);

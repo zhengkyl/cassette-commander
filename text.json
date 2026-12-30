@@ -2,7 +2,7 @@
   "page": {
     "language": "en",
     "title": "Fleet command",
-    "search": "A real-time space war game drawn in glowing vector lines on black. You command fleets shown as labelled dots and zoom without a break from a whole star cluster, to a star system, to single ships around a planet. Drag a dot to send it somewhere, double-click anything to lock the view onto it, and set how fast time runs. A small ball shows how you are tilted against the galaxy. Similar to an admiral's plotting table or a space grand strategy game.",
+    "search": "A real-time space war game drawn in glowing vector lines on black. You command fleets shown as labelled dots and zoom without a break from a whole star cluster, to a star system, to single ships around a planet. A small ball shows how you are tilted against the galaxy. Similar to an admiral's plotting table or a space grand strategy game.",
     "map": "3D star map with your fleets"
   },
   "parts": {
@@ -216,6 +216,41 @@
       "white": "White",
       "black": "Black"
     }
+  },
+  "shortcuts": {
+    "menu": "[Shortcuts]",
+    "lists": [
+      {
+        "Click": "Select object",
+        "Double-click": "[Go to object]",
+        "Right-click": "Deselect",
+        "Drag": "Rotate view",
+        "Right-drag": "Pan view",
+        "Wheel": "Zoom"
+      },
+      {
+        "W A S D": "Pan view",
+        "← ↑ ↓ →": "Rotate view",
+        "Q / E": "Roll",
+        "+ / -": "Zoom",
+        "F": "[Go to selection]",
+        "Shift F": "[Keep selection centered]",
+        "Backspace": "[Zoom out one level]",
+        "M": "[Galaxy map and back]",
+        "H": "Toggle auto-horizon"
+      },
+      {
+        "1 to 9": "[Select fleet, again to go there]",
+        "Shift 1 to 9": "[Add fleet]",
+        "Tab": "Next fleet",
+        "Enter": "[Send order]",
+        "Escape": "[Back]",
+        "Space": "Pause",
+        "L": "Layers",
+        "C": "Colors",
+        "?": "[Shortcuts]"
+      }
+    ]
   },
   "horizon": {
     "hint": "Horizon {does}",

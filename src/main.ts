@@ -2,10 +2,11 @@
 import { flowing, pace } from './ui/clock.ts';
 import './ui/colors.ts';
 import { ended, hud } from './ui/hud.ts';
-import './ui/keys.ts';
+import { holding } from './ui/keys.ts';
 import './ui/layers.ts';
 import './ui/menus.ts';
 import './ui/pointer.ts';
+import './ui/shortcuts.ts';
 import { cam, type Camera, coast, detach, EDGE, fly, frame, gone, lookAt, settle, spotOf } from './view/camera.ts';
 import { flying } from './view/flight.ts';
 import { draw } from './view/scene.ts';
@@ -27,6 +28,7 @@ const tick = (now: number) => {
   }
   if (gone(cam.at)) detach();
   if (!fly) lookAt(spotOf(cam.at));
+  holding(dt);
   coast(dt);
   if (fly) flying(dt);
   if (dirty) {

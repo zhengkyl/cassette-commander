@@ -3,7 +3,8 @@ import { add, cross, dot, len, mul, square, sub, TAU, unit, type Vec } from '../
 import { C, LAY } from '../settings.ts';
 import { fill, TEXT } from '../text.ts';
 import { hover } from '../ui/drag.ts';
-import { ideas, listed, thought } from '../ui/orders.ts';
+import { listed } from '../ui/orders.ts';
+import { ideas, thought } from '../ui/preview.ts';
 import { scale, V } from './camera.ts';
 import { type At, brackets, circle, disc, fading, globe, pen, stamp, trace } from './draw.ts';
 import { nameTag } from './fleets.ts';

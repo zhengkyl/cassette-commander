@@ -1,6 +1,7 @@
 // ---------- the window with the order: a sentence, and what the word you are on could be. It is only there with a fleet selected
 import { $, put } from '../page.ts';
-import { type Option, point, send, sentence, undo, type Word } from './orders.ts';
+import { type Option, sentence, type Word } from './choices.ts';
+import { point, send, undo } from './orders.ts';
 import { type Box } from '../view/marks.ts';
 import { cv } from '../view/stage.ts';
 
