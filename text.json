@@ -229,7 +229,7 @@
         "Wheel": "Zoom"
       },
       {
-        "W A S D": "Pan view",
+        "W A S D": "[Move view]",
         "← ↑ ↓ →": "Rotate view",
         "Q / E": "Roll",
         "+ / -": "Zoom",

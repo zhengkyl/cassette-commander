@@ -240,19 +240,22 @@ export const turn = (dx: number, dy: number, about = origin()) => {
 
 const within = (s: Star, p: Vec, most = ROOM) => (apart(p, s.at) > most ? add(s.at, unit(sub(p, s.at)), most) : p);
 // In a system the view stays at the same height, or the grid would come along, and it can go anywhere in there
-export const pan = (dx: number, dy: number) => {
-  const m = cam.d / F,
-    { s } = home();
-  if (s) {
-    const down = dot(V, cam.n),
-      away = unit(cross(cam.n, R)),
-      to = add(add(eye, R, -dx * m), away, ((down > 0 ? -dy : dy) * m) / Math.max(0.35, Math.abs(down))),
-      most = Math.max(ROOM, apart(eye, s.at));
-    eye = within(s, to, most);
-  } else eye = add(add(eye, R, -dx * m), U, dy * m);
+const moveTo = (to: Vec) => {
+  const { s } = home();
+  eye = s ? within(s, to, Math.max(ROOM, apart(eye, s.at))) : to;
   detach();
   redraw();
 };
+const ahead = () => unit(cross(cam.n, R)); // where you look, but level
+// what you drag stays under the pointer. In a system that is a spot on the grid
+export const pan = (dx: number, dy: number) => {
+  const m = cam.d / F,
+    side = add(eye, R, -dx * m),
+    down = dot(V, cam.n);
+  moveTo(home().s ? add(side, ahead(), ((down > 0 ? -dy : dy) * m) / Math.max(0.35, Math.abs(down))) : add(side, U, dy * m));
+};
+// The keys go forward, back and sideways, never up or down
+export const go = (right: number, far: number) => moveTo(add(add(eye, R, (right * cam.d) / F), ahead(), (far * cam.d) / F));
 
 // as close as the view gets, and as far. Fleets cannot leave the cluster, so while you choose where they go the view does not either
 const CLOSEST = 0.004;

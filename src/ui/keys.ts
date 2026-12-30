@@ -6,7 +6,7 @@ import { hud } from './hud.ts';
 import { closed, show } from './menus.ts';
 import { send, undo } from './orders.ts';
 import { goThere, look, nextFleet, nthFleet, switchCenter } from './selection.ts';
-import { pan, roll, turn, zoom } from '../view/camera.ts';
+import { go, roll, turn, zoom } from '../view/camera.ts';
 import { back, flyMap } from '../view/flight.ts';
 import { remeasure } from '../view/labels.ts';
 import { cv, size } from '../view/stage.ts';
@@ -30,10 +30,10 @@ const KEYS: Record<string, (shift: boolean) => void> = {
 // these go on for as long as you hold them, this many pixels in a second, like a drag
 const SPEED = 500,
   HOLD: Record<string, (far: number) => void> = {
-    w: (far) => pan(0, far),
-    a: (far) => pan(far, 0),
-    s: (far) => pan(0, -far),
-    d: (far) => pan(-far, 0),
+    w: (far) => go(0, far),
+    a: (far) => go(-far, 0),
+    s: (far) => go(0, -far),
+    d: (far) => go(far, 0),
     ArrowUp: (far) => turn(0, far),
     ArrowLeft: (far) => turn(-far, 0),
     ArrowDown: (far) => turn(0, -far),

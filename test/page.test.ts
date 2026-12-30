@@ -67,7 +67,7 @@ const open = async (context?: BrowserContext, url = server.resolvedUrls!.local[0
   return { page, errors, frames, context };
 };
 const near = (a: number[], b: number[], by: number, what: string) =>
-  assert.ok(Math.hypot(...b.map((x, i) => x - a[i])) <= by, `${what}: ${a} is not ${b}`);
+  assert.ok(Math.hypot(...a.slice(0, b.length).map((x, i) => x - b[i])) <= by, `${what}: ${a} is not ${b}`);
 
 test('it starts, draws and logs no errors at every zoom level', async () => {
   const { page, errors, frames } = await open();
@@ -750,7 +750,7 @@ test('a sector is named and lights up its surroundings while you point at it, a 
   assert.deepEqual(errors, []);
 });
 
-test('W A S D pan for as long as they are held, and the menu lists the shortcuts', async () => {
+test('W A S D go forward, back and sideways for as long as they are held, and the menu lists the shortcuts', async () => {
   const { page, frames } = await open();
   await page.evaluate(() => game.goTo({ b: 's4', p: [0, 0, 0] }, game.WHOLE, true));
   await frames();
@@ -767,6 +767,19 @@ test('W A S D pan for as long as they are held, and the menu lists the shortcuts
   await page.keyboard.press('w');
   await frames();
   assert.ok((await spot())[1] > y2 + 3);
+  // level with the horizon, also where there is no grid
+  for (const at of [null, 'g0', 's4']) {
+    await page.evaluate((id) => (id ? game.visit(id) : game.flyOut()), at);
+    await frames();
+    const [up, on] = await page.evaluate(() => {
+      const was = game.eye,
+        dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      game.go(0, 100);
+      const by = game.eye.map((x, i) => x - was[i]);
+      return [dot(by, game.cam.n) / game.cam.d, dot(by, game.cam.V) / game.cam.d];
+    });
+    assert.ok(Math.abs(up) < 1e-9 && on > 0.01, `${at}: ${up} up, ${on} forward`);
+  }
   await page.keyboard.press('Shift+?');
   assert.ok(await page.isVisible('#keys'));
   await page.keyboard.press('Escape');
