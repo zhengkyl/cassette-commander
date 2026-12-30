@@ -1,5 +1,6 @@
 // ---------- pointer. A click selects and never moves the view, a double-click goes there. Drag turns, the wheel
-// zooms, right-drag moves, a right-click deselects. With fleets of yours selected, a click on anything else is where they go
+// zooms, right-drag moves, a right-click deselects. With fleets of yours selected, a click on anything else is where they go, and a
+// double-click goes and looks at it too
 import { clamp } from '../maths.ts';
 import { dot } from '../maths.ts';
 import { drag, HOLD, type Pinch, setDrag, setHover } from './drag.ts';
@@ -12,11 +13,11 @@ import { cam, along, facing, home, origin, pan, push, roll, scale, turn, U, zoom
 import { visit } from '../view/flight.ts';
 import { under } from '../view/marks.ts';
 import { cv, redraw } from '../view/stage.ts';
-import { type Aim } from '../war/routes.ts';
-import { chosen } from '../war/war.ts';
+import { type Aim, type Goal } from '../war/routes.ts';
+import { chosen, fleetBy } from '../war/war.ts';
 
 const TWICE = 380; // how long a double-click takes at most, in ms
-let last: { t: number; x: number; y: number } | null = null;
+let last: { t: number; x: number; y: number; on: string | null } | null = null; // the last click, and what it was on
 const fingers = new Map<number, [number, number]>();
 
 const pinch = () => {
@@ -86,20 +87,28 @@ const order = (aim: Aim) => {
   hud();
   redraw();
 };
-const click = (x: number, y: number, more: boolean, twice: boolean) => {
+const idOf = (to: Goal) => (to.kind === 'star' ? 's' + to.star : to.kind === 'fleet' ? 'f' + to.id : 'id' in to ? to.id : null);
+// gives what the click was on, so that a second one goes there
+const click = (x: number, y: number, more: boolean) => {
   const h = under(x, y, 20),
     mine = h?.f?.side === 'us' && h.f;
-  // with fleets of yours selected a click is only ever an order, so a double-click goes nowhere, except to one of your own
-  if (twice && h && (mine || !chosen().length)) {
-    if (mine && !chosen().includes(mine)) pick(mine);
-    return visit(h.b);
-  }
   // once there is a target, a click on the map changes nothing
-  if (making()) return;
-  if (mine) return pick(mine, more);
+  if (making()) return h && h.b;
+  if (mine) {
+    pick(mine, more);
+    return h.b;
+  }
   const aim = targetAt(x, y);
   if (aim) order(aim);
   else if (h || !more) look(h && !chosen().length ? h.b : null);
+  return (aim && idOf(aim.to)) ?? (h && h.b);
+};
+// the first click selected something or gave an order, and that stays
+const goTwice = (id: string) => {
+  const f = fleetBy(id);
+  // the first one let go of a fleet of yours if it was selected already
+  if (f?.side === 'us' && !making() && !chosen().includes(f)) pick(f);
+  visit(id);
 };
 const lift = (e: PointerEvent) => {
   const d = drag,
@@ -110,8 +119,11 @@ const lift = (e: PointerEvent) => {
   if (!d || d.kind === 'pinch' || d.moved || d.kind === 'lift' || e.type === 'pointercancel') return;
   if (d.button) return d.button === 2 ? look(null) : undefined;
   const twice = !!last && now - last.t < TWICE && Math.hypot(d.x0 - last.x, d.y0 - last.y) < 14;
-  last = twice ? null : { t: now, x: d.x0, y: d.y0 };
-  click(d.x0, d.y0, e.shiftKey, twice);
+  if (!twice) last = { t: now, x: d.x0, y: d.y0, on: click(d.x0, d.y0, e.shiftKey) };
+  else {
+    if (last?.on) goTwice(last.on);
+    last = null;
+  }
 };
 cv.addEventListener('pointerup', lift);
 cv.addEventListener('pointercancel', lift);

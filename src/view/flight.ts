@@ -81,7 +81,8 @@ const tilted = (down: number) => {
 };
 
 // go to a place, and go along with it if it moves. Off the map, a place is seen from the side again
-const beside = (id: string) => (sectorOf(id) ? FAR : id[0] === 's' ? WHOLE : besideIt());
+// and a gate from as near as it is drawn
+const beside = (id: string) => (sectorOf(id) ? FAR : id[0] === 's' ? WHOLE : id[0] === 'j' ? besideIt() * 8 : besideIt());
 export const visit = (id: string) => goTo({ b: id, p: [0, 0, 0] }, beside(id), false, mapped() ? tilted(0.45) : undefined);
 
 // the galaxy is flat, so it is shown from well above

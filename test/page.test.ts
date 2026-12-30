@@ -411,20 +411,36 @@ test('what there is to say about where you are shows without selecting it', asyn
   assert.equal(await here(null), '');
 });
 
-test('with a fleet selected clicks only give orders, and a double-click goes nowhere but to your own', async () => {
+test('with a fleet selected a click gives an order and a double-click also goes to the target, and the order stays', async () => {
   const { page, frames } = await open();
   await page.evaluate(() => {
     game.goTo({ b: 's0', p: [0, 0, 0] }, game.WHOLE, true);
     game.pick(game.living('us').find((f) => f.in.world?.id.startsWith('p0'))!);
   });
   await frames();
-  const d = await page.evaluate(() => game.cam.d),
-    [x, y] = await spotAt(page, 'p0-8');
+  const order = () => page.evaluate(() => ({ making: game.making(), goal: (game.trip?.goal as { id?: string })?.id, sel: game.G.sel, shown: !document.getElementById('order')!.hidden }));
+  const [x, y] = await spotAt(page, 'p0-8');
   await page.mouse.dblclick(x, y);
   await frames();
-  assert.equal(await page.evaluate(() => game.cam.d), d);
-  assert.equal(await page.evaluate(() => game.along()), null);
-  assert.ok(await page.evaluate(() => game.making()));
+  assert.equal(await page.evaluate(() => game.along()), 'p0-8');
+  assert.ok(await page.evaluate(() => game.close() > 0.5));
+  const made = await order();
+  assert.ok(made.making && made.goal === 'p0-8' && made.sel.length && made.shown, JSON.stringify(made));
+  // anything else can be looked at too, without changing the order
+  await page.evaluate(() => game.goTo({ b: 's0', p: [0, 0, 0] }, game.WHOLE, true));
+  await frames();
+  for (const id of ['p0-5', await page.evaluate(() => game.bodies.find((q) => q.f?.side === 'us')!.b)]) {
+    const [x, y] = await page.evaluate((id) => {
+      const q = game.bodies.find((q) => q.b === id)!;
+      return [q.x, q.y];
+    }, id);
+    await page.mouse.dblclick(x, y);
+    await frames();
+    assert.equal(await page.evaluate(() => game.along()), id);
+    assert.deepEqual(await order(), made);
+    await page.evaluate(() => game.goTo({ b: 's0', p: [0, 0, 0] }, game.WHOLE, true));
+    await frames();
+  }
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
@@ -437,6 +453,10 @@ test('with a fleet selected clicks only give orders, and a double-click goes now
   await frames();
   assert.equal(await page.evaluate(() => game.along()), id);
   assert.ok(await page.evaluate((id) => game.G.sel.includes(Number(id.slice(1))), id));
+  // a gate is still there once you are at it
+  await page.evaluate(() => game.visit('j0-' + game.systemAt(0).gates[0].to));
+  await frames();
+  assert.ok(await page.evaluate(() => game.bodies.some((q) => q.b[0] === 'j' && Math.hypot(q.x - game.cx, q.y - game.cy) < 5)));
 });
 
 test('with nothing selected the origin is the middle of where you are, or of the screen', async () => {
