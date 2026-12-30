@@ -249,7 +249,7 @@
         "Space": "Pause",
         "L": "Layers",
         "C": "Colors",
-        "?": "[Shortcuts]"
+        "/?": "[Shortcuts]"
       }
     ]
   },

@@ -78,7 +78,10 @@ addEventListener('keydown', (e) => {
   } else if (n) nthFleet(Number(n), e.shiftKey);
   else if (k === 'l') show('layers');
   else if (k === 'c') show('colors');
-  else if (k === '?') show('keys');
+  else if (k === '/' || k === '?') {
+    e.preventDefault(); // Firefox searches the page with it
+    show('keys');
+  }
   // the rest belong to the map, so that buttons and Shift+Tab still work as they do everywhere
   else if (HOLD[k] && onMap) {
     e.preventDefault();

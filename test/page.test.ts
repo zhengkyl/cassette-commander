@@ -844,6 +844,10 @@ test('the keys move you for as long as they are held, and the menu lists the sho
   }
   await page.keyboard.press('Shift+?');
   assert.ok(await page.isVisible('#keys'));
+  await page.keyboard.press('/');
+  assert.ok(await page.isHidden('#keys'));
+  await page.keyboard.press('/');
+  assert.ok(await page.isVisible('#keys'));
   await page.keyboard.press('Escape');
   assert.ok(await page.isHidden('#keys'));
 });
