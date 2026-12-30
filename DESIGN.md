@@ -79,6 +79,21 @@ The whole game happens inside the 3D view, so the interface stays minimal: the d
 - **Time runs in a few big steps, one for each zoom level**, as a multiple of real time: 1,000× where you see ships, 10,000× in part of a system, 30,000× with all of it in view and 100,000× in the cluster. So a battle takes about a minute and a half to watch, and a trip across a system about half a minute. You choose the speed by zooming, so a step comes where the view changes anyway, and the number lights up. A speed that slid along with the zoom, with decimals, felt out of your control. A battle of yours makes it one step slower, which can be 3,000×, but never less than 1,000×. While you choose where fleets go it runs at 1×, where nothing moves that you could see.
 - **How fast you watch never changes what happens.** The war goes on in the same small ticks at every speed, and every battle rolls dice of its own that are saved with it. When the ticks were longer from further out, zooming in or out could decide a battle, and one siege took twice as long up close.
 
+## Music
+
+- **Calm is the normal state, and half of it is rests.** It is orchestral, slow and grand, like an old empire in space, in short phrases, so that the ears can relax. A rest is never complete silence, since the return from that is abrupt.
+- **Danger is a loud quiet, and only fights between fleets are danger.** The orchestra fades and leaves a deep hum.
+- **As a fight nears, a clock ticks faster and faster.** It goes round four notes on plucked strings, and speeds up the most at the end. If there is no fight after all, it slows down and comes to rest on a chord.
+- **The fight cuts in, dark and slow.** It is a steady heartbeat, 66 times a minute, and one low note on a piano, twice per heartbeat. Only the clock speeds up.
+- **The climax is the last 12 seconds of a fight.** Your ears ring, louder and louder, until it is over. Then the ringing falls in about a second, and a little of it stays for a while. `src/war/ahead.ts` plays the fight ahead on a copy of the war to know when that is.
+- **A siege is not that interesting.** Fleets against only a planet keep the calm music, further away, with a faint heartbeat.
+- Out in the cluster a fight is over in a moment, so it stays calm there.
+- Everything in a fight is wet, with the echo of a large hall, and nothing is muffled.
+- Calm comes back at the start of a rest, and grows from there.
+- It keeps its own time, since game time slows down and speeds up.
+- The sounds are stand-ins, written in `music/score.py` and played by sampled instruments.
+- Tried and dropped: drums, fast strings and brass that pile up in a battle, a fight whose beat is uneven or speeds up, two low notes like a shark's, strings all through a fight, a hard cut at its end, a horn for the tunes, and tunes in many short sections for the clock and the piano.
+
 ## Sectors are creatures
 
 - **The stars of a sector make a creature, and give it its name.** Everyone knows where a tail is. Bodies curve, no two parts lie on one plane, and the pose is never symmetrical. A sector doesn't have to be fair, and the first should be easy. Yours is a scorpion, and the four sectors closest to it are a whale, a bear, a stag and a dragon. The rest are still scattered stars. They are in `src/war/creatures.ts`.

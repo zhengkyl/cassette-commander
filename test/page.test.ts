@@ -14,6 +14,7 @@ type Game = typeof import('../src/view/camera.ts') &
   typeof import('../src/settings.ts') &
   typeof import('../src/ui/clock.ts') &
   typeof import('../src/ui/drag.ts') &
+  typeof import('../src/ui/music.ts') &
   typeof import('../src/ui/menus.ts') &
   typeof import('../src/ui/orders.ts') &
   typeof import('../src/ui/preview.ts') &
@@ -27,6 +28,7 @@ const MODULES = [
   'view/marks',
   'view/stage',
   'ui/drag',
+  'ui/music',
   'ui/menus',
   'ui/orders',
   'ui/preview',
@@ -1028,4 +1030,42 @@ test('as a Claude artifact it starts fresh, and carries the war over to a new ve
   state.G[0].t = 24 * 99;
   const next = await visit(state);
   assert.match((await next.textContent('#time'))!, /^Day 100,/);
+});
+
+test('the music starts with the first click, follows danger, and stays off once it is turned off', async () => {
+  const { page, errors, context } = await open();
+  assert.equal(await page.evaluate(() => game.playing), undefined);
+  await page.mouse.click(640, 120);
+  await page.waitForFunction(() => game.playing?.ctx.state === 'running', undefined, { timeout: 20000 });
+  const loud = () => page.evaluate(() => (['calm', 'ring'] as const).map((k) => game.playing![k].gain.value));
+  await page.waitForFunction(() => game.playing!.calm.gain.value > 0.9);
+  assert.equal((await loud())[1], 0);
+  // two fleets in one place, and one of them has few ships left
+  await page.evaluate(() => {
+    const [f] = game.living('us'),
+      [foe] = game.living('them');
+    foe.in.fleets.splice(foe.in.fleets.indexOf(foe), 1);
+    foe.in = f.in;
+    f.in.fleets.push(foe);
+    foe.ships.length = 2;
+    // near enough that it does not go by in a moment
+    setInterval(() => (game.cam.d = 1.8), 50);
+    game.pause(false);
+  });
+  await page.waitForFunction(() => game.playing!.ring.gain.value > 0.3);
+  assert.equal(await page.evaluate(() => game.mood), 'fight');
+  assert.ok((await loud())[0] < 0.05);
+  // it is over, and only the ringing is left
+  await page.evaluate(() => (game.G.over = 'won'));
+  await page.waitForFunction(() => !game.mood);
+  assert.ok((await loud())[1] > 0.05);
+  await page.evaluate(() => delete game.G.over);
+  await page.click('#music');
+  await page.waitForFunction(() => game.playing!.ctx.state === 'suspended');
+  const again = await open(context);
+  assert.equal(await again.page.getAttribute('#music', 'aria-pressed'), 'false');
+  await again.page.mouse.click(640, 120);
+  assert.equal(await again.page.evaluate(() => game.playing), undefined);
+  assert.deepEqual([...errors, ...again.errors], []);
+  await context.close();
 });

@@ -5,12 +5,14 @@ import { ended, hud } from './ui/hud.ts';
 import { holding } from './ui/keys.ts';
 import './ui/layers.ts';
 import './ui/menus.ts';
+import { play } from './ui/music.ts';
 import './ui/pointer.ts';
 import './ui/shortcuts.ts';
 import { cam, type Camera, coast, detach, EDGE, fly, frame, gone, lookAt, settle, spotOf } from './view/camera.ts';
 import { flying } from './view/flight.ts';
 import { draw } from './view/scene.ts';
 import { cv, dirty, drawn, redraw, size } from './view/stage.ts';
+import { playAhead } from './war/ahead.ts';
 import { step } from './war/time.ts';
 import { G, newWar, pack, setWar, unpack } from './war/war.ts';
 
@@ -24,6 +26,7 @@ const tick = (now: number) => {
     if (cam.d < EDGE) redraw(); // the war does not show from out in the galaxy
     if (G.over) ended();
   }
+  playAhead();
   if (gone(cam.at)) detach();
   if (!fly) lookAt(spotOf(cam.at));
   holding(dt);
@@ -35,6 +38,7 @@ const tick = (now: number) => {
     draw();
   }
   if (now - beat > 160) {
+    play((now - beat) / 1000);
     beat = now;
     hud();
   }

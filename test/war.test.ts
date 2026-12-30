@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { apart, len } from '../src/maths.ts';
+import { overAt, playAhead } from '../src/war/ahead.ts';
 import { CREATURES, linksOf, starsOf } from '../src/war/creatures.ts';
 import { linked, senders } from '../src/war/crews.ts';
+import { danger } from '../src/war/danger.ts';
 import { GATE, outOf, PLANETS, STARS, type Side, wayTo } from '../src/war/galaxy.ts';
 import { jumps, SECTORS } from '../src/war/milkyway.ts';
 import { type Field, type Fleet, isField, lost, owner, type World } from '../src/war/space.ts';
 import { dispatch, fought, passage, travel } from '../src/war/systems.ts';
-import { step } from '../src/war/time.ts';
+import { step, TICK } from '../src/war/time.ts';
 import { G, GOAL, held, living, newWar, pack, place, setWar, unpack } from '../src/war/war.ts';
 
 // a new war with repeatable dice
@@ -168,6 +170,54 @@ test('a battle hurts both sides, and is over once one side is gone', () => {
   assert.ok(!fought(z));
   assert.ok(lost(f) || lost(foe) || foe.in !== z);
   assert.ok(G.fleets.every((o) => o.ships.every((s) => s.hp > 0 && s.hp <= s.max)));
+});
+
+test('danger rises before a fight between fleets, and a siege is none', () => {
+  war();
+  assert.deepEqual(danger(), { until: Infinity, fights: [], siege: false });
+  const [f] = G.fleets,
+    [foe] = living('them');
+  assert.ok(travel(foe, wayTo(foe.in.of.star, 1), f.in.world));
+  let before = 0;
+  run(5000, () => {
+    if (!danger().fights.length) before = danger().until;
+    return danger().fights.length > 0;
+  });
+  assert.ok(before <= 1, `${before} hours just before the fight`);
+  assert.deepEqual(danger().fights, [f.in.world]);
+  assert.equal(danger().siege, false);
+  // with yours gone, their fleet has only the planet left to fight
+  const z = f.in;
+  z.fleets = z.fleets.filter((g) => g.side === 'them');
+  assert.deepEqual([danger().fights.length, danger().siege], [0, true]);
+  G.over = 'won';
+  assert.equal(danger().siege, false);
+});
+
+test('a fight can be played ahead to know when it is over, and that changes nothing', () => {
+  war();
+  const [f] = G.fleets,
+    [foe] = living('them'),
+    b = f.in.world!;
+  foe.in.fleets.splice(foe.in.fleets.indexOf(foe), 1);
+  foe.in = f.in;
+  f.in.fleets.push(foe);
+  const known = () => {
+      while (overAt(b) === undefined) playAhead();
+      return overAt(b)!;
+    },
+    before = JSON.stringify(pack(G)),
+    first = known();
+  assert.equal(JSON.stringify(pack(G)), before);
+  run(4);
+  assert.equal(known(), first);
+  // a ship is lost that was not in the copy, so it is played again
+  foe.ships.length = 2;
+  run(1);
+  const end = known();
+  assert.notEqual(end, first);
+  while (danger().fights.length) step(TICK);
+  assert.equal(G.t, end);
 });
 
 test('a fleet ends with its lead ship, and its small ships join another that is there', () => {
