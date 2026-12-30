@@ -19,5 +19,5 @@
 | Wheel | Zoom |
 | Space | Pause |
 | Tab | Next fleet |
-| H, Q / E | Toggle auto-horizon, roll |
+| H | Toggle auto-horizon |
 | L / C | Layers / colors |

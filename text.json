@@ -226,12 +226,13 @@
         "Right-click": "Deselect",
         "Drag": "Rotate view",
         "Right-drag": "Pan view",
-        "Wheel": "Zoom"
+        "Wheel": "Zoom",
+        "[Drag ball]": "Roll"
       },
       {
         "W A S D": "[Move view]",
+        "Q / E": "Rotate view",
         "← ↑ ↓ →": "Rotate view",
-        "Q / E": "Roll",
         "+ / -": "Zoom",
         "F": "[Go to selection]",
         "Shift F": "[Keep selection centered]",

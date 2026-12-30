@@ -6,7 +6,7 @@ import { hud } from './hud.ts';
 import { closed, show } from './menus.ts';
 import { send, undo } from './orders.ts';
 import { goThere, look, nextFleet, nthFleet, switchCenter } from './selection.ts';
-import { go, roll, turn, zoom } from '../view/camera.ts';
+import { go, turn, zoom } from '../view/camera.ts';
 import { back, flyMap } from '../view/flight.ts';
 import { remeasure } from '../view/labels.ts';
 import { cv, size } from '../view/stage.ts';
@@ -34,12 +34,12 @@ const SPEED = 500,
     a: (far) => go(-far, 0),
     s: (far) => go(0, -far),
     d: (far) => go(far, 0),
-    ArrowUp: (far) => turn(0, far),
-    ArrowLeft: (far) => turn(-far, 0),
-    ArrowDown: (far) => turn(0, -far),
-    ArrowRight: (far) => turn(far, 0),
-    q: (far) => roll(-far / 300),
-    e: (far) => roll(far / 300),
+    q: (far) => turn(-far / 2, 0),
+    e: (far) => turn(far / 2, 0),
+    ArrowLeft: (far) => turn(-far / 2, 0),
+    ArrowRight: (far) => turn(far / 2, 0),
+    ArrowUp: (far) => turn(0, far / 2),
+    ArrowDown: (far) => turn(0, -far / 2),
   },
   held = new Set<string>();
 export const holding = (dt: number) => held.forEach((k) => HOLD[k](SPEED * dt));

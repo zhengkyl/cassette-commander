@@ -767,6 +767,11 @@ test('W A S D go forward, back and sideways for as long as they are held, and th
   await page.keyboard.press('w');
   await frames();
   assert.ok((await spot())[1] > y2 + 3);
+  // Q turns left, so what is behind the star goes right
+  const heading = () => page.evaluate(() => Math.atan2(game.cam.V[1], game.cam.V[0])),
+    was = await heading();
+  await page.keyboard.press('q');
+  assert.ok(Math.sin((await heading()) - was) > 0.01);
   // level with the horizon, also where there is no grid
   for (const at of [null, 'g0', 's4']) {
     await page.evaluate((id) => (id ? game.visit(id) : game.flyOut()), at);
