@@ -14,11 +14,11 @@ export const SMALL = { hp: 10, dmg: 1, range: 4 },
     { hp: 350, dmg: 3.6, belt: 0.9 },
   ];
 
-export const recruit = (name: string, off: Vec = [0, 0, 0]): Ship => ({
+export const recruit = (name: string, cd: number, off: Vec = [0, 0, 0]): Ship => ({
   name,
   hp: SMALL.hp,
   max: SMALL.hp,
-  cd: Math.random(),
+  cd,
   off,
   pos: [0, 0, 0],
   lead: false,
@@ -29,7 +29,7 @@ export const raise = (id: number, side: Side, name: string, ships: string[], z: 
   side,
   name,
   in: z,
-  ships: ships.map((s, i) => ({ ...recruit(s), ...(i ? {} : { hp: FLAG.hp, max: FLAG.hp, lead: true }) })),
+  ships: ships.map((s, i) => ({ ...recruit(s, Math.random()), ...(i ? {} : { hp: FLAG.hp, max: FLAG.hp, lead: true }) })),
   shape: 'sphere',
   pos: [0, 0, 0],
   v: [0, 0, 0],
@@ -204,6 +204,15 @@ export const SHAPES: Record<
     soft: 0.82,
   },
 };
+// worked out once for each shape and number of ships, since every fleet needs them at every moment
+const known = new Map<string, Vec[]>();
+const spotsOf = (shape: Shape, n: number) => {
+  const key = shape + n,
+    { back, at } = SHAPES[shape];
+  let spots = known.get(key);
+  if (!spots) known.set(key, (spots = [[back, 0, 0], ...at(n - 1)]));
+  return spots;
+};
 // it keeps facing the same enemy until another is clearly nearer
 const nearestFoe = (f: Fleet): Fleet | null => {
   const far = (g: Fleet) => apart(g.pos, f.pos) - (g === f.foe ? 1.5 : 0);
@@ -219,16 +228,25 @@ export const settleShips = (f: Fleet, dt: number) => {
   } else if (len(f.v) > 0.3) f.axis = unit(towards(f.axis, unit(f.v), 0.8 * slow));
   f.u = square(f.axis, f.u);
   const w = cross(f.axis, f.u),
-    { at, back } = SHAPES[f.shape],
-    spots: Vec[] = [[back, 0, 0], ...at(f.ships.length - 1)];
+    spots = spotsOf(f.shape, f.ships.length);
+  // This goes on for every ship at every moment, so it is written out. No vectors are made but the two that stay
+  const [ax, ay, az] = f.axis,
+    [ux, uy, uz] = f.u,
+    [wx, wy, wz] = w,
+    [px, py, pz] = f.pos;
   f.ships.forEach((s, k) => {
     const [x, r, a] = spots[k],
       turn = a + f.in.t * 0.3,
-      to = add(add(mul(f.axis, x), f.u, Math.cos(turn) * r), w, Math.sin(turn) * r),
-      d = sub(to, s.off),
-      l = len(d);
-    s.off = add(s.off, d, l > 1e-6 ? Math.min(1, dt * 3, (5 * dt) / l) : 1);
-    s.pos = add(f.pos, s.off);
+      [c, d] = [Math.cos(turn) * r, Math.sin(turn) * r],
+      [ox, oy, oz] = s.off,
+      dx = ax * x + ux * c + wx * d - ox,
+      dy = ay * x + uy * c + wy * d - oy,
+      dz = az * x + uz * c + wz * d - oz,
+      l = Math.sqrt(dx * dx + dy * dy + dz * dz),
+      part = l > 1e-6 ? Math.min(1, dt * 3, (5 * dt) / l) : 1,
+      [x1, y1, z1] = [ox + dx * part, oy + dy * part, oz + dz * part];
+    s.off = [x1, y1, z1];
+    s.pos = [px + x1, py + y1, pz + z1];
   });
 };
 

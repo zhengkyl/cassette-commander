@@ -8,7 +8,7 @@ import { linked, senders } from '../src/war/crews.ts';
 import { danger } from '../src/war/danger.ts';
 import { GATE, outOf, PLANETS, STARS, type Side, wayTo } from '../src/war/galaxy.ts';
 import { jumps, SECTORS } from '../src/war/milkyway.ts';
-import { type Fleet, isField, lost, owner, type World } from '../src/war/space.ts';
+import { type Field, type Fleet, isField, lost, owner, type World } from '../src/war/space.ts';
 import { dispatch, fought, passage, travel } from '../src/war/systems.ts';
 import { step } from '../src/war/time.ts';
 import { G, GOAL, held, living, newWar, pack, place, setWar, unpack } from '../src/war/war.ts';
@@ -267,6 +267,36 @@ test('every hour of the war is passed once', () => {
     { due } = sys;
   run(24);
   assert.ok(Math.abs(sys.due - due - 24) < 1e-6, `${sys.due - due} hours`);
+});
+
+test('a battle, and the whole war around it, comes out the same at every speed', () => {
+  const ends = [1 / 200, 1 / 21, 0.46].map((hours) => {
+    const { foe } = meet(),
+      z = foe.in as Field;
+    // the hours until it is over, whatever the speed
+    while (fought(z)) step(hours);
+    const over = G.t;
+    while (G.t < 24 * 18) step(Math.min(hours, 24 * 18 - G.t));
+    return { over, war: JSON.stringify(pack({ ...G, due: 0 })) };
+  });
+  for (const { over, war } of ends.slice(1)) {
+    assert.ok(Math.abs(over - ends[0].over) <= 0.47);
+    assert.ok(war === ends[0].war);
+  }
+});
+
+test('a copy of a war goes the same way as the war itself', () => {
+  const { foe } = meet(),
+    z = foe.in as Field;
+  step(3);
+  const real = G,
+    copy = structuredClone(G);
+  setWar(copy);
+  run(24);
+  setWar(real);
+  assert.ok(fought(z));
+  run(24);
+  assert.equal(JSON.stringify(pack(G)), JSON.stringify(pack(copy)));
 });
 
 test('a war can be saved, and goes on the same way', () => {

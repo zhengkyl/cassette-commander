@@ -129,6 +129,7 @@ export interface Space {
   of: System; // the system that it is in. A system is in itself
   world: World | null; // the planet or the fight that it is round
   t: number;
+  dice: number; // where its dice are, so that a copy of it rolls the same
   pos: Vec;
   v: Vec;
   pull: number;
@@ -221,6 +222,13 @@ export const onRing = (z: Space, ring: Ring, pos: Vec) => {
 };
 // how far off a fleet stays from what it goes to
 export const gap = (to: Target) => (to.kind === 'core' ? 4 : 2.7);
+// All chance in a space comes from its own dice, so what happens in one battle never changes another. From 0 to 1
+export const roll = (z: Space) => {
+  z.dice = (z.dice + 0x6d2b79f5) | 0;
+  let n = Math.imul(z.dice ^ (z.dice >>> 15), z.dice | 1);
+  n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
+  return ((n ^ (n >>> 14)) >>> 0) / 2 ** 32;
+};
 // puts everything that moves by itself where it is now
 export const settle = (sys: System) => {
   for (const b of bodies(sys)) {

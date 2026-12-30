@@ -10,6 +10,7 @@ export const GOAL = Math.ceil((PLANETS.length * 2) / 3);
 export interface War {
   v: number;
   t: number; // hours
+  due: number; // and what has passed of the next tick
   paused: boolean;
   look: string | null; // the body or sector selected
   sel: number[]; // the fleets selected
@@ -21,6 +22,9 @@ export interface War {
 export let G: War;
 export const setWar = (war: War) => {
   G = war;
+  // wars from before had no dice of their own
+  G.due ??= 0;
+  for (const sys of G.systems) for (const z of [sys, ...bodies(sys).map((b) => b.field)]) z.dice ??= Math.floor(Math.random() * 2 ** 32);
 };
 
 // ---------- how it begins. The star each fleet is at, how far up or down it comes in to a fight, and its shape
@@ -37,7 +41,7 @@ const FORCES: [Side, star: number, lift: number, Fleet['shape']][] = [
 const EACH = 9; // ships in a fleet
 export const newWar = () => {
   const t = 24 * 11 + 9;
-  G = { v: 4, t, paused: false, look: null, sel: [], systems: STARS.map((s) => openSystem(s.star, t)), fleets: [], names: { us: 0, them: 0 } };
+  G = { v: 5, t, due: 0, paused: false, look: null, sel: [], systems: STARS.map((s) => openSystem(s.star, t)), fleets: [], names: { us: 0, them: 0 } };
   FORCES.forEach(([side, star, lift, shape], id) => {
     const i = id % 4,
       { worlds } = G.systems[star],

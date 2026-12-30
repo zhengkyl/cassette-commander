@@ -14,7 +14,7 @@ export const add = (a: Vec, b: Vec, k = 1): Vec => [a[0] + b[0] * k, a[1] + b[1]
 export const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const mul = (a: Vec, k: number): Vec => [a[0] * k, a[1] * k, a[2] * k];
 export const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-export const len = (a: Vec) => Math.hypot(a[0], a[1], a[2]);
+export const len = (a: Vec) => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); // many times as fast as hypot
 export const unit = (a: Vec) => mul(a, 1 / (len(a) || 1));
 export const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const mix = (a: Vec, b: Vec, t: number): Vec => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -40,7 +40,7 @@ export const spin = (p: Vec, n: Vec, a: number): Vec => {
 };
 
 // ---------- directions, for courses and battles
-export const apart = (a: Vec, b: Vec) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+export const apart = (a: Vec, b: Vec) => len(sub(a, b));
 // the angle between two directions
 export const angle = (a: Vec, b: Vec) => Math.acos(clamp(dot(a, b), -1, 1));
 // a direction on the level plane

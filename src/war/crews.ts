@@ -9,7 +9,7 @@ import { arrival } from './courses.ts';
 import { FLAG, GUNS, orderAll, overPole, recruit, SMALL } from './fleets.ts';
 import { other, type Side } from './galaxy.ts';
 import { shipName } from './names.ts';
-import { bodyAt, type Crew, type Fleet, fleetsIn, foesIn, type Hop, type Link, owner, type System, type World } from './space.ts';
+import { bodyAt, type Crew, type Fleet, fleetsIn, foesIn, type Hop, type Link, owner, roll, type System, type World } from './space.ts';
 
 export const MEND = 80, // how much a crew mends a planet
   HANDS = 2, // or how many ships it adds to a fleet
@@ -132,7 +132,7 @@ const land = ({ side, goal }: Crew) => {
     core = goal.field.core!;
   if (!x) return;
   if (!x.who) core.hp = Math.min(GUNS[core.level].hp, core.hp + MEND);
-  else for (let i = 0; i < HANDS; i++) x.who.ships.push(recruit(shipName(side), mul(x.who.pos, -1)));
+  else for (let i = 0; i < HANDS; i++) x.who.ships.push(recruit(shipName(side), roll(goal.field), mul(x.who.pos, -1)));
 };
 export const sendCrews = (sys: System, dt: number) => {
   for (const b of sys.worlds) {
@@ -149,33 +149,38 @@ export const sendCrews = (sys: System, dt: number) => {
     z.due = 0;
     sys.crews.push({ side, ...best, at: 0, pos: b.pos });
   }
+};
+export const flyCrews = (sys: System, dt: number) => {
+  if (!sys.crews.length) return;
   // the longest hop takes what a fleet takes that pushes half the way and then slows down again
   const speed = sys.reach / (2 * Math.sqrt(sys.reach / sys.thrust));
   for (const c of sys.crews) {
-    const hop = c.way[0],
-      stop = () => {
-        c.done = true;
-        sys.puffs.push({ side: c.side, pos: c.pos, t: sys.t });
-      };
+    const hop = c.way[0];
     if (!hop) {
       land(c);
       c.done = true;
       continue;
     }
-    const was = c.at,
-      passes = (part: number) => was < part && c.at >= part;
-    c.at += (dt * speed) / apart(hop.from.pos, hop.to.pos);
-    c.pos = mix(hop.from.pos, hop.to.pos, Math.min(1, c.at));
-    if (passes(0.5) && cutter(sys, hop.link, c.side)) stop();
-    else if ((!was && shut(hop.from, hop.to, c.side)) || (passes(0.9) && shut(hop.to, hop.from, c.side))) stop();
-    else if (c.at >= 1) {
+    const { from, to, link } = hop,
+      was = c.at;
+    c.at += (dt * speed) / apart(from.pos, to.pos);
+    c.pos = mix(from.pos, to.pos, Math.min(1, c.at));
+    // it can be stopped as it leaves, half the way, and just before it lands
+    if (
+      (!was && shut(from, to, c.side)) ||
+      (was < 0.5 && c.at >= 0.5 && cutter(sys, link, c.side)) ||
+      (was < 0.9 && c.at >= 0.9 && shut(to, from, c.side))
+    ) {
+      c.done = true;
+      sys.puffs.push({ side: c.side, pos: c.pos, t: sys.t });
+    } else if (c.at >= 1) {
       c.way = c.way.slice(1);
       c.at = 0;
       // the planet it wanted to go on from was taken
-      if (c.way.length && owner(hop.to) !== c.side) c.done = true;
+      if (c.way.length && owner(to) !== c.side) c.done = true;
     }
   }
-  sys.crews = sys.crews.filter((c) => !c.done);
+  if (sys.crews.some((c) => c.done)) sys.crews = sys.crews.filter((c) => !c.done);
 };
 // how much an hour a side can mend at a planet, and how much some fleets can break
 export const mending = (b: World, side: Side, then?: Then) => (helpers(b, side, then).length * MEND) / b.field.of.every;
