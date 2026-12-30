@@ -231,7 +231,7 @@
       },
       {
         "W A S D": "[Move view]",
-        "Q / E": "Rotate view",
+        "Q / E": "[Move down or up]",
         "← ↑ ↓ →": "Rotate view",
         "+ / -": "Zoom",
         "F": "[Go to selection]",

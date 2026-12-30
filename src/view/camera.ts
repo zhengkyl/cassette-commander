@@ -254,8 +254,11 @@ export const pan = (dx: number, dy: number) => {
     down = dot(V, cam.n);
   moveTo(home().s ? add(side, ahead(), ((down > 0 ? -dy : dy) * m) / Math.max(0.35, Math.abs(down))) : add(side, U, dy * m));
 };
-// The keys go forward, back and sideways, never up or down
-export const go = (right: number, far: number) => moveTo(add(add(eye, R, (right * cam.d) / F), ahead(), (far * cam.d) / F));
+// and the keys move you: sideways, forward or back, level with the horizon, and up or down
+export const go = (right: number, far: number, up: number) => {
+  const m = cam.d / F;
+  moveTo(add(add(add(eye, R, right * m), ahead(), far * m), cam.n, up * m));
+};
 
 // as close as the view gets, and as far. Fleets cannot leave the cluster, so while you choose where they go the view does not either
 const CLOSEST = 0.004;

@@ -750,7 +750,7 @@ test('a sector is named and lights up its surroundings while you point at it, a 
   assert.deepEqual(errors, []);
 });
 
-test('W A S D go forward, back and sideways for as long as they are held, and the menu lists the shortcuts', async () => {
+test('the keys move you for as long as they are held, and the menu lists the shortcuts', async () => {
   const { page, frames } = await open();
   await page.evaluate(() => game.goTo({ b: 's4', p: [0, 0, 0] }, game.WHOLE, true));
   await frames();
@@ -767,23 +767,38 @@ test('W A S D go forward, back and sideways for as long as they are held, and th
   await page.keyboard.press('w');
   await frames();
   assert.ok((await spot())[1] > y2 + 3);
-  // Q turns left, so what is behind the star goes right
-  const heading = () => page.evaluate(() => Math.atan2(game.cam.V[1], game.cam.V[0])),
-    was = await heading();
-  await page.keyboard.press('q');
-  assert.ok(Math.sin((await heading()) - was) > 0.01);
-  // level with the horizon, also where there is no grid
-  for (const at of [null, 'g0', 's4']) {
-    await page.evaluate((id) => (id ? game.visit(id) : game.flyOut()), at);
-    await frames();
-    const [up, on] = await page.evaluate(() => {
-      const was = game.eye,
-        dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-      game.go(0, 100);
-      const by = game.eye.map((x, i) => x - was[i]);
-      return [dot(by, game.cam.n) / game.cam.d, dot(by, game.cam.V) / game.cam.d];
-    });
-    assert.ok(Math.abs(up) < 1e-9 && on > 0.01, `${at}: ${up} up, ${on} forward`);
+  // every key moves you, level with the horizon or straight up and down, also where there is no grid. The arrows go round the middle
+  for (const at of [null, 'g0', 's4', 'p4-7']) {
+    const [w, d, e, left, up] = await page.evaluate((id) => {
+      const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+        // where the camera is, seen from what it looks at to begin with: to the right, forward and up
+        by = (act: () => void) => {
+          if (id) game.goTo({ b: id, p: [0, 0, 0] }, id[0] === 'p' ? game.besideIt() : game.cam.d, true);
+          else game.flyOut();
+          game.lookAt(game.spotOf(game.cam.at));
+          const { n, V, d } = game.cam,
+            R = game.R,
+            F = [n[1] * R[2] - n[2] * R[1], n[2] * R[0] - n[0] * R[2], n[0] * R[1] - n[1] * R[0]],
+            was = game.eye.map((x, i) => x - V[i] * d);
+          act();
+          const to = game.eye.map((x, i) => (x - game.cam.V[i] * game.cam.d - was[i]) / d);
+          return [R, F, n].map((o) => dot(to, o));
+        };
+      return [
+        by(() => game.go(0, 50, 0)),
+        by(() => game.go(50, 0, 0)),
+        by(() => game.go(0, 0, 50)),
+        by(() => game.turn(50, 0)),
+        by(() => game.turn(0, 20)),
+      ];
+    }, at);
+    const most = (v: number[], k: number, way: number) =>
+      assert.ok(v[k] * way > 0.01 && v.every((x, i) => i === k || Math.abs(x) < 1e-6), `${at}: ${v}`);
+    most(w, 1, 1);
+    most(d, 0, 1);
+    most(e, 2, 1);
+    assert.ok(left[0] < -0.05, `${at}: the left arrow goes ${left}`);
+    assert.ok(up[2] > 0.01, `${at}: the up arrow goes ${up}`);
   }
   await page.keyboard.press('Shift+?');
   assert.ok(await page.isVisible('#keys'));
