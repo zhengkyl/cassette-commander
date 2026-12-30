@@ -3,9 +3,9 @@ import { nextLevel } from './ball.ts';
 import { pause } from './clock.ts';
 import { setDrag } from './drag.ts';
 import { hud } from './hud.ts';
-import { show } from './menus.ts';
+import { closed, show } from './menus.ts';
 import { send, undo } from './orders.ts';
-import { goThere, groups, look, nextFleet, pick, switchCenter } from './selection.ts';
+import { goThere, look, nextFleet, nthFleet, switchCenter } from './selection.ts';
 import { roll, turn, zoom } from '../view/camera.ts';
 import { back, flyMap } from '../view/flight.ts';
 import { remeasure } from '../view/labels.ts';
@@ -35,17 +35,15 @@ const KEYS: Record<string, (shift: boolean) => void> = {
 };
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key,
+    n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1]; // with Shift the key itself is another sign
   if (k === 'Escape') {
     setDrag(null);
-    show();
-    // one step back in the order, or else out of it
+    // one thing at a time: the open panel, a step of the order, and then the selection
+    if (closed()) return;
     if (undo()) hud();
     else look(null);
-  } else if (/^[1-9]$/.test(k)) {
-    const f = groups()[Number(k) - 1];
-    if (f) pick(f, e.shiftKey);
-  }
+  } else if (n) nthFleet(Number(n), e.shiftKey);
   else if (k === 'l') show('layers');
   else if (k === 'c') show('colors');
   // the rest belong to the map, so that buttons and Shift+Tab still work as they do everywhere

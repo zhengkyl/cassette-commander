@@ -542,6 +542,33 @@ test('in a system an order is a sentence that you can step back in, and clicks a
   assert.deepEqual(errors, []);
 });
 
+test('a number selects a fleet and goes there the second time, Shift adds one, and Escape does one thing at a time', async () => {
+  const { page, frames } = await open();
+  const sel = () => page.evaluate(() => game.G.sel.length),
+    d = () => page.evaluate(() => game.cam.d),
+    was = await d();
+  await page.keyboard.press('1');
+  await frames();
+  assert.equal(await d(), was);
+  const one = await sel();
+  assert.ok(one);
+  await page.keyboard.press('1');
+  await frames();
+  assert.equal(await sel(), one);
+  assert.equal(await d(), await page.evaluate(() => game.besideIt()));
+  await page.keyboard.press('Shift+Digit2');
+  const two = await sel();
+  assert.ok(two > one);
+  await page.keyboard.press('l');
+  await page.keyboard.press('Escape');
+  assert.ok(await page.isHidden('#layers'));
+  assert.equal(await sel(), two);
+  await page.keyboard.press('Shift+Digit2');
+  assert.equal(await sel(), one);
+  await page.keyboard.press('Escape');
+  assert.equal(await sel(), 0);
+});
+
 test('F with nothing selected centers the planet, system, cluster or galaxy you are in', async () => {
   const { page, frames } = await open();
   const far: Record<string, number> = await page.evaluate(() => ({ g0: game.FAR, s0: game.WHOLE, 'p0-1': game.besideIt() }));

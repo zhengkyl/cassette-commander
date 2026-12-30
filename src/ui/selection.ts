@@ -21,12 +21,15 @@ const changed = () => {
   hud();
   redraw();
 };
+const alone = (f: Fleet) => {
+  const ids = band(f).map((o) => o.id);
+  return G.sel.length === ids.length && ids.every((i) => G.sel.includes(i));
+};
 // fleets that stay together are picked together. A click on one that is selected alone lets go of it
 export const pick = (f: Fleet, more?: boolean) => {
-  const ids = band(f).map((o) => o.id),
-    on = ids.every((i) => G.sel.includes(i));
-  if (more) G.sel = on ? G.sel.filter((i) => !ids.includes(i)) : [...new Set([...G.sel, ...ids])];
-  else G.sel = on && G.sel.length === ids.length ? [] : ids;
+  const ids = band(f).map((o) => o.id);
+  if (more) G.sel = ids.every((i) => G.sel.includes(i)) ? G.sel.filter((i) => !ids.includes(i)) : [...new Set([...G.sel, ...ids])];
+  else G.sel = alone(f) ? [] : ids;
   G.look = null;
   changed();
 };
@@ -54,4 +57,11 @@ export const goThere = () => {
     there = selected()?.b ?? (p || s || g)?.id;
   if (there) visit(there);
   else flyOut();
+};
+// the same number again goes there
+export const nthFleet = (n: number, more: boolean) => {
+  const f = groups()[n - 1];
+  if (!f) return;
+  if (alone(f) && !more) goThere();
+  else pick(f, more);
 };
