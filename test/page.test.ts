@@ -822,7 +822,7 @@ test('the keys move you for as long as they are held, and the menu lists the sho
     most(d, 0, 1);
     most(e, 2, 1);
   }
-  // and the arrows turn what you look at the way a drag does
+  // and the arrows take you round what you look at, so they go against a drag
   const look = () => page.evaluate(() => game.cam.V);
   for (const [key, dx, dy] of [
     ['ArrowLeft', -1, 0],
@@ -840,7 +840,7 @@ test('the keys move you for as long as they are held, and the menu lists the sho
     await page.keyboard.press(key);
     const pressed = await look(),
       same = pressed.reduce((sum, x, i) => sum + (x - was[i]) * (dragged[i] - was[i]), 0);
-    assert.ok(same > 0, key);
+    assert.ok(same < 0, key);
   }
   await page.keyboard.press('Shift+?');
   assert.ok(await page.isVisible('#keys'));

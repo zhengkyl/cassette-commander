@@ -27,8 +27,8 @@ const KEYS: Record<string, (shift: boolean) => void> = {
   '=': () => zoom(1 / 1.3),
   '+': () => zoom(1 / 1.3),
 };
-// The letters move you, and the arrows turn what you look at, the same way as a drag. These go on for as long as you hold them, this many
-// pixels in a second
+// The keys move you, and the mouse moves what it holds, so the two go opposite ways. The arrows take you round what you turn around. These go
+// on for as long as you hold them, this many pixels in a second
 const SPEED = 500,
   HOLD: Record<string, (far: number) => void> = {
     w: (far) => go(0, far, 0),
@@ -37,10 +37,10 @@ const SPEED = 500,
     d: (far) => go(far, 0, 0),
     q: (far) => go(0, 0, -far),
     e: (far) => go(0, 0, far),
-    ArrowUp: (far) => round(0, -far),
-    ArrowLeft: (far) => round(-far, 0),
-    ArrowDown: (far) => round(0, far),
-    ArrowRight: (far) => round(far, 0),
+    ArrowUp: (far) => round(0, far),
+    ArrowLeft: (far) => round(far, 0),
+    ArrowDown: (far) => round(0, -far),
+    ArrowRight: (far) => round(-far, 0),
   },
   held = new Set<string>();
 export const holding = (dt: number) => held.forEach((k) => HOLD[k](SPEED * dt));
