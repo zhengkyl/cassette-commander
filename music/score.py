@@ -78,14 +78,15 @@ class Part:
 def calm():
     violins, seconds, violas, cellos, basses = Part(49, 84, 38), Part(49, 74, 52), Part(49, 80, 78), Part(49, 86, 92), Part(43, 84, 84)
     choir, harp, bells = Part(52, 84, 64), Part(46, 80, 30), Part(8, 100, 88)
-    horns, oboe, high, far = Part(60, 96, 48), Part(68, 84, 74), Part(49, 100, 36), Part(60, 76, 70)
+    # the tunes, all on strings
+    middle, high, under = Part(49, 104, 70), Part(49, 100, 36), Part(49, 84, 80)
     for start, bars in (FAR, NOBLE, GRAND, AWAY):
         for i, ((_, low, _, loud), voices) in enumerate(zip(bars, voicings(bars))):
             at, first, last = (start + i) * 4, i == 0, i == len(bars) - 1
             # every phrase grows out of the rest before it, a bar early, and takes two bars to die away
             on, long = at - 4 if first else at, 4.2 + 4 * (first + last)
             for part, pitch in zip((violins, seconds, violas, cellos), voices):
-                if bars is not NOBLE[1] or part is not violins:  # the horn is nearly alone
+                if bars is not NOBLE[1] or part is not violins:  # the violas have the tune nearly alone
                     part.play(on, long, pitch, 58 if first else 64)
             root = NOTES[low] + 36
             basses.play(on, long, root, 60)
@@ -103,10 +104,10 @@ def calm():
                     part.swell(at + 1, 7, loud, 4)
                 else:
                     part.swell(at + 1.5, 2.5, loud, bars[i + 1][3])
-    horns.melody(NOBLE[0], NOBLE_TUNE, 66)
+    middle.melody(NOBLE[0], NOBLE_TUNE, 72)
     high.melody(GRAND[0], GRAND_TUNE, 80)
-    far.melody(GRAND[0], GRAND_TUNE, 74, -12)
-    oboe.melody(AWAY[0], AWAY_TUNE, 60)
+    under.melody(GRAND[0], GRAND_TUNE, 74, -12)
+    high.melody(AWAY[0], AWAY_TUNE, 62)
     # a few notes alone in the rests
     for bar, part, line in ((7, bells, 'D6 A5'), (21, harp, 'D5 F5 A5'), (35, bells, 'A6 F#6'), (48, harp, 'A4 D5')):
         for k, pitch in enumerate(line.split()):
@@ -119,7 +120,7 @@ def calm():
             bed.play(i * 4, 23, note(pitch), 44)
         bed.swell(i * 4, 8, 6, 88)
         bed.swell(i * 4 + 14, 9, 88, 6)
-    return [violins, seconds, violas, cellos, basses, choir, harp, bells, horns, oboe, high, far, *beds]
+    return [violins, seconds, violas, cellos, basses, choir, harp, bells, middle, high, under, *beds]
 
 
 HUSH = 16

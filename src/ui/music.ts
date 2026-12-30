@@ -5,12 +5,13 @@ import calm from '../music/calm.mp3';
 import high from '../music/high.mp3';
 import hush from '../music/hush.mp3';
 import low from '../music/low.mp3';
-import { danger } from '../war/danger.ts';
+import { BATTLE, danger } from '../war/danger.ts';
 
 const LEAD = 1, // seconds of a loop that are repeated on both ends of its file, since an MP3 starts and ends a little off
   LOOPS = { calm: 208, hush: 64 }, // seconds
   RISE = 0.8, // tension comes at once and takes its time to go, in seconds
-  FALL = 14,
+  FALL = 9,
+  STRAIN = 40, // and a battle that goes on wears on you for this long, even if it gets no worse
   REST = 49, // the bar of the calm piece where the last rest is. It starts and comes back there, and grows into the softest phrase
   BAR = 4; // seconds
 
@@ -29,47 +30,37 @@ const CALM: Curve = [
   ], // above which pitch the orchestra is cut off, as a power of ten
   HUSH: Curve = [
     [0.15, 0],
-    [0.6, 1],
-  ],
+    [0.6, 0.8],
+    [1, 2.2],
+  ], // ears that ring, louder and louder
   PULSE: Curve = [
     [0.12, 0],
     [0.3, 0.45],
-    [0.6, 0.85],
+    [0.6, 0.8],
     [1, 1],
   ],
   NERVES: Curve = [
-    [0.5, 0],
-    [0.7, 0.4],
-    [1, 0.8],
+    [0.6, 0],
+    [0.75, 0.35],
+    [1, 1.1],
   ],
   PACE: Curve = [
-    [0.3, 1.3],
-    [0.6, 2.2],
-    [1, 3.8],
+    [0.3, 1.5],
+    [0.6, 2.9],
+    [1, 5.2],
   ]; // steps of the pulse in a second
-
-// The pulse goes in groups of eight steps. How loud each step is comes from one of these, never the same twice in a row
-const RHYTHMS = [
-    [1, 0, 0.5, 0.7, 0, 0.5, 0.8, 0],
-    [1, 0.4, 0, 0.8, 0.4, 0, 0.7, 0.4],
-    [1, 0, 0, 0.6, 0.8, 0, 0.5, 0],
-    [0.9, 0.5, 0.6, 0, 0.8, 0, 0, 0.5],
-    [1, 0, 0.6, 0, 0.7, 0.4, 0.5, 0.6],
+// The pulse goes round these: how far up each step is, in half steps, and how loud. No step is ever left out, so that it stays even
+const STEPS = [
+    [0, 1],
+    [0, 0.5],
+    [0, 0.6],
+    [0, 0.85],
+    [0, 0.5],
+    [0, 0.6],
+    [1, 0.9],
+    [0, 0.55],
   ],
-  // its note wanders every two groups, in half steps from D
-  WANDER = [0, 0, -4, -2, 0, 1, -2, -5],
-  // and what the nervous strings play over a group, in half steps from A
-  FIGURES = [
-    [0, null, 1, 0, null, -2, 0, null],
-    [0, 0, 1, null, 3, 1, 0, null],
-    [null, 0, null, 0, 1, null, -2, null],
-    [5, null, 3, 1, 0, null, 1, 0],
-    [null, null, 0, 1, 3, null, null, 1],
-  ];
-const other = <T>(list: T[], was?: T) => {
-  const l = list.filter((x) => x !== was);
-  return l[Math.floor(Math.random() * l.length)];
-};
+  ROUNDS = [0, 0, 0, -2]; // and how far up each round of them is, for the low notes
 
 const at = (points: Curve, x: number) => {
   const i = points.findIndex((p) => p[0] >= x);
@@ -121,6 +112,7 @@ const wake = async () => {
 };
 
 let tension = 0,
+  strain = 0, // how much a battle has worn on you, from 0 to 1
   piece: AudioBufferSourceNode | undefined; // the calm one, while it can be heard
 const orchestra = (loud: number) => {
   const { ctx, calm, piece: buffer } = playing!;
@@ -135,39 +127,30 @@ const orchestra = (loud: number) => {
 };
 
 // the steps of the pulse are planned a little ahead, since the page is not on time enough for a beat
-const AHEAD = 0.4;
+const AHEAD = 0.8;
 let next = 0, // when the next step is
-  count = 0,
-  rhythm = RHYTHMS[0],
-  figure = FIGURES[0];
+  count = 0;
 const strike = (buffer: AudioBuffer, up: number, loud: number, time: number) => {
   const { ctx, out } = playing!,
-    gain = new GainNode(ctx, { gain: loud * (0.85 + Math.random() * 0.3) }),
+    gain = new GainNode(ctx, { gain: loud }),
     note = new AudioBufferSourceNode(ctx, { buffer, detune: up * 100 });
   note.connect(gain).connect(out);
   note.start(time);
 };
-const pulse = (now: number) => {
+const pulse = (now: number, x: number) => {
   const { low, high } = playing!,
-    loud = at(PULSE, tension),
-    nerves = at(NERVES, tension);
+    loud = at(PULSE, x),
+    nerves = at(NERVES, x);
   // out of a calm the world falls silent for a moment before the pulse starts
   if (!loud) {
     next = now + 1.2;
     count = 0;
   }
-  for (next = Math.max(next, now); loud && next < now + AHEAD; next += 1 / at(PACE, tension)) {
-    const step = count % 8,
-      group = Math.floor(count++ / 8);
-    if (!step) {
-      rhythm = other(RHYTHMS, rhythm);
-      figure = other(FIGURES, figure);
-    }
-    const up = WANDER[Math.floor(group / 2) % WANDER.length],
-      string = figure[step];
-    if (rhythm[step]) strike(low, up, loud * rhythm[step], next);
-    // the strings come and go, and stay only at the worst
-    if (nerves && string !== null && (group % 2 || tension > 0.85)) strike(high, string, nerves, next + 0.5 / at(PACE, tension));
+  for (next = Math.max(next, now); loud && next < now + AHEAD; next += 1 / at(PACE, x)) {
+    const [up, accent] = STEPS[count % STEPS.length],
+      round = ROUNDS[Math.floor(count++ / STEPS.length) % ROUNDS.length];
+    strike(low, up + round, loud * accent, next);
+    if (nerves) strike(high, up, nerves * accent, next + 0.5 / at(PACE, x));
   }
 };
 
@@ -176,11 +159,12 @@ export const play = (dt: number) => {
   const now = playing.ctx.currentTime,
     to = danger();
   tension += (to - tension) * (1 - Math.exp(-dt / (to > tension ? RISE : FALL)));
-  if (tension < 0.01) tension = to;
+  strain = to >= BATTLE ? Math.min(1, strain + dt / STRAIN) : strain * Math.exp(-dt / FALL);
+  const x = tension + (1 - tension) * strain * tension * 0.8;
   orchestra(at(CALM, tension));
   playing.muffle.frequency.setTargetAtTime(10 ** at(MUFFLED, tension), now, 0.1);
-  playing.hush.gain.setTargetAtTime(at(HUSH, tension), now, 0.1);
-  pulse(now);
+  playing.hush.gain.setTargetAtTime(at(HUSH, x), now, 0.1);
+  pulse(now, x);
 };
 
 const lights = () => $('music').setAttribute('aria-pressed', String(on));

@@ -81,11 +81,11 @@ The whole game happens inside the 3D view, so the interface stays minimal: the d
 ## Music
 
 - **Calm is the normal state, and half of it is rests.** It is orchestral, slow and grand, like an old empire in space, in short phrases, so that the ears can relax. A rest is never complete silence, since the return from that is abrupt.
-- **Danger is a loud quiet.** The world goes silent, as it does for someone in a tense moment: the orchestra is muffled until it is gone, and what is left is a thin high note and a soft pulse, close by. The worse it gets, the quicker the pulse, not the louder the music. It never repeats itself for long, and nervous strings join it. `src/war/danger.ts` says how tense the war is, from 0 to 1, and `src/ui/music.ts` what is heard then.
+- **Danger is a loud quiet.** The world goes silent, as it does for someone in a tense moment: the orchestra is muffled until it is gone, and what is left is a thin high note and a soft pulse, close by. The worse it gets, the quicker the pulse. Nervous strings and ringing ears build up over it, louder and louder the longer and worse the battle, and fade once the danger is over. The pulse is always even. `src/war/danger.ts` says how tense the war is, from 0 to 1, and `src/ui/music.ts` what is heard then.
 - Tension comes at once and fades slowly. Calm comes back at the start of a rest, and grows from there.
 - It keeps its own time, since game time slows down and speeds up.
 - The sounds are stand-ins, written in `music/score.py` and played by sampled instruments.
-- Tried and dropped: drums, fast strings and brass that pile up in a battle.
+- Tried and dropped: drums, fast strings and brass that pile up in a battle, a pulse with gaps and changing rhythms, which felt uneven, and a horn for the tunes.
 
 ## Sectors are creatures
 
