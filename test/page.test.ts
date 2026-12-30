@@ -1037,9 +1037,9 @@ test('the music starts with the first click, follows danger, and stays off once 
   assert.equal(await page.evaluate(() => game.playing), undefined);
   await page.mouse.click(640, 120);
   await page.waitForFunction(() => game.playing?.ctx.state === 'running', undefined, { timeout: 20000 });
-  const loud = () => page.evaluate(() => [game.playing!.calm, game.playing!.hush].map((x) => x.gain.value));
+  const loud = () => page.evaluate(() => (['calm', 'beat', 'ring'] as const).map((k) => game.playing![k].gain.value));
   await page.waitForFunction(() => game.playing!.calm.gain.value > 0.9);
-  assert.equal((await loud())[1], 0);
+  assert.deepEqual((await loud()).slice(1), [0, 0]);
   // two fleets in one place, and a lead ship nearly lost
   await page.evaluate(() => {
     const [f] = game.living('us'),
@@ -1049,8 +1049,14 @@ test('the music starts with the first click, follows danger, and stays off once 
     f.in.fleets.push(foe);
     f.ships[0].hp = 9;
   });
-  await page.waitForFunction(() => game.playing!.hush.gain.value > 0.95);
-  assert.ok((await loud())[0] < 0.05);
+  await page.waitForFunction(() => game.playing!.ring.gain.value > 0.5);
+  const [calm, beat] = await loud();
+  assert.ok(calm < 0.05 && beat > 0.95, `calm ${calm}, beat ${beat}`);
+  // it is over, and only the ringing is left
+  await page.evaluate(() => (game.G.over = 'won'));
+  await page.waitForFunction(() => game.playing!.beat.gain.value < 0.01);
+  assert.ok((await loud())[2] > 0.05);
+  await page.evaluate(() => delete game.G.over);
   await page.click('#music');
   await page.waitForFunction(() => game.playing!.ctx.state === 'suspended');
   const again = await open(context);

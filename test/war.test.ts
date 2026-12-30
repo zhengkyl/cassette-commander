@@ -5,7 +5,7 @@ import test from 'node:test';
 import { apart, len } from '../src/maths.ts';
 import { CREATURES, linksOf, starsOf } from '../src/war/creatures.ts';
 import { linked, senders } from '../src/war/crews.ts';
-import { BATTLE, danger, THREAT } from '../src/war/danger.ts';
+import { danger } from '../src/war/danger.ts';
 import { GATE, outOf, PLANETS, STARS, type Side, wayTo } from '../src/war/galaxy.ts';
 import { jumps, SECTORS } from '../src/war/milkyway.ts';
 import { type Fleet, isField, lost, owner, type World } from '../src/war/space.ts';
@@ -171,24 +171,26 @@ test('a battle hurts both sides, and is over once one side is gone', () => {
   assert.ok(G.fleets.every((o) => o.ships.every((s) => s.hp > 0 && s.hp <= s.max)));
 });
 
-test('danger rises before a fight, in one, and as a lead ship is about to be lost', () => {
+test('danger rises before a fight and in one, and shows when it is about to be decided', () => {
   war();
-  assert.equal(danger(), 0);
+  assert.deepEqual(danger(60), { near: 0, fight: false, end: 0 });
   const [f] = G.fleets,
     [foe] = living('them');
   assert.ok(travel(foe, wayTo(foe.in.of.star, 1), f.in.world));
   let before = 0;
   run(5000, () => {
     f.ships[0].hp = f.ships[0].max; // it does not end before we have looked
-    if (danger() < BATTLE) before = danger();
-    return danger() >= BATTLE;
+    if (!danger(60).fight) before = danger(60).near;
+    return danger(60).fight;
   });
-  assert.ok(before > 0 && before <= THREAT, `${before} just before the battle`);
-  assert.ok(danger() >= BATTLE);
-  f.ships[0].hp = f.ships[0].max * 0.2;
-  assert.equal(danger(), 1);
+  assert.ok(before > 0.9, `${before} just before the fight`);
+  assert.ok(danger(60).fight);
+  for (const { ships } of [f, foe]) ships[0].hp = ships[0].max;
+  assert.equal(danger(60).end, 0);
+  foe.ships[0].hp = 1;
+  assert.ok(danger(60).end > 0.95);
   G.over = 'won';
-  assert.equal(danger(), 0);
+  assert.equal(danger(60).fight, false);
 });
 
 test('a fleet ends with its lead ship, and its small ships join another that is there', () => {

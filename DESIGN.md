@@ -81,11 +81,13 @@ The whole game happens inside the 3D view, so the interface stays minimal: the d
 ## Music
 
 - **Calm is the normal state, and half of it is rests.** It is orchestral, slow and grand, like an old empire in space, in short phrases, so that the ears can relax. A rest is never complete silence, since the return from that is abrupt.
-- **Danger is a loud quiet.** The world goes silent, as it does for someone in a tense moment: the orchestra is muffled until it is gone, and what is left is a thin high note and a soft pulse, close by. The worse it gets, the quicker the pulse. Nervous strings and ringing ears build up over it, louder and louder the longer and worse the battle, and fade once the danger is over. The pulse is always even. `src/war/danger.ts` says how tense the war is, from 0 to 1, and `src/ui/music.ts` what is heard then.
-- Tension comes at once and fades slowly. Calm comes back at the start of a rest, and grows from there.
+- **Danger is a loud quiet.** The orchestra fades and leaves a deep hum. As a fight nears, a clock ticks on plucked strings. The fight itself is a heartbeat, with a soft low piano under it. The clock and the piano each have a tune of four notes, and the speed is a steady 66 heartbeats a minute.
+- **The climax is only at the end of a fight.** Your ears ring, louder and louder, until it is decided. Then the ringing falls in about a second, and a little of it stays for a while. `src/war/danger.ts` tells how close a fight is to being decided, by what each side has left to lose.
+- Everything in a fight is wet, with the echo of a large hall, and nothing is muffled.
+- Calm comes back at the start of a rest, and grows from there.
 - It keeps its own time, since game time slows down and speeds up.
 - The sounds are stand-ins, written in `music/score.py` and played by sampled instruments.
-- Tried and dropped: drums, fast strings and brass that pile up in a battle, a pulse with gaps and changing rhythms, which felt uneven, and a horn for the tunes.
+- Tried and dropped: drums, fast strings and brass that pile up in a battle, a beat that is uneven or speeds up, two low notes like a shark's, strings all through a fight, a hard cut at its end, and a horn for the tunes.
 
 ## Sectors are creatures
 

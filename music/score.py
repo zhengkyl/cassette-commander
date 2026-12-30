@@ -55,10 +55,10 @@ def voicings(bars):
 
 
 class Part:
-    """an instrument: its program, volume, and place from left (0) to right (127)"""
+    """an instrument: its program, volume, place from left (0) to right (127), and how far out of tune it is, in half steps"""
 
-    def __init__(self, program, volume, pan, bank=0):
-        self.setup, self.notes, self.swells = (program, volume, pan, bank), [], []
+    def __init__(self, program, volume, pan, bank=0, off=0):
+        self.setup, self.notes, self.swells = (program, volume, pan, bank, off), [], []
 
     def play(self, beat, beats, pitch, velocity, loose=0.012):
         self.notes.append((beat + random.gauss(0, loose), beats, pitch, max(1, min(127, int(velocity + random.gauss(0, 3))))))
@@ -123,43 +123,70 @@ def calm():
     return [violins, seconds, violas, cellos, basses, choir, harp, bells, middle, high, under, *beds]
 
 
-HUSH = 16
+def endless(beds, pitches, bars, velocity):
+    """notes that never stop. Two halves take turns, so that none is heard to begin"""
+    half = bars * 2  # beats
+    for i, bed in enumerate(beds):
+        for pitch in pitches:
+            bed.play(i * half, half + 8, note(pitch), velocity)
+        # one fades in as the other fades out, and together they are always as loud. A swell is the fourth root of power
+        for k in range(33):
+            bed.swells += [(i * half + k / 4, 110 * (k / 32) ** 0.25), (i * half + half + k / 4, 110 * (1 - k / 32) ** 0.25)]
+    return beds
 
 
-def hush():
-    """what is left when the world goes silent: a very high thin note, like ears that ring, and something far below"""
-    thin, second, deep = Part(49, 70, 50), Part(49, 60, 78), Part(43, 90, 64)
-    for i in range(0, HUSH, 4):
-        thin.play(i * 4, 16.2, note('A6'), 40)
-        second.play(i * 4 + 6, 8, note('Bb6'), 34)  # rubs against it, and goes
-        second.swell(i * 4 + 6, 4, 10, 90)
-        second.swell(i * 4 + 10, 4, 90, 10)
-        for pitch in ('D2', 'Eb2') if i % 8 else ('D2', 'A2'):
-            deep.play(i * 4, 16.2, note(pitch), 50)
-        deep.swell(i * 4, 8, 50, 100)
-        deep.swell(i * 4 + 8, 8, 100, 50)
-    return [thin, second, deep]
+def hum():
+    """what is left under a fight when the orchestra is gone"""
+    return endless([Part(43, 90, 54), Part(43, 90, 74)], ['D1', 'A1', 'D2'], 8, 66)
 
 
-def low():
-    """one step of the pulse: plucked and bowed very softly, and close by. The game plays it over and over, quicker and quicker"""
-    plucked, bowed = Part(45, 100, 64), Part(48, 70, 64)
-    plucked.play(0.05, 0.6, note('D2'), 70, 0)
-    plucked.play(0.05, 0.6, note('D3'), 64, 0)
-    bowed.play(0.05, 0.14, note('D3'), 50, 0)
-    return [plucked, bowed]
+def ring():
+    """ears that ring. The game makes it louder until a fight is decided"""
+    strings = endless([Part(49, 110, 40, off=-0.06), Part(49, 110, 88, off=0.07)], ['A5', 'A6', 'E7'], 8, 90)
+    return strings + endless([Part(92, 90, 60), Part(92, 90, 68)], ['A5', 'A6', 'E7'], 8, 90)
 
 
-def high():
-    """and one of the nervous strings that join it at the worst"""
-    bowed, plucked = Part(48, 100, 64), Part(45, 80, 64)
-    bowed.play(0.05, 0.1, note('A4'), 58, 0)
-    plucked.play(0.05, 0.3, note('A4'), 50, 0)
-    return [bowed, plucked]
+# single notes and hits, which the game plays in time
+def heart():
+    drum, timpani = Part(116, 120, 64, 8), Part(47, 100, 64)
+    for at, loud in ((0.05, 1), (0.32, 0.7)):
+        drum.play(at, 0.5, 40 if loud == 1 else 43, 104 * loud, 0)
+        timpani.play(at, 0.4, note('D2'), 70 * loud, 0)
+    return [drum, timpani]
 
 
-# how many bars it loops over, or 0 for one note, how loud it is on average, in decibels, how much of the hall is in it, and what is cut off above
-PARTS = {'calm': (calm, CALM, -25, 0.6, 16000), 'hush': (hush, HUSH, -36, 0.7, 16000), 'low': (low, 0, -29, 0.04, 900), 'high': (high, 0, -34, 0.05, 2200)}
+def piano():
+    low, bow = Part(0, 120, 60, 8), Part(43, 70, 70)
+    low.play(0.05, 1.5, note('D1'), 84, 0)
+    low.play(0.05, 1.5, note('D2'), 96, 0)
+    bow.play(0.05, 0.2, note('D2'), 70, 0)
+    return [low, bow]
+
+
+def tick(pitch='D5', loud=84, wood=76):
+    """one tick of a clock, on plucked strings"""
+    plucked, under, block = Part(45, 110, 50), Part(45, 90, 80), Part(115, 84, 64)
+    plucked.play(0.05, 0.1, note(pitch), loud, 0)
+    under.play(0.05, 0.1, note('D4'), 70, 0)
+    block.play(0.05, 0.1, wood, 52, 0)
+    return [plucked, under, block]
+
+
+def tock():
+    return tick('A4', 70, 72)
+
+
+# how many bars it loops over, or 0 for a single hit, how loud it is on average, in decibels, how much of the hall is in it, what is cut off
+# above, and for a hit how many seconds it lasts. The game adds the hall to those that have none
+PARTS = {
+    'calm': (calm, CALM, -25, 0.6, 16000, 0),
+    'hum': (hum, 8, -30, 0.5, 500, 0),
+    'ring': (ring, 8, -17.4, 0, 16000, 0),
+    'heart': (heart, 0, -22.2, 0, 800, 1.5),
+    'piano': (piano, 0, -30.7, 0, 4500, 2.6),
+    'tick': (tick, 0, -32, 0, 16000, 0.9),
+    'tock': (tock, 0, -32, 0, 16000, 0.9),
+}
 
 
 # ---------- from notes to sound
@@ -167,11 +194,12 @@ def midi(parts, times, bars):
     """all the parts, played a number of times over"""
     file, channel = mido.MidiFile(ticks_per_beat=TICKS), iter([0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15])
     for part in parts:
-        program, volume, pan, bank = part.setup
+        program, volume, pan, bank, off = part.setup
         ch = 9 if bank == 128 else next(channel)
         events = [(0, 0, mido.Message('control_change', channel=ch, control=0, value=0 if bank == 128 else bank))]
         events += [(0, 1, mido.Message('program_change', channel=ch, program=program))]
         events += [(0, 2, mido.Message('control_change', channel=ch, control=c, value=v)) for c, v in ((7, volume), (10, pan), (11, 100))]
+        events += [(0, 2, mido.Message('pitchwheel', channel=ch, pitch=int(off * 4096)))]
         for n in range(times):
             start = n * bars * 4
             for beat, beats, pitch, velocity in part.notes:
@@ -206,7 +234,7 @@ ROOM = hall()
 
 
 def render(name, parts):
-    _, bars, loud, wet, top = PARTS[name]
+    _, bars, loud, wet, top, length = PARTS[name]
     loop = int(bars * BAR * RATE)
     with tempfile.TemporaryDirectory() as tmp:
         midi(parts, 3 if bars else 1, bars).save(f'{tmp}/a.mid')
@@ -220,7 +248,13 @@ def render(name, parts):
     if bars:  # the second time through starts with the echo of the first, so it joins up with itself
         sound = sound[:, loop - LEAD : 2 * loop + LEAD]
     else:
-        sound = sound[:, :RATE] * np.linspace(1, 0, RATE)
+        t = np.arange(int(length * RATE)) / RATE
+        sound = sound[:, : len(t)] * np.clip((length - t) / 0.3, 0, 1)
+        if name == 'heart':  # a rush of blood
+            rush = sosfilt(butter(2, (180, 1100), 'band', fs=RATE, output='sos'), np.random.default_rng(2).standard_normal(sound.shape))
+            u = np.clip((t - 0.05) / 0.95, 0, 1)
+            rush *= np.sin(np.pi * u) ** 2 * np.exp(-2.2 * u)
+            sound += rush * 0.2 * np.abs(sound).max() / np.abs(rush).max()
     return sound * 10 ** (loud / 20) / np.sqrt((sound**2).mean())
 
 
@@ -238,3 +272,4 @@ if __name__ == '__main__':
         for name, s in sounds.items():
             print(f'{name:6} peak {np.abs(s).max():.2f}')
         list(pool.map(lambda n: save(OUT / f'{n}.mp3', sounds[n]), names))
+    save(OUT / 'hall.mp3', ROOM)
