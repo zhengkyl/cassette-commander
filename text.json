@@ -246,7 +246,7 @@
         "Tab": "Next fleet",
         "Enter": "[Send order]",
         "Escape": "[Back]",
-        "P": "Pause",
+        "Space": "Pause",
         "L": "Layers",
         "C": "Colors",
         "/?": "[Shortcuts]"

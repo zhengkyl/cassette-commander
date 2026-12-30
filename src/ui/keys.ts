@@ -13,7 +13,7 @@ import { cv, redraw, size } from '../view/stage.ts';
 import { G } from '../war/war.ts';
 
 const KEYS: Record<string, (shift: boolean) => void> = {
-  p: () => pause(!G.paused),
+  ' ': () => pause(!G.paused),
   Tab: nextFleet,
   Enter: () => {
     send();

@@ -1001,7 +1001,7 @@ test('layers and colors are remembered', async () => {
 test('the built site runs from the folder GitHub Pages serves it in', async () => {
   const { page, errors, frames } = await open(undefined, new URL('/cassette-commander/', site.resolvedUrls!.local[0]).href);
   await frames();
-  await page.keyboard.press('p');
+  await page.keyboard.press(' ');
   assert.match((await page.textContent('#time'))!, /^Day \d+, \d\d:\d\d$/);
   assert.match((await page.textContent('#speed'))!, /^[\d,]+×$/);
   assert.deepEqual(errors, []);

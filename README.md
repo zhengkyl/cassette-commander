@@ -17,7 +17,7 @@
 | Drag | Rotate view |
 | Right-drag or Shift-drag | Pan view |
 | Wheel | Zoom |
-| P | Pause |
+| Space | Pause |
 | Tab | Next fleet |
 | H | Toggle auto-horizon |
 | L / C | Layers / colors |
